@@ -94,7 +94,7 @@ Every edge is subject to the [permission matrix](../01-requirements/06-user-role
 
 ---
 
-Source: [04-database-design.md](../03-system-analysis-and-design/04-database-design.md)
+Source: [database design entry point](../03-system-analysis-and-design/database/04-database-design.md)
 
 # Conceptual database design
 
