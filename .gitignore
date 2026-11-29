@@ -1,6 +1,18 @@
 # macOS
 .DS_Store
 
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
 # Zip bundles of files already in the repo
 *.zip
 
