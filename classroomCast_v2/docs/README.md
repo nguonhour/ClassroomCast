@@ -48,7 +48,7 @@ This is the new review package for **ClassroomCast — Local Network Screen Shar
 - [System architecture](03-system-analysis-and-design/01-system-architecture.md)
 - [System workflows F01–F18](03-system-analysis-and-design/02-system-workflows.md)
 - [Role-to-use-case diagram](03-system-analysis-and-design/03-use-case-diagram.md)
-- [Conceptual database design](03-system-analysis-and-design/04-database-design.md)
+- [Database design entry point](03-system-analysis-and-design/database/04-database-design.md)
 - [API and event design](03-system-analysis-and-design/05-api-design.md)
 - [Security design](03-system-analysis-and-design/06-security-design.md)
 - [Infrastructure and deployment design](03-system-analysis-and-design/07-infrastructure-design.md)

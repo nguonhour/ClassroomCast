@@ -4,7 +4,7 @@
 
 ## 1. Current technical reference
 
-Use [architecture](../03-system-analysis-and-design/01-system-architecture.md), [data model](../03-system-analysis-and-design/04-database-design.md), [API](../03-system-analysis-and-design/05-api-design.md), [security](../03-system-analysis-and-design/06-security-design.md) and [infrastructure](../03-system-analysis-and-design/07-infrastructure-design.md). These are proposed designs. No production endpoints, credentials or runnable installation command set is claimed.
+Use [architecture](../03-system-analysis-and-design/01-system-architecture.md), [database design entry point](../03-system-analysis-and-design/database/04-database-design.md), [API](../03-system-analysis-and-design/05-api-design.md), [security](../03-system-analysis-and-design/06-security-design.md) and [infrastructure](../03-system-analysis-and-design/07-infrastructure-design.md). These are proposed designs. No production endpoints, credentials or runnable installation command set is claimed.
 
 ## 2. Implementation-time runbook sections
 

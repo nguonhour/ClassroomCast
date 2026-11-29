@@ -4,7 +4,7 @@
 
 ## 1. Required boundaries and proposed technology
 
-The source requires local services, SFU media delivery, secure browser capture, server-side secrets, actual enforcement verification and recovery. The v1 proposal selects React/Vite/TypeScript, NestJS, SQLite initially, self-hosted LiveKit, AdGuard Home, Caddy and Docker Compose. These are **Proposed**, not newly selected or approved here. Confirm selected versions, compatibility, licenses and operational support through D19. Hosting on the existing school Ubuntu/Linux server is user-stated context; suitability is not established.
+The source requires local services, SFU media delivery, secure browser capture, server-side secrets, actual enforcement verification and recovery. The v1 proposal selected React/Vite/TypeScript, NestJS, SQLite initially, self-hosted LiveKit, AdGuard Home, Caddy and Docker Compose. The subsequent repository setup request specifies React/Vite/TypeScript, NestJS, PostgreSQL with Prisma, LiveKit, Redis and Docker Compose for **local development**; this does not approve a production deployment or a business database schema. AdGuard integration remains future work. Confirm selected versions, compatibility, licenses and operational support through D19. Hosting on the existing school Ubuntu/Linux server is user-stated context; suitability is not established.
 
 ## 2. Component diagram
 
