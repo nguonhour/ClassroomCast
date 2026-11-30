@@ -59,7 +59,7 @@ docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/do
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml logs -f livekit
 ```
 
-Redis defaults to host port 6380 and container port 6379; if you change the host port, update both `REDIS_HOST_PORT` in `infrastructure/docker/.env` and `REDIS_PORT` in `apps/api/.env`.
+Redis defaults to host port 6380 and container port 6379; if you change the host port, update both `REDIS_HOST_PORT` in `infrastructure/docker/.env` and `REDIS_PORT` in `apps/api/.env`. PostgreSQL defaults to host port 5432 and container port 5432; if you change `POSTGRES_HOST_PORT`, update the port in the `DATABASE_URL` in `apps/api/.env` as well. The credentials in `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` must also match that URL.
 
 Stop containers without deleting the PostgreSQL data volume:
 
@@ -99,7 +99,7 @@ npm run format:check
 ## Troubleshooting
 
 - If `/api/health` reports a dependency down, verify the containers with `docker compose ... ps` and inspect their logs.
-- If ports 5432, 6380, 7880, 7881, 5173, or 4000 are occupied, stop the conflicting service or change the corresponding local configuration.
+- If ports 5432, 5433, 6380, 7880, 7881, 5173, or 4000 are occupied, stop the conflicting service or change the corresponding local configuration. If a system PostgreSQL already uses 5432, set `POSTGRES_HOST_PORT=5433` in `infrastructure/docker/.env` and use port 5433 in `DATABASE_URL` in `apps/api/.env`.
 - If Prisma reports that its client is not generated, run `npm run db:generate`.
 - For multi-device media tests, use the Ubuntu LAN address in `LIVEKIT_NODE_IP` and `VITE_LIVEKIT_URL`; allow TCP 7880/7881 and UDP 50000–51000 from the trusted LAN. An HTTP health check does not verify the WebRTC media path.
 - Local development credentials are not production credentials. Production deployment, TLS, secret management, network policy integration, and operational hardening remain future work.
