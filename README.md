@@ -105,11 +105,12 @@ pnpm format:check
 - For multi-device media tests, use the Ubuntu LAN address in `LIVEKIT_NODE_IP` and `VITE_LIVEKIT_URL`; allow TCP 7880/7881 and UDP 50000–51000 from the trusted LAN. An HTTP health check does not verify the WebRTC media path.
 - Local development credentials are not production credentials. Production deployment, TLS, secret management, network policy integration, and operational hardening remain future work.
 
-## Existing project documents
+## Project documentation and history
 
-- Current documentation index: [classroomCast_v2/docs/README.md](classroomCast_v2/docs/README.md)
+- Maintained documentation and reading guide: [docs/README.md](docs/README.md)
 - Teacher-review summary: [classroomCast_v2/teacher_submission/ClassroomCast_Project_Scope_and_Teacher_Summary.pdf](classroomCast_v2/teacher_submission/ClassroomCast_Project_Scope_and_Teacher_Summary.pdf)
-- Historical first draft: [classroomcast_v1/](classroomcast_v1/)
+- Preserved v2 review snapshot: [classroomCast_v2/docs/README.md](classroomCast_v2/docs/README.md)
+- Historical first draft and source material: [classroomcast_v1/](classroomcast_v1/)
 
 ## Team
 

@@ -1,5 +1,89 @@
-# Database documentation
+# ClassroomCast database design
 
-The application currently contains only an empty PostgreSQL Prisma schema for connection setup; business models and migrations have not been created.
+**Version:** 0.2
+**Prepared:** 27 November 2026
+**Status:** Proposed conceptual and logical design; not implemented or teacher-approved.
 
-The existing conceptual design work remains in [the ClassroomCast v2 database documentation](../../classroomCast_v2/docs/03-system-analysis-and-design/database/04-database-design.md). It is design documentation, not an implemented Prisma schema.
+## Purpose and scope
+
+This document is the entry point for the ClassroomCast database design. It explains the design's current status and directs developers to the canonical detailed model and ERD.
+
+The design covers:
+
+- Classroom and participant lifecycle.
+- Screen and audio publication metadata.
+- Network policy profiles, versions, scopes, leases, and operations.
+- Durable classroom/media recovery operations.
+- Scoped administrator authorization.
+- Security and audit attribution.
+
+Live media remains in the SFU. Application credentials and network secrets remain outside ordinary database records or are stored only as protected references. No database engine or ORM is selected.
+
+## Read the design in this order
+
+1. **[README.md](README.md)** — this entry point.
+2. **[Detailed database design](detailed-database-design.md)** — canonical detailed entities, attributes, relationships, workflows, state, integrity, security, and traceability.
+3. **[Database ERD](database-erd.md)** — conceptual and logical Mermaid diagrams.
+4. **[Historical database design review](archive/database-design-review.md)** — retained rationale and earlier findings only.
+
+The detailed design and ERD are the only active specifications. The historical review must not be used as a competing source of truth.
+
+## Existing entity model
+
+The existing entities remain the foundation:
+
+| Entity | Responsibility |
+|---|---|
+| `User` | Authenticated human actor and resource owner. |
+| `ClassroomSession` | Classroom lifecycle, join information, owner, SFU room reference, and publication metadata. |
+| `Participant` | Classroom-specific admission, connection, block, and minimal identity state. |
+| `PolicyProfile` | Reusable container for policy versions. |
+| `PolicyVersion` | Immutable policy configuration version. |
+| `EnforcementScope` | Authorized adapter/network target and supported capability context. |
+| `PolicyLease` | Overall temporary policy relationship, baseline/ownership information, and lease lifecycle. |
+| `PolicyOperation` | Individual apply, verify, restore, expiry, retry, and verification actions. |
+| `AuditEvent` | Historical actor/action/resource/outcome record, not a task queue. |
+
+## Proposed extensions
+
+Three additions are proposed and remain unapproved:
+
+- `UserScopeGrant` — possible junction record for a many-to-many `User`/`EnforcementScope` relationship.
+- `ClassOperation` — possible durable operation journal for restart-safe classroom, media, removal, and blocking work.
+- `ClassOperationStep` — possible ordered checkpoints for a proposed class operation.
+
+These proposals must not be mistaken for existing database tables.
+
+## Design principles
+
+- Classroom lifecycle, publication lifecycle, participant admission, connection state, policy restoration, and audit history are separate dimensions.
+- A broadcast stopping or pausing does not end the classroom or revoke admitted participants.
+- A classroom can end while network policy restoration remains pending.
+- A participant remains admitted while temporarily disconnected.
+- Blocking is scoped to the current classroom and remains effective through disconnect/reconnect.
+- Policy profiles are reusable containers; policy versions are immutable.
+- `PolicyLease` owns the overall temporary-policy/restoration lifecycle.
+- `PolicyOperation` owns individual actions and attempts; it also records requested, accepted, observed, and verified stages.
+- `AuditEvent` records history and is never used as a recovery work queue.
+- Adapter acceptance is not enforcement verification.
+- Student identity and retention data must remain minimal.
+- Finding 6 is unresolved and no retention or deletion periods are assumed.
+
+## Important unresolved decisions
+
+- Exact participant identity mechanism for browser refresh and reconnect, especially after browser storage is cleared.
+- Permanent versus local-auth authentication representation for `User`.
+- Whether a profile may exist before its first version.
+- The final names, fields, and constraints of proposed `UserScopeGrant`, `ClassOperation`, and `ClassOperationStep`.
+- Whether `Applying`, `Verified`, `Degraded`, `Restoring`, or `Unresolved` policy leases may release a scope; `Restored` is currently the safe proposed release state.
+- Whether screen and audio publishing are controlled together or independently; the baseline remains one current classroom publication.
+- Policy snapshot/drift representation and exact restoration verification evidence.
+- Retry and expiry limits.
+- Finding 6: retention, deletion, anonymization, audit retention, participant retention, operation retention, snapshot retention, and optional-feature scope.
+- Database engine, ORM, and physical constraints.
+
+## Authority and change rule
+
+The detailed design is canonical for entities and relationships. The ERD is canonical for diagram presentation. The historical review may explain why decisions were made but cannot override either active document.
+
+No requirement, proposed entity, or proposed attribute in this documentation has been implemented or approved for production.
