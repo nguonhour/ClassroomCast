@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Class has ended</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.neu{background:#EFE8DA;color:#4A4F66}
+.msg{background:#fff;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.msg p{margin:0;font-size:13px;color:#4A4F66;line-height:1.45}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<div class="silk" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: #fff; border-bottom: 1px solid #E2D9C6">
+<span style="display: inline-flex; padding: 5px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="font-weight: 700; font-size: 15px">ClassroomCast</span>
+<span style="flex: 1"></span>
+<span style="font-size: 13px; font-weight: 500; color: #4A4F66">Dara Chan</span>
+</header>
+<main style="flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 32px; padding: 40px 24px">
+<section role="status" style="flex: 0 1 440px; background: #fff; border: 1px solid #E2D9C6; border-radius: 14px; padding: 36px 32px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<span style="display: inline-flex; padding: 14px; border-radius: 50%; background: #EFE8DA; color: #4A4F66"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span>
+<h1 style="margin: 0; font-size: 24px">Class has ended</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4A4F66">Sokha Chea ended Web Programming — Group A at 09:31. You can close this tab.</p>
+<a class="btn sec" href="StudentJoin.dc.html">Join another class</a>
+</section>
+<section aria-labelledby="other" style="flex: 0 1 520px; background: #EFE8DA; border-radius: 14px; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<h2 id="other" style="margin: 0; font-size: 16px">Other messages students may see</h2>
+<p style="margin: 0 0 4px; font-size: 13px; color: #5E6275">Each one says what happened and what to do next.</p>
+<div class="msg"><span class="chip bad">Code not found</span><p>Check the code on the board and try again.</p></div>
+<div class="msg"><span class="chip neu">Class hasn’t started</span><p>Your teacher hasn’t started the class yet. This page updates by itself.</p></div>
+<div class="msg"><span class="chip warn">Class is full · 45/45</span><p>Ask your teacher — they can add seats or let someone out.</p></div>
+<div class="msg"><span class="chip bad">Request declined</span><p>Your teacher didn’t let you in. Ask them in person.</p></div>
+<div class="msg"><span class="chip bad">Removed from class</span><p>Your teacher removed you. You can’t rejoin this class.</p></div>
+<div class="msg"><span class="chip warn">Can’t reach the server</span><p>Check you’re on the Lab3-Class Wi-Fi, then reload.</p></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

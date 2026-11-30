@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waiting for approval</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.inf{background:#DDF0F1;color:#0F6E7A}
+.proto{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border:1px dashed #8C8698;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.08em;color:#5E6275}
+@keyframes spin{to{transform:rotate(360deg)}}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<div class="silk" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: #fff; border-bottom: 1px solid #E2D9C6">
+<span style="display: inline-flex; padding: 5px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="font-weight: 700; font-size: 15px">ClassroomCast</span>
+<span style="flex: 1"></span>
+<span style="font-size: 13px; font-weight: 500; color: #4A4F66">Dara Chan</span>
+</header>
+<main style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 40px 20px">
+<section role="status" aria-live="polite" style="width: 100%; max-width: 500px; background: #fff; border: 1px solid #E2D9C6; border-radius: 14px; padding: 36px 32px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; border: 5px solid #E3E6F4; border-top-color: #1F2A5C; box-sizing: border-box; animation: spin 1s linear infinite"></span>
+<span class="chip inf">Request sent · 08:03</span>
+<h1 style="margin: 0; font-size: 24px">Waiting for your teacher to let you in</h1>
+<p style="margin: 0; font-size: 15px; font-weight: 500; color: #4A4F66">Web Programming — Group A · Sokha Chea</p>
+<p style="margin: 0; font-size: 14px; color: #5E6275; line-height: 1.5">Keep this tab open. You’ll join automatically as soon as you’re admitted.</p>
+<a class="btn gho" href="StudentJoin.dc.html">Cancel request</a>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center">
+<span class="proto">PROTOTYPE <a class="btn gho" href="StudentViewer.dc.html" style="min-height: 36px; font-size: 13px">Teacher admits you →</a></span>
+<span class="proto">PROTOTYPE <a class="btn gho" href="StudentEnded.dc.html" style="min-height: 36px; font-size: 13px">Teacher declines →</a></span>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

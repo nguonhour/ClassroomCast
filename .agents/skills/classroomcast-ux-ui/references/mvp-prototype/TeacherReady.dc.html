@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Class created — join info</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.bad{background:#FBE0DC;color:#B42318}.neu{background:#EFE8DA;color:#4A4F66}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #E2D9C6;font-size:13px;color:#4A4F66}
+.proto{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border:1px dashed #8C8698;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.08em;color:#5E6275}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Teacher" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span class="mono" style="font-size: 11px; color: #5E6275">cast.lab3.local</span></span>
+</div>
+<a class="nav on" href="TeacherHome.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>My classes</a>
+<a class="nav" href="TeacherLive.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg>Live class</a>
+<a class="nav" href="TeacherHistory.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>Class history</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #EFE8DA; font-size: 12px; font-weight: 500; color: #4A4F66"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1C7A45"></span>Local services healthy</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1F2A5C; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">SC</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Sokha Chea</span><span style="font-size: 12px; color: #5E6275">Teacher</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center"><h1 style="margin: 0; font-size: 26px">Web Programming — Group A</h1><span class="chip neu">Created — not started</span></div>
+<p style="margin: 0; font-size: 14px; color: #4A4F66">Lab 3 · 45 seats · Class code + your approval</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<span class="proto">PROTOTYPE <button class="btn sm gho" onClick="{{startFail}}">Start, but a check fails</button></span>
+<a class="btn sec" href="TeacherProjector.dc.html">Show on projector</a>
+<button class="btn acc" onClick="{{startOk}}">Start class</button>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section aria-label="Join information" style="flex: 999 1 520px; min-width: 0; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 32px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 36px; align-items: center">
+<div style="padding: 10px; border: 1px solid #E2D9C6; border-radius: 12px; background: #fff">
+<svg width="220" height="220" viewBox="0 0 27 27" role="img" aria-label="QR code for cast.lab3.local/join" shape-rendering="crispEdges"><rect width="27" height="27" fill="#fff"/><path d="{{qrPath}}" fill="#1B1F33"/></svg>
+</div>
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px">
+<span class="eyebrow">Students join at</span>
+<span class="mono" style="font-size: 26px; font-weight: 500">cast.lab3.local/join</span>
+<span class="eyebrow" style="padding-top: 10px">Class code</span>
+<span class="mono" style="font-size: 72px; font-weight: 700; letter-spacing: 0.06em; color: #1F2A5C; line-height: 1">K7Q-42M</span>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 8px"><button class="btn sm sec" onClick="{{copy}}">{{copyLabel}}</button><button class="btn sm sec">Copy code</button><button class="btn sm gho">New code</button></div>
+</div>
+</div>
+<div style="display: flex; gap: 10px; align-items: center; background: #DDF0F1; color: #0F6E7A; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+6 students have opened the join page. They see “Waiting for class to start” until you press Start class.
+</div>
+</section>
+<aside aria-label="Before you start" style="flex: 1 1 300px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0 0 8px; font-size: 17px">Before you start</h2>
+<div class="kv"><span>Students in class</span><strong style="color: #1B1F33">0 / 45</strong></div>
+<div class="kv"><span>Admission</span><strong style="color: #1B1F33">Code + your approval</strong></div>
+<div class="kv"><span>Restriction profile</span><strong style="color: #1B1F33">Programming Lab v3</strong></div>
+<div class="kv"><span>Restrictions on Lab 3</span><span class="chip neu">Not applied yet</span></div>
+<div class="kv"><span>Your screen</span><span class="chip neu">Not shared</span></div>
+<p style="margin: 12px 0 0; background: #EFE8DA; border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.5; color: #4A4F66">Start class turns the restrictions on in Lab 3 and checks they work. It does not share your screen — you do that next.</p>
+</aside>
+</div>
+</main>
+</div>
+
+<sc-if value="{{showOk}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(27,31,51,0.6); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="okTitle" style="width: 100%; max-width: 600px; background: #fff; border-radius: 14px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 16px 40px rgba(0,0,0,0.18)">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 id="okTitle" style="margin: 0; font-size: 24px">Starting class</h2><p style="margin: 0; font-size: 14px; color: #4A4F66">Web Programming — Group A · Lab 3 · Programming Lab v3</p></div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{okSteps}}" as="s" hint-placeholder-count="4"><li style="display: flex; align-items: center; gap: 12px; padding: 10px 0"><span style="flex: none; width: 26px; height: 26px; border-radius: 50%; background: #DCF1E3; color: #1C7A45; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="flex: 1; font-size: 15px; font-weight: 500">{{s.t}}</span><span class="mono" style="font-size: 12px; color: #5E6275">{{s.d}}</span></li></sc-for>
+</ul>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding-left: 38px; margin-top: -8px"><span class="chip ok">chatgpt.com — blocked</span><span class="chip ok">docs.python.org — allowed</span><span class="chip ok">cast.lab3.local — allowed</span></div>
+<div style="display: flex; gap: 12px; align-items: center; background: #DCF1E3; border-radius: 10px; padding: 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C7A45" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+<div style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; color: #1C7A45">Restrictions verified at 08:02</strong><span style="font-size: 13px; color: #4A4F66">Students you let in will join a focused network.</span></div>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px"><a class="btn pri" href="TeacherLive.dc.html">Go to live class</a></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showFail}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(27,31,51,0.6); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="failTitle" style="width: 100%; max-width: 620px; background: #fff; border-radius: 14px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 16px 40px rgba(0,0,0,0.18)">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 id="failTitle" style="margin: 0; font-size: 24px">Restrictions couldn’t be confirmed</h2><p style="margin: 0; font-size: 14px; color: #4A4F66">The class is open for joining, but one check failed. Nobody has been let in yet.</p></div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0"><span class="chip ok">Passed</span><span style="flex: 1; font-size: 15px">Restrictions sent to the Lab 3 filter</span></li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0"><span class="chip ok">Passed</span><span style="flex: 1; font-size: 15px">Filter confirms the rules are active</span></li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0"><span class="chip bad">Failed</span><span style="flex: 1; font-size: 15px">From a Lab 3 device, chatgpt.com still opens</span></li>
+</ul>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #4A4F66; background: #EFE8DA; border-radius: 10px; padding: 14px">Some devices may be using their own DNS or a VPN. What you can do here depends on your school’s rule (decision D05 is still open; exam classes may have to stop).</p>
+<sc-if value="{{asked}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 14px; font-weight: 600; color: #0F6E7A">IT has been asked to help · ref OP-2287</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px">
+<button class="btn gho" onClick="{{close}}">Cancel start</button>
+<button class="btn sec" onClick="{{askIt}}">Ask IT for help</button>
+<a class="btn pri" href="TeacherLive.dc.html">Continue without full restrictions</a>
+</div>
+</div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const n = 25; let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const finder = (x, y) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+let d = '';
+for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (!finder(x, y) && rnd() > 0.52) d += 'M' + (x + 1) + ' ' + (y + 1) + 'h1v1h-1z'; }
+for (const [ox, oy] of [[0, 0], [n - 7, 0], [0, n - 7]]) { for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) { const edge = x === 0 || y === 0 || x === 6 || y === 6; const core = x >= 2 && x <= 4 && y >= 2 && y <= 4; if (edge || core) d += 'M' + (ox + x + 1) + ' ' + (oy + y + 1) + 'h1v1h-1z'; } }
+return {
+qrPath: d,
+showOk: s.modal === 'ok', showFail: s.modal === 'fail', asked: !!s.asked,
+startOk: () => this.setState({ modal: 'ok' }),
+startFail: () => this.setState({ modal: 'fail', asked: false }),
+close: () => this.setState({ modal: null }),
+askIt: () => this.setState({ asked: true }),
+copy: () => this.setState({ copied: true }),
+copyLabel: s.copied ? 'Link copied' : 'Copy link',
+okSteps: [{ t: 'Class opened for joining', d: '08:01:52' }, { t: 'Restrictions sent to the Lab 3 filter', d: '08:01:53' }, { t: 'Filter confirms the rules are active', d: 'read-back ✓' }, { t: 'Tested from a Lab 3 device', d: '08:02:04' }]
+};
+}
+}
+</script>
+</body>
+</html>

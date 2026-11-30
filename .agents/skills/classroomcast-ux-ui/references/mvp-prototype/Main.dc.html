@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClassroomCast prototype — start here</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.neu{background:#EFE8DA;color:#4A4F66}.inf{background:#DDF0F1;color:#0F6E7A}.liv{background:#D92D3A;color:#fff}
+.card{background:#fff;border:1px solid #E2D9C6;border-radius:12px}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<main style="min-height: calc(100vh - 6px); box-sizing: border-box; padding: 48px 32px 56px; display: flex; justify-content: center">
+<div style="width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 760px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: inline-flex; padding: 7px; border-radius: 9px; background: #1F2A5C; color: #fff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="font-weight: 700; font-size: 18px">ClassroomCast</span>
+<span class="chip neu">MVP prototype · not connected to a server</span>
+</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.15">Click through the three flows</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #4A4F66">A local-network classroom broadcaster: the teacher shares screen and sound with 50–150 student browsers, and approved website restrictions are applied, verified and restored around each class.</p>
+</div>
+</header>
+
+<section aria-label="Flows" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span class="eyebrow">Teacher · 6 screens</span>
+<h2 style="margin: 0; font-size: 22px">Run a class</h2>
+<ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #4A4F66; line-height: 1.45">
+<li>Sign in and check the room is ready</li>
+<li>Create a class and share the join code</li>
+<li>Start class — restrictions applied and verified</li>
+<li>Admit students, share screen, pause, stop</li>
+<li>End class — see closure and restore separately</li>
+</ol>
+<a class="btn pri" href="TeacherSignIn.dc.html" style="align-self: flex-start">Start teacher flow</a>
+</div>
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span class="eyebrow">Student · 4 screens</span>
+<h2 style="margin: 0; font-size: 22px">Join and watch</h2>
+<ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #4A4F66; line-height: 1.45">
+<li>Enter the class code (try K7Q-42M)</li>
+<li>Wait for the teacher to let you in</li>
+<li>Watch live, change volume, go fullscreen</li>
+<li>Lose Wi-Fi and reconnect without rejoining</li>
+<li>See clear messages when access ends</li>
+</ol>
+<a class="btn pri" href="StudentJoin.dc.html" style="align-self: flex-start">Start student flow</a>
+</div>
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span class="eyebrow">Admin &amp; IT · 4 screens</span>
+<h2 style="margin: 0; font-size: 22px">Control the network</h2>
+<ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #4A4F66; line-height: 1.45">
+<li>Browse restriction profiles</li>
+<li>Edit a profile — saving never applies it</li>
+<li>Check what is really running per network</li>
+<li>Recover a failed restore</li>
+<li>Assign roles and network scopes</li>
+</ol>
+<a class="btn pri" href="AdminProfiles.dc.html" style="align-self: flex-start">Start admin flow</a>
+</div>
+</section>
+
+<section aria-labelledby="more" class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="more" style="margin: 0; font-size: 17px">More screens</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; font-weight: 500">
+<a href="TeacherProjector.dc.html">Projector join view</a><a href="TeacherMaterials.dc.html">Teacher materials</a><a href="TeacherHistory.dc.html">Class history</a><a href="StudentMobile.dc.html">Phone join</a><a href="StudentMaterials.dc.html">Student materials &amp; raise hand</a><a href="AdminApply.dc.html">Apply restrictions</a><a href="AdminSchedules.dc.html">Schedules &amp; import/export</a><a href="AdminHealth.dc.html">System health</a><a href="AdminAudit.dc.html">Audit log</a><a href="AdminSetup.dc.html">Network setup checks</a>
+</div>
+</section>
+
+<section aria-label="Design rules" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px">
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 17px">Rules this prototype tests</h2>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: #4A4F66">
+<li>Class, screen sharing and network restrictions are three separate states.</li>
+<li>Stop sharing never looks like End class.</li>
+<li>A saved profile is not an applied one, and applied is not verified.</li>
+<li>Being admitted is not the same as seeing the screen.</li>
+<li>Class closure and network restore are reported separately.</li>
+</ul>
+</div>
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 17px">Status labels</h2>
+<p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Colour always comes with words. Each tone means one thing:</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span class="chip ok">Verified / admitted</span>
+<span class="chip warn">Pending / degraded</span>
+<span class="chip bad">Failed / unresolved</span>
+<span class="chip neu">Not applied / saved</span>
+<span class="chip inf">Applying / connecting</span>
+<span class="chip liv">Live</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6275; line-height: 1.5">Assumptions pending teacher decisions: code + approval admission (D02), explicit Start class step (D04), continue-without-restrictions option (D05), pause also mutes sound (D08).</p>
+</div>
+</section>
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

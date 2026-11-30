@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Class ended</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.bad{background:#FBE0DC;color:#B42318}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #E2D9C6;font-size:13px;color:#4A4F66}.kv strong{color:#1B1F33;font-size:14px}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Teacher" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span class="mono" style="font-size: 11px; color: #5E6275">cast.lab3.local</span></span>
+</div>
+<a class="nav" href="TeacherHome.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>My classes</a>
+<a class="nav" href="TeacherLive.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg>Live class</a>
+<a class="nav on" href="TeacherHistory.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>Class history</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #EFE8DA; font-size: 12px; font-weight: 500; color: #4A4F66"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1C7A45"></span>Local services healthy</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1F2A5C; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">SC</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Sokha Chea</span><span style="font-size: 12px; color: #5E6275">Teacher</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 26px">Class ended</h1><p style="margin: 0; font-size: 14px; color: #4A4F66">Web Programming — Group A · 08:00 – 09:31 · 41 students</p></div>
+<a class="btn sec" href="TeacherHome.dc.html">Back to my classes</a>
+</header>
+<p style="margin: 0; display: flex; gap: 10px; align-items: center; font-size: 14px; color: #4A4F66"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Two separate results: your class can be fully closed even while the network rules are still being put back.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+<section aria-labelledby="r1" style="flex: 1 1 360px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="display: inline-flex; padding: 8px; border-radius: 50%; background: #DCF1E3; color: #1C7A45"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><h2 id="r1" style="margin: 0; font-size: 19px">Class closed</h2></div>
+<span class="chip ok">Verified</span>
+</div>
+<p style="margin: 0; font-size: 14px; color: #4A4F66">Students can no longer see your screen or rejoin.</p>
+<div class="kv"><span>Students disconnected</span><strong>41 of 41</strong></div>
+<div class="kv"><span>Join code <span class="mono">K7Q-42M</span></span><strong>Disabled</strong></div>
+<div class="kv"><span>Screen sharing</span><strong>Stopped 09:31</strong></div>
+<div class="kv" style="border-bottom: 0"><span>Viewer access</span><strong>Revoked and confirmed</strong></div>
+</section>
+<section aria-labelledby="r2" style="flex: 1 1 360px; background: #fff; border: 2px solid {{border2}}; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<h2 id="r2" style="margin: 0; font-size: 19px">{{title2}}</h2>
+<span class="chip {{tone2}}">{{chip2}}</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F66">{{body2}}</p>
+<div class="kv"><span>Profile</span><strong>Programming Lab v3</strong></div>
+<div class="kv"><span>Last attempt</span><strong>{{attempt}}</strong></div>
+<div class="kv"><span>IT notified</span><strong>Yes · ref OP-2291</strong></div>
+<sc-if value="{{notDone}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px"><button class="btn pri" onClick="{{ask}}">{{askLabel}}</button><button class="btn sec" onClick="{{retry}}">{{retryLabel}}</button></div></sc-if>
+</section>
+</div>
+<section style="background: #EFE8DA; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 15px">Do I need to stay?</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A4F66">No. Your class is closed and students are disconnected. ClassroomCast keeps retrying the restore every 60 seconds, and IT sees this on their Enforcement page. You only need to act if the next teacher in Lab 3 reports blocked websites.</p>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const st = s.st || 'failed';
+const v = {
+failed: ['#B42318', 'Network rules not restored yet', 'bad', 'Restore failed', 'The Lab 3 filter didn’t respond. Programming Lab rules may still be active on Lab 3 devices, which could affect the next class in this room.', '09:31 · no response after 30 s', 'Retry now'],
+retrying: ['#0F6E7A', 'Restoring network rules…', 'inf', 'Restoring', 'Trying the Lab 3 filter again and checking from a test device.', '09:34 · in progress', 'Retrying…'],
+done: ['#1C7A45', 'Network rules restored', 'ok', 'Verified', 'Lab 3 is back to how it was before class. Checked from the filter and a test device.', '09:34 · verified 3/3 checks', 'Retry now']
+}[st];
+return {
+border2: v[0], title2: v[1], tone2: v[2], chip2: v[3], body2: v[4], attempt: v[5], retryLabel: v[6],
+notDone: st !== 'done',
+askLabel: s.asked ? 'IT is on it' : 'Ask IT for help',
+ask: () => this.setState({ asked: true }),
+retry: () => { if (st !== 'failed') return; this.setState({ st: 'retrying' }); setTimeout(() => this.setState({ st: 'done' }), 1400); }
+};
+}
+}
+</script>
+</body>
+</html>

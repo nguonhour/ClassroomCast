@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System health</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement</a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav on" href="AdminHealth.dc.html" aria-current="page">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">System health</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Each part is checked on its own, so you can see exactly what is broken — the network, the app, video, the secure connection or the filter.</p></div>
+<button class="btn sec" onClick="{{run}}">{{runLabel}}</button>
+</header>
+<section aria-label="Components" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px">
+<sc-for list="{{parts}}" as="p" hint-placeholder-count="8">
+<div style="background: #fff; border: 1px solid {{p.border}}; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><strong style="font-size: 14px">{{p.name}}</strong><span class="chip {{p.tone}}">{{p.state}}</span></div>
+<span class="mono" style="font-size: 12px; color: #4A4F66">{{p.metric}}</span>
+<span style="font-size: 12px; color: #5E6275; line-height: 1.45">{{p.note}}</span>
+</div>
+</sc-for>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<section aria-labelledby="live" style="flex: 2 1 460px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="live" style="margin: 0; font-size: 16px">Classes running now</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 0; border-bottom: 1px solid #EFE8DA; font-size: 14px"><strong style="flex: 1 1 200px">Networking Lab — Lab 4</strong><span>37 viewers</span><span class="mono" style="font-size: 13px">1.8 Mbit/s each</span><span class="mono" style="font-size: 13px">0.7 s delay</span><span class="chip ok">Smooth</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 0; font-size: 14px"><strong style="flex: 1 1 200px">Robotics club — Lab 4 annex</strong><span>12 viewers</span><span class="mono" style="font-size: 13px">0.9 Mbit/s each</span><span class="mono" style="font-size: 13px">1.4 s delay</span><span class="chip warn">3 viewers lagging</span></div>
+</section>
+<section aria-labelledby="rec" style="flex: 1 1 300px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="rec" style="margin: 0; font-size: 16px">Unfinished recovery work</h2>
+<p style="margin: 0; font-size: 13px; color: #4A4F66; line-height: 1.5">Kept on disk, so it continues after a restart or if every browser is closed.</p>
+<div style="display: flex; gap: 10px; align-items: center; background: #FBE0DC; border-radius: 8px; padding: 10px 12px; font-size: 13px"><span class="chip bad">Retrying</span><span style="flex: 1">Lab 3 restore · OP-2291</span><a href="AdminEnforcement.dc.html" style="font-weight: 600">Open</a></div>
+<div style="display: flex; gap: 10px; align-items: center; background: #F7F3EA; border-radius: 8px; padding: 10px 12px; font-size: 13px"><span class="chip ok">Done</span><span style="flex: 1">Viewer cleanup · Bopha Keo removed</span></div>
+</section>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Restarting services is done on the server by an authorised operator — see the runbook. This page only shows status.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const parts = [
+['Application server', 'ok', 'Healthy', 'API 12 ms · uptime 6 d', 'Handles sign-in, classes and admission.'],
+['Media server (video)', 'ok', 'Healthy', 'CPU 34% · 49 viewers · 92 Mbit/s out', 'Sends the teacher’s screen to students.'],
+['Database', 'ok', 'Healthy', 'Last backup 02:00', 'Classes, profiles and recovery tasks.'],
+['Secure connection', 'warn', 'Renew soon', 'Certificate ends 12 Jan', 'If it expires, screen sharing stops working.'],
+['Filter · Lab 3', 'bad', 'Not responding', 'Last reply 09:30', 'Restore is retrying every 60 s.'],
+['Filter · Lab 4', 'ok', 'Healthy', 'Reply 8 ms · 3/3 checks', 'General Lesson v2 active.'],
+['Wi-Fi · Lab 3', 'ok', 'Reachable', '2 access points · 41 devices', 'Measured from the server.'],
+['Internet (WAN)', 'inf', 'Offline', 'Not needed', 'Classes keep running without it.']
+];
+const checked = !!s.ran;
+return {
+parts: parts.map(p => ({ name: p[0], tone: p[1], state: p[2], metric: p[3], note: p[4], border: p[1] === 'bad' ? '#B42318' : '#E2D9C6' })),
+runLabel: checked ? 'All checks ran at 09:41' : 'Run all checks', run: () => this.setState({ ran: true })
+};
+}
+}
+</script>
+</body>
+</html>
