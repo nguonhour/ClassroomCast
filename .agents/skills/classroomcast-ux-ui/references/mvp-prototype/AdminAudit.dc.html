@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audit log</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.bad{background:#FBE0DC;color:#B42318}.neu{background:#EFE8DA;color:#4A4F66}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275;padding:12px 18px;background:#EFE8DA}
+.td{padding:12px 18px;border-top:1px solid #E2D9C6;font-size:14px;color:#4A4F66;vertical-align:middle}
+.fl{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #E2D9C6;font:500 13px 'Kantumruy Pro',sans-serif;cursor:pointer}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement</a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav on" href="AdminAudit.dc.html" aria-current="page">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">Audit log</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Who changed what, where and when. It never stores passwords, keys or the websites students visit.</p></div>
+<button class="btn sec">Export CSV</button>
+</header>
+<div role="group" aria-label="Filter" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button class="fl" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="background: {{f.bg}}; color: {{f.color}}; border-color: {{f.border}}">{{f.label}}</button></sc-for>
+</div>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; min-width: 860px">
+<thead><tr><th class="th">Time</th><th class="th">Who</th><th class="th">What</th><th class="th">Where</th><th class="th">Result</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<tr><td class="td"><span class="mono" style="font-size: 13px">{{r.t}}</span></td><td class="td" style="color: #1B1F33; font-weight: 500">{{r.who}}</td><td class="td">{{r.what}}</td><td class="td">{{r.where}}</td><td class="td"><span class="chip {{r.tone}}">{{r.res}}</span></td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Teachers see only their own classes here; IT sees only the networks they manage. Retention period pending decision D13.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const f = s.f || 'all';
+const all = [
+['27 Nov 09:40', 'Vannak Lim', 'Added NET role to Ratanak Pov', 'Users', 'Done', 'ok', 'roles'],
+['27 Nov 09:33', 'System (retry)', 'Restore baseline', 'Lab 3', 'No response', 'bad', 'network'],
+['27 Nov 09:31', 'Sokha Chea', 'Ended class Web Programming — Group A', 'Lab 3', 'Closed · verified', 'ok', 'class'],
+['27 Nov 09:31', 'System (class end)', 'Restore baseline', 'Lab 3', 'No response', 'bad', 'network'],
+['27 Nov 08:47', 'Sokha Chea', 'Removed student Bopha Keo', 'Web Programming — A', 'Done', 'ok', 'class'],
+['27 Nov 08:02', 'System (class start)', 'Apply Programming Lab v3 · 3/3 checks', 'Lab 3', 'Verified', 'ok', 'network'],
+['26 Nov 16:20', 'Network owner', 'Approved Programming Lab v3 for Lab 3, Lab 4', 'Profiles', 'Approved', 'ok', 'profiles'],
+['26 Nov 16:12', 'Vannak Lim', 'Saved Programming Lab v3', 'Profiles', 'Saved', 'neu', 'profiles'],
+['26 Nov 10:05', 'Chenda Kim', 'Tried to remove SYS from Vannak Lim', 'Users', 'Refused — last admin', 'bad', 'roles']
+];
+const list = f === 'all' ? all : all.filter(r => r[6] === f);
+return {
+rows: list.map(r => ({ t: r[0], who: r[1], what: r[2], where: r[3], res: r[4], tone: r[5] })),
+filters: [['all', 'Everything'], ['network', 'Network rules'], ['class', 'Classes'], ['profiles', 'Profiles'], ['roles', 'Users & roles']].map(([id, label]) => ({ label, on: f === id, bg: f === id ? '#1F2A5C' : '#fff', color: f === id ? '#fff' : '#4A4F66', border: f === id ? '#1F2A5C' : '#E2D9C6', pick: () => this.setState({ f: id }) }))
+};
+}
+}
+</script>
+</body>
+</html>

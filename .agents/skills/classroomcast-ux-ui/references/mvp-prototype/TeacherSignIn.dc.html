@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.inp{width:100%;box-sizing:border-box;height:46px;padding:0 14px;border:1px solid #E2D9C6;border-radius:8px;font:400 15px 'Kantumruy Pro',sans-serif;color:#1B1F33;background:#fff}
+.inp:focus{outline:2px solid #1F2A5C;outline-offset:-1px;border-color:#1F2A5C}
+.mono{font-family:'JetBrains Mono',monospace}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<section aria-label="About ClassroomCast" style="flex: 1 1 420px; background: #1F2A5C; color: #fff; padding: 56px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: inline-flex; padding: 8px; border-radius: 10px; background: rgba(255,255,255,0.14)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="font-weight: 700; font-size: 20px">ClassroomCast</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 20px; max-width: 520px">
+<h1 style="margin: 0; font-size: 44px; line-height: 1.15">Teach to the back row.<br>No internet required.</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #E3E6F4">Share your screen and sound with up to 150 students over the classroom network — and keep the lesson focused with restrictions your IT team has approved.</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px; font-weight: 500">
+<li style="display: flex; gap: 10px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C97A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Runs on the local network — works when the internet is down</li>
+<li style="display: flex; gap: 10px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C97A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Students join in the browser with a code. No install.</li>
+<li style="display: flex; gap: 10px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C97A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Restrictions are applied, checked, and restored for you</li>
+</ul>
+</div>
+<p class="mono" style="margin: 0; font-size: 12px; color: #F5C97A">Lab 3 server · cast.lab3.local · offline mode ready</p>
+</section>
+<main style="flex: 999 1 480px; display: flex; align-items: center; justify-content: center; padding: 40px 24px; box-sizing: border-box">
+<form style="width: 100%; max-width: 420px; background: #fff; border: 1px solid #E2D9C6; border-radius: 14px; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 26px">Sign in</h2>
+<p style="margin: 0; font-size: 14px; color: #4A4F66">For teachers and administrators.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="u" style="font-size: 13px; font-weight: 600">Username</label>
+<input id="u" class="inp" value="sokha.chea" autocomplete="username">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="p" style="font-size: 13px; font-weight: 600">Password</label>
+<input id="p" class="inp" type="password" value="classroom" autocomplete="current-password">
+</div>
+<a class="btn acc" href="TeacherHome.dc.html" style="width: 100%">Sign in</a>
+<div style="display: flex; gap: 10px; align-items: flex-start; background: #EFE8DA; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.45; color: #4A4F66">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+<span>Students don’t need an account. They join at <span class="mono">cast.lab3.local</span> with the class code you show them.</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Prototype: <a href="AdminProfiles.dc.html">sign in as an administrator</a> instead.</p>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

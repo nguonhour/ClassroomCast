@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Join on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 16px;border-radius:10px;font:600 16px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;box-sizing:border-box}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.mono{font-family:'JetBrains Mono',monospace}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F3EA; display: flex; flex-direction: column">
+<div class="silk" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; gap: 10px; padding: 16px 20px; background: #fff; border-bottom: 1px solid #E2D9C6">
+<span style="display: inline-flex; padding: 5px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="font-weight: 700; font-size: 16px">ClassroomCast</span>
+</header>
+<main style="flex: 1; padding: 28px 20px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; gap: 10px; align-items: center; background: #DCF1E3; color: #1C7A45; border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg>
+Code filled in from the QR code
+</div>
+<h1 style="margin: 0; font-size: 28px; line-height: 1.2">Join Web Programming — Group A</h1>
+<p style="margin: 0; font-size: 15px; color: #4A4F66">Sokha Chea · Lab 3</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="mc" style="font-size: 14px; font-weight: 600">Class code</label>
+<input id="mc" class="mono" value="K7Q-42M" style="height: 60px; padding: 0 16px; border: 2px solid #1F2A5C; border-radius: 10px; font-size: 26px; font-weight: 700; letter-spacing: 0.1em; box-sizing: border-box; width: 100%">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="mn" style="font-size: 14px; font-weight: 600">Your name <span style="font-weight: 400; color: #5E6275">(optional)</span></label>
+<input id="mn" value="Dara Chan" style="height: 52px; padding: 0 14px; border: 1px solid #E2D9C6; border-radius: 10px; font: 400 16px 'Kantumruy Pro',sans-serif; box-sizing: border-box; width: 100%">
+</div>
+<a class="btn acc" href="StudentWaiting.dc.html" style="width: 100%">Join class</a>
+<p style="margin: 0; font-size: 13px; color: #5E6275; line-height: 1.5">Tip: turn your phone sideways when the lesson starts to see the screen bigger.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

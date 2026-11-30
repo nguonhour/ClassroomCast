@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Users and roles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.r{background:#EFE8DA;color:#1B1F33}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:100%;text-align:left;padding:14px 20px;border:0;border-top:1px solid #E2D9C6;font:inherit;color:inherit;cursor:pointer}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:10px;border:1px solid #E2D9C6;cursor:pointer}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement</a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav on" href="AdminUsers.dc.html" aria-current="page">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">Users &amp; roles</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Roles only combine when you assign them. Being a system admin doesn’t make someone a teacher or give them network access.</p></div>
+<button class="btn pri">Add user</button>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section aria-label="Users" style="flex: 999 1 480px; min-width: 0; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 20px; background: #EFE8DA; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5E6275">{{userCount}} accounts</div>
+<sc-for list="{{users}}" as="u" hint-placeholder-count="5">
+<button class="row" onClick="{{u.pick}}" aria-pressed="{{u.selected}}" style="background: {{u.bg}}">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{u.initials}}</span>
+<span style="flex: 1 1 200px; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">{{u.name}}</span><span style="font-size: 12px; color: #5E6275">{{u.user}} · last active {{u.last}}</span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px">{{u.roleText}}</span>
+</button>
+</sc-for>
+</section>
+<aside aria-labelledby="edit" style="flex: 1 1 320px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div><h2 id="edit" style="margin: 0; font-size: 17px">{{selName}}</h2><p style="margin: 2px 0 0; font-size: 13px; color: #5E6275">Change roles. Every change is logged with who and when.</p></div>
+<label class="ck" style="background: {{sysBg}}"><input type="checkbox" checked="{{hasSys}}" onChange="{{toggleSys}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1F2A5C"><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">System admin (SYS)</strong><span style="font-size: 12px; color: #4A4F66; line-height: 1.45">Users, roles, settings and restriction profiles.</span></span></label>
+<label class="ck" style="background: {{tchBg}}"><input type="checkbox" checked="{{hasTch}}" onChange="{{toggleTch}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1F2A5C"><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">Teacher</strong><span style="font-size: 12px; color: #4A4F66; line-height: 1.45">Runs their own classes and picks approved profiles.</span></span></label>
+<label class="ck" style="background: {{netBg}}"><input type="checkbox" checked="{{hasNet}}" onChange="{{toggleNet}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1F2A5C"><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">IT / Network admin (NET)</strong><span style="font-size: 12px; color: #4A4F66; line-height: 1.45">Applies, checks and restores rules — only on approved networks.</span></span></label>
+<sc-if value="{{hasNet}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 13px; color: #4A4F66">Networks: <strong>{{scopes}}</strong></p></sc-if>
+<sc-if value="{{hasMsg}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.45; font-weight: 500; background: {{msgBg}}; color: {{msgColor}}">{{msg}}</p></sc-if>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+componentDidMount() {
+this.setState({ sel: 'u1', msg: '', msgKind: '', users: [
+{ id: 'u1', name: 'Vannak Lim', user: 'vannak.lim', last: 'now', roles: ['SYS', 'NET'], scopes: 'Lab 3, Lab 4, Portable kit' },
+{ id: 'u2', name: 'Sokha Chea', user: 'sokha.chea', last: '09:31', roles: ['Teacher'], scopes: '' },
+{ id: 'u3', name: 'Malis Touch', user: 'malis.touch', last: 'yesterday', roles: ['Teacher'], scopes: '' },
+{ id: 'u4', name: 'Ratanak Pov', user: 'ratanak.pov', last: 'Mon', roles: ['NET'], scopes: 'none approved yet' },
+{ id: 'u5', name: 'Chenda Kim', user: 'chenda.kim', last: '20 Nov', roles: ['Teacher', 'SYS'], scopes: '' }
+] });
+}
+renderVals() {
+const s = this.state || {};
+const users = s.users || [];
+const sel = users.find(u => u.id === s.sel) || users[0] || { name: '', roles: [], scopes: '' };
+const sysCount = users.filter(u => u.roles.includes('SYS')).length;
+const update = (role) => {
+const has = sel.roles.includes(role);
+if (has && role === 'SYS' && sysCount <= 1) { this.setState({ msg: 'Can’t remove the last system admin — someone must always be able to recover access.', msgKind: 'bad' }); return; }
+let roles = has ? sel.roles.filter(r => r !== role) : sel.roles.concat([role]);
+let msg = (has ? 'Removed ' : 'Added ') + role + ' for ' + sel.name + '. Logged at 09:40 by Vannak Lim.';
+let kind = 'ok'; let scopes = sel.scopes;
+if (!has && role === 'NET' && !sel.scopes) { scopes = 'none approved yet'; msg = 'NET added, but ' + sel.name + ' can’t change any network until the network owner approves a scope.'; kind = 'warn'; }
+this.setState({ users: users.map(u => u.id === sel.id ? Object.assign({}, u, { roles, scopes }) : u), msg, msgKind: kind });
+};
+const kinds = { ok: ['#DCF1E3', '#1C7A45'], warn: ['#FBEACC', '#8A5200'], bad: ['#FBE0DC', '#B42318'] }[s.msgKind || 'ok'];
+const hasSys = sel.roles.includes('SYS'), hasTch = sel.roles.includes('Teacher'), hasNet = sel.roles.includes('NET');
+return {
+userCount: users.length,
+users: users.map(u => ({ ...u, initials: u.name.split(' ').map(p => p[0]).join(''), selected: u.id === sel.id, bg: u.id === sel.id ? '#E3E6F4' : '#fff', roleText: u.roles.length ? u.roles.join(' · ') : 'No roles', pick: () => this.setState({ sel: u.id, msg: '' }) })),
+selName: sel.name, scopes: sel.scopes || '—',
+hasSys, hasTch, hasNet,
+sysBg: hasSys ? '#F7F3EA' : '#fff', tchBg: hasTch ? '#F7F3EA' : '#fff', netBg: hasNet ? '#F7F3EA' : '#fff',
+toggleSys: () => update('SYS'), toggleTch: () => update('Teacher'), toggleNet: () => update('NET'),
+hasMsg: !!s.msg, msg: s.msg || '', msgBg: kinds[0], msgColor: kinds[1]
+};
+}
+}
+</script>
+</body>
+</html>

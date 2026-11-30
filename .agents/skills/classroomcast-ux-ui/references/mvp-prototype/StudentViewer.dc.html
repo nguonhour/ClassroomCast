@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watching your class</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#E6EDF3;background:#0D1117}
+a{color:#F5C97A}a:hover{color:#FBE3B3}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border-radius:8px;font:600 13px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.dk{background:#21262D;color:#E6EDF3;border-color:#30363D}.dk:hover{background:#30363D;color:#fff}
+.gd{background:transparent;color:#C9D1D9}.gd:hover{background:#21262D;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.liv{background:#D92D3A;color:#fff}
+.mono{font-family:'JetBrains Mono',monospace}
+.ln{display:flex;gap:28px;white-space:pre}.ln>span:first-child{color:#6E7681;width:26px;text-align:right}
+.k{color:#FF7B72}.f{color:#D2A8FF}.s{color:#A5D6FF}.n{color:#79C0FF}
+.proto{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 4px 4px 12px;border:1px dashed #6E7681;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.08em;color:#8B949E}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<sc-if value="{{showBar}}" hint-placeholder-val="{{ true }}">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 24px; background: #161B22; border-bottom: 1px solid #21262D">
+<span style="display: inline-flex; padding: 5px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="font-weight: 700; font-size: 15px">ClassroomCast</span>
+<span style="font-size: 14px; font-weight: 500; color: #C9D1D9">Web Programming — Group A</span>
+<span class="chip {{tone}}">{{label}}</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #8B949E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{wifiColor}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>{{conn}}</span>
+</header>
+</sc-if>
+<main style="flex: 1; display: flex; flex-direction: column; padding: {{stagePad}}; min-height: 0">
+<section aria-label="Teacher’s screen" style="flex: 1; min-height: 480px; position: relative; border: 1px solid #30363D; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; background: #0D1117">
+<sc-if value="{{isWaiting}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center">
+<span class="chip ok">You’re in</span>
+<span style="display: inline-flex; padding: 20px; border-radius: 50%; background: rgba(255,255,255,0.06); color: #8B949E"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+<h1 style="margin: 0; font-size: 26px">Waiting for your teacher to share their screen</h1>
+<p style="margin: 0; font-size: 15px; color: #8B949E">The lesson appears here by itself. No need to refresh.</p>
+</div>
+</sc-if>
+<sc-if value="{{showScreen}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #161B22"><span style="width: 11px; height: 11px; border-radius: 50%; background: #FF5F57"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #28C840"></span><span style="font-size: 12px; color: #8B949E; padding-left: 8px">grades.py — Visual Studio Code</span></div>
+<div class="mono" style="flex: 1; padding: 28px 36px; display: flex; flex-direction: column; gap: 14px; font-size: 26px; color: #C9D1D9">
+<div class="ln"><span>1</span><span><span class="k">def</span> <span class="f">average</span>(scores):</span></div>
+<div class="ln"><span>2</span><span>    <span class="s">"""Return the mean of a list of scores."""</span></span></div>
+<div class="ln"><span>3</span><span>    <span class="k">if not</span> scores:</span></div>
+<div class="ln"><span>4</span><span>        <span class="k">return</span> <span class="n">0</span></span></div>
+<div class="ln"><span>5</span><span>    <span class="k">return</span> <span class="f">sum</span>(scores) / <span class="f">len</span>(scores)</span></div>
+<div class="ln"><span>6</span><span> </span></div>
+<div class="ln"><span>7</span><span>grades = [<span class="n">78</span>, <span class="n">92</span>, <span class="n">85</span>, <span class="n">64</span>, <span class="n">99</span>]</span></div>
+<div class="ln"><span>8</span><span><span class="f">print</span>(<span class="s">f"Class average: {average(grades):.1f}"</span>)</span></div>
+</div>
+</sc-if>
+<sc-if value="{{isPaused}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; inset: 0; background: rgba(13,17,23,0.8); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center">
+<span class="chip warn">Paused</span>
+<p style="margin: 0; font-size: 22px; font-weight: 600">Your teacher paused the screen</p>
+<p style="margin: 0; font-size: 15px; color: #C9D1D9">Stay here — it continues when they resume.</p>
+</div>
+</sc-if>
+<sc-if value="{{isReconnecting}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(13,17,23,0.78); display: flex; align-items: center; justify-content: center; padding: 24px">
+<div role="alert" style="width: 100%; max-width: 440px; background: #fff; color: #1B1F33; border-radius: 14px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+<span style="display: inline-flex; padding: 12px; border-radius: 50%; background: #FBEACC; color: #8A5200"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.4a6 6 0 0 1 7 0M2 8.8a16 16 0 0 1 4.3-2.8M10.7 5.1A16 16 0 0 1 22 8.8M5 12.6a11 11 0 0 1 5.2-2.5M16.9 11a11 11 0 0 1 2.1 1.6"/><circle cx="12" cy="20" r="1"/></svg></span>
+<span class="chip warn">Reconnecting</span>
+<h2 style="margin: 0; font-size: 20px">Connection lost — reconnecting…</h2>
+<p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">You don’t need to rejoin or type the code again. The lesson comes back by itself when the Wi-Fi does.</p>
+</div>
+</div>
+</sc-if>
+</section>
+</main>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 24px 18px">
+<label style="display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: #C9D1D9"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span style="position: absolute; left: -9999px">Volume</span><input type="range" min="0" max="100" value="{{vol}}" onChange="{{setVol}}" style="width: 140px; accent-color: #F5C97A"><span class="mono" style="width: 40px">{{vol}}%</span></label>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 13px; color: #F5C97A">{{note}}</span></sc-if>
+<span style="flex: 1"></span>
+<span class="proto">PROTOTYPE
+<button class="btn gd" onClick="{{goLive}}">Teacher shares</button>
+<button class="btn gd" onClick="{{goPause}}">Teacher pauses</button>
+<button class="btn gd" onClick="{{goDrop}}">Wi-Fi drops</button>
+<a class="btn gd" href="StudentEnded.dc.html">Teacher ends class</a>
+</span>
+<button class="btn dk" onClick="{{toggleFull}}">{{fullLabel}}</button>
+<a class="btn dk" href="StudentMaterials.dc.html">Materials &amp; questions</a>
+<a class="btn gd" href="StudentJoin.dc.html">Leave class</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const ph = s.phase || 'waiting';
+const full = !!s.full;
+const map = { waiting: ['ok', 'Admitted — waiting'], live: ['liv', 'Live'], paused: ['warn', 'Paused'], reconnecting: ['warn', 'Reconnecting'] };
+return {
+tone: map[ph][0], label: map[ph][1],
+isWaiting: ph === 'waiting', showScreen: ph !== 'waiting', isPaused: ph === 'paused', isReconnecting: ph === 'reconnecting',
+conn: ph === 'reconnecting' ? 'No connection · retrying' : 'Good · 0.6 s delay',
+wifiColor: ph === 'reconnecting' ? '#D29922' : '#3FB950',
+vol: s.vol ?? 70, setVol: (e) => this.setState({ vol: Number(e.target.value) }),
+showBar: !full, stagePad: full ? '0' : '20px 24px 0',
+fullLabel: full ? 'Exit fullscreen' : 'Fullscreen', toggleFull: () => this.setState({ full: !full }),
+hasNote: !!s.note, note: s.note || '',
+goLive: () => this.setState({ phase: 'live', note: '' }),
+goPause: () => this.setState({ phase: 'paused', note: '' }),
+goDrop: () => { this.setState({ phase: 'reconnecting', note: '' }); setTimeout(() => this.setState({ phase: 'live', note: 'Reconnected — you didn’t miss the class.' }), 3000); }
+};
+}
+}
+</script>
+</body>
+</html>
