@@ -1,12 +1,14 @@
 # ClassroomCast documentation index
 
-> **Start here for the meeting tomorrow, 10 November 2026:** [Reviewed meeting package and findings](meeting-2026-11-10/README.md). It uses the latest three-sprint site schedule as a proposal; the older six-sprint documents below are retained as history.
+> **Historical V2 review snapshot.** This folder preserves the original V2 review documents, dated submission Markdown/PDFs, and their original paths. Consult them for review history and provenance; historical status does not mean their content is automatically wrong or irrelevant. Do not use this folder for new documentation or routine updates. The maintained documentation location is the repository [docs/](../../docs/), starting with its [index](../../docs/README.md).
+
+> **Original V2 meeting navigation (prepared 9 November 2026):** The index referenced a meeting package at `meeting-2026-11-10/README.md`, which is not present in the repository. The cited three-sprint schedule was a proposal; the six-sprint documents below remain part of this preserved review snapshot.
 
 **Version:** 0.1 · **Prepared:** 9 November 2026 · **Status:** Proposed review draft; no teacher approval or product test execution claimed.
 
-## 1. Start here
+## 1. Original V2 review package
 
-This is the new review package for **ClassroomCast — Local Network Screen Sharing and Access Control System**, located under classroomCast_v2/docs. The older classroomcast_v1 materials are preserved. This package is documentation only: it does not implement, deploy, submit or approve the project.
+This preserved package organized the review draft for **ClassroomCast — Local Network Screen Sharing and Access Control System**. The older classroomcast_v1 materials are also preserved. The package was documentation only; its existence does not establish implementation, deployment, submission, or approval. Root [docs/](../../docs/) is now the maintained documentation location.
 
 1. Read [project overview](01-requirements/01-project-overview.md) and [source conflicts](sources/review-and-conflicts.md).
 2. Review the [proposal](02-project-proposal/01-project-proposal.md), [scope](02-project-proposal/02-project-scope.md) and [teacher questions](07-teacher-review/04-open-questions.md).
@@ -14,11 +16,11 @@ This is the new review package for **ClassroomCast — Local Network Screen Shar
 4. Confirm [acceptance tests](05-testing-and-evaluation/02-test-cases.md), then refine [Scrum work](04-scrum-and-project-management/04-sprint-planning.md).
 5. Record actual decisions in [decision log](07-teacher-review/03-feedback-and-decision-log.md); keep [traceability](traceability.md) updated.
 
-## 2. Current review position
+## 2. Review snapshot status (prepared 9 November 2026)
 
 63 original requirements, 68 feature entries, 15 use cases, 18 process flows, 26 inherited delivery items and 63 proposed requirement-level stories. Original priorities: 31 Must, 7 Should, 3 Could and 22 unlabeled deployment obligations. No implementation progress, product test result or teacher acceptance is inferred.
 
-**Resolve first:** test conditions for the specified 50–150 students; equipment and authorization for both deployment modes; admission/failure rules; team availability and the latest three-sprint schedule. Use the meeting package for the latest schedule proposal.
+The review listed these items for resolution at that time: test conditions for the specified 50–150 students; equipment and authorization for both deployment modes; admission/failure rules; team availability and a proposed three-sprint schedule. This index does not record their later resolution.
 
 ## 3. Document index
 
@@ -94,11 +96,11 @@ This is the new review package for **ClassroomCast — Local Network Screen Shar
 
 ## 4. Validation and sources
 
-See [traceability](traceability.md) and [validation report](VALIDATION.md). Relative links to older documents depend on preserving sibling classroomcast_v1. The copied specification is evidence; the requirements register is the organized review baseline. Generated images are not used as a substitute for checked Mermaid source. All diagrams remain proposed design views.
+See [traceability](traceability.md). The original index also referenced `VALIDATION.md`, which is not present in this preserved package. Relative links to older documents depend on preserving sibling classroomcast_v1. The copied specification is evidence; the requirements register is the organized review baseline. Generated images are not used as a substitute for checked Mermaid source. All diagrams remain proposed design views.
 
-## 5. Next meeting
+## 5. Original meeting-preparation notes
 
-Bring the proposal, scope, flow overview, acceptance targets and checklist to the teacher. Record named decision owners and approval evidence; inventory the actual school server and network with IT. Then reforecast the sprint backlog and execute the approved feasibility experiments. The final-report documents are outlines until real implementation and evaluation evidence exists.
+The original review asked the team to bring the proposal, scope, flow overview, acceptance targets and checklist to the teacher, then record decision owners and approval evidence. This note is historical and does not establish that the meeting occurred, that decisions were approved, or that feasibility experiments were run. The final-report documents remain outlines unless later evidence is recorded in maintained docs.
 
 ## Eight supporting submission documents
 
