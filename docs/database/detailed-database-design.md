@@ -19,7 +19,7 @@ The design covers class lifecycle, participant admission and connectivity, broad
 ### Source documents
 
 - [Conceptual database design](README.md)
-- [Historical database design review](archive/database-design-review.md)
+- [Historical database design review](database-design-review.md)
 - [Original requirements and workflows](../../classroomcast_v1/REQUIREMENTS-AND-ACTIVITIES.md)
 - [Functional requirements](../requirements/functional-requirements.md)
 - [Business rules](../requirements/business-rules.md)

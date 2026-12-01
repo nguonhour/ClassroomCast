@@ -1,6 +1,6 @@
 # ClassroomCast database design review
 
-> **Historical review:** Preserved rationale and findings. The active design is defined by the [database design entry point](../README.md) and [detailed database design](../detailed-database-design.md). This document is not a competing specification.
+> **Historical review:** Preserved rationale and findings. The active design is defined by the [database design entry point](README.md) and [detailed database design](detailed-database-design.md). This document is not a competing specification.
 
 **Review status:** Discussion draft; no schema, migration, or application change is proposed as approved.
 
@@ -10,7 +10,7 @@
 
 ## 1. Review basis and status labels
 
-The current conceptual design is documented in [database design entry point](../README.md), with its earlier model sketch in [ARCHITECTURE-AND-FLOWS.md](../../../classroomcast_v1/ARCHITECTURE-AND-FLOWS.md). The workflow and requirement basis includes the [functional requirements](../../requirements/functional-requirements.md), [business rules](../../requirements/business-rules.md), [use cases](../../requirements/use-cases.md), [system workflows](../../architecture/02-system-workflows.md), [API design](../../architecture/05-api-design.md), [security design](../../architecture/06-security-design.md), and original detailed flows in [REQUIREMENTS-AND-ACTIVITIES.md](../../../classroomcast_v1/REQUIREMENTS-AND-ACTIVITIES.md).
+The current conceptual design is documented in [database design entry point](README.md), with its earlier model sketch in [ARCHITECTURE-AND-FLOWS.md](../../classroomcast_v1/ARCHITECTURE-AND-FLOWS.md). The workflow and requirement basis includes the [functional requirements](../requirements/functional-requirements.md), [business rules](../requirements/business-rules.md), [use cases](../requirements/use-cases.md), [system workflows](../architecture/02-system-workflows.md), [API design](../architecture/05-api-design.md), [security design](../architecture/06-security-design.md), and original detailed flows in [REQUIREMENTS-AND-ACTIVITIES.md](../../classroomcast_v1/REQUIREMENTS-AND-ACTIVITIES.md).
 
 The repository describes planning/design materials, not a deployed or tested application. Accordingly, “workflow interaction” below means the persistence behavior implied by the documented process, not observed runtime behavior.
 

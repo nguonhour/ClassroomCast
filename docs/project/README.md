@@ -1,14 +1,13 @@
-# Project overview and proposal
+# Project documentation
 
-These documents describe the problem, scope, and proposal for ClassroomCast. They are planning material and do not establish that proposed features are implemented or approved.
+This category holds maintained project-level context: why ClassroomCast is proposed, its scope and objectives, and feasibility, schedule, and risk planning. The documents are proposals and plans unless an approval is explicitly recorded; their presence here does not establish implementation.
 
-- [Overview and scope](overview-and-scope.md)
-- [Problem statement and objectives](problem-statement-and-objectives.md)
-- [Project proposal](project-proposal.md)
-- [Project scope](project-scope.md)
-- [Objectives and expected outcomes](objectives-and-expected-outcomes.md)
-- [Feasibility study](feasibility-study.md)
-- [Timeline and milestones](timeline-and-milestones.md)
-- [Risks and mitigation](risks-and-mitigation.md)
+## Recommended reading order
 
-Project dates and ownership appear differently in some planning documents. Those discrepancies are preserved for review; see [open questions](../project-management/open-questions.md) and [source conflicts](../sources/review-and-conflicts.md).
+1. [Overview and scope](overview-and-scope.md)
+2. [Problem statement and objectives](problem-statement-and-objectives.md)
+3. [Project proposal](project-proposal.md) and [project scope](project-scope.md)
+4. [Objectives and expected outcomes](objectives-and-expected-outcomes.md)
+5. [Feasibility study](feasibility-study.md), [timeline and milestones](timeline-and-milestones.md), and [risks and mitigation](risks-and-mitigation.md)
+
+Some summaries repeat context and planning documents contain conflicting dates or ownership. Preserve those differences until confirmed; see [open questions](../project-management/open-questions.md) and [source conflicts](../sources/review-and-conflicts.md).

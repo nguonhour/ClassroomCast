@@ -5,13 +5,22 @@ ClassroomCast is a local-network classroom tool: a teacher shares screen and sou
 verified and restored after class. It must work without internet.
 Most features are not built yet; the repo is the development foundation.
 
+## Documentation authority
+- Start with the root [documentation index](docs/README.md).
+- `docs/` is the canonical location for actively maintained project documentation. Create new project docs there and update the canonical copy when implementation changes make it inaccurate.
+- Read the relevant canonical requirements, design, database, development, and testing documents before changing a feature.
+- Treat `classroomcast_v1/` and `classroomCast_v2/` as preserved historical sources. Consult them for context, but do not use them for routine documentation updates or create competing copies there.
+- A document marked Maintained is not necessarily Approved or Implemented. Do not treat proposals, plans, historical material, or unresolved decisions as approval or implementation evidence.
+- Check the maintained [decision log](docs/project-management/decision-log.md), [open questions](docs/project-management/open-questions.md), and [database design](docs/database/README.md) before making a decision. Do not resolve an item marked unresolved without approval.
+
 ## Repo map
 - `apps/web` — React 19, Vite, TypeScript, React Router, Tailwind CSS v4. Port 5173.
 - `apps/api` — NestJS + Prisma (PostgreSQL). Port 4000. The Prisma schema is still empty.
 - `apps/enforcement` — network enforcement service (placeholder).
 - `packages/shared` — TypeScript contracts shared by web and api.
 - `infrastructure/docker` — PostgreSQL, Redis and LiveKit for local development.
-- `classroomCast_v2/docs` — requirements, business rules, workflows (F01–F18), database design.
+- `docs` — canonical maintained project, requirements, architecture, database, development, testing, project-management, and source documentation.
+- `classroomcast_v1` and `classroomCast_v2` — preserved historical source and review materials.
 
 ## Setup and commands
 - Node 22.12+ and pnpm 10.34.9 (pinned). Use pnpm, never npm or yarn.
@@ -27,9 +36,9 @@ Most features are not built yet; the repo is the development foundation.
 - Local only: no runtime calls to the internet or a CDN (fonts, scripts, APIs).
 - Shared types between web and api go in `packages/shared`, not copied into each app.
 - Follow `.prettierrc.json` (single quotes, trailing commas) and strict TypeScript.
-- Data model: follow `classroomCast_v2/docs/03-system-analysis-and-design/database/detailed-database-design.md`.
+- Data model: follow `docs/database/detailed-database-design.md`.
   Don't invent tables or fields; flag gaps instead.
-- Open decisions (D02–D18, Finding 6) are not settled: don't decide them in code; mark `TODO(Dxx)`.
+- Check the maintained decision log, open questions, and database design for unresolved decisions. Do not decide them in code; mark `TODO(Dxx)` where applicable.
 
 ## UX/UI work (required)
 Before you design, build, write copy for, or review any user-facing screen, read and follow

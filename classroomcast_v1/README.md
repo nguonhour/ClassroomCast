@@ -1,5 +1,7 @@
 # ClassroomCast planning pack
 
+> **Historical V1 source materials.** This folder preserves the original requirements, planning documents, workflows, diagrams, and board artifacts. Consult them for source context; historical status does not mean their content is automatically wrong or irrelevant. Do not use this folder for new documentation or routine updates. The maintained documentation location is the repository [docs/](../docs/), starting with its [index](../docs/README.md).
+
 Prepared: 2 November 2026. Status: proposed plan for team discussion.
 Submission deadline supplied by the team: **25 January 2027, 11:59 PM**. Planning timezone: Asia/Phnom_Penh; verify the submission website uses this timezone.
 

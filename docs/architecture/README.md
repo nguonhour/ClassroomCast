@@ -1,6 +1,6 @@
 # Architecture and system design
 
-These documents describe the proposed ClassroomCast product architecture. They are design material, not proof that the described product features have been implemented or approved.
+This maintained category contains proposed product architecture and behavior designs. The documents guide review and implementation but do not prove that features are approved or implemented.
 
 ## Reading order
 
@@ -12,4 +12,4 @@ These documents describe the proposed ClassroomCast product architecture. They a
 6. [Infrastructure design](07-infrastructure-design.md)
 7. [UI/UX design](08-ui-ux-design.md)
 
-Architecture and database design are related but maintained as separate documentation categories; see the [database design entry point](../database/README.md). The current local developer runtime is documented separately in [development architecture](../development/development-architecture.md). It is not an approved production deployment design. Reverse-proxy selection and other open decisions remain unresolved; see [project decisions and open questions](../project-management/README.md).
+Architecture and database design are related but maintained as separate categories; the canonical data model is in the [database design entry point](../database/README.md). The actual local developer runtime is documented separately in [development architecture](../development/development-architecture.md), not by the proposed product or production architecture. Reverse-proxy selection and other open decisions remain unresolved; see [project decisions and open questions](../project-management/README.md).

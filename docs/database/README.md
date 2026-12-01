@@ -6,7 +6,7 @@
 
 ## Purpose and scope
 
-This document is the entry point for the ClassroomCast database design. It explains the design's current status and directs developers to the canonical detailed model and ERD.
+This is the maintained entry point and the only canonical database documentation location. The documents below describe a proposed conceptual/logical design; maintenance in this folder does not mean the design is approved or implemented.
 
 The design covers:
 
@@ -21,12 +21,12 @@ Live media remains in the SFU. Application credentials and network secrets remai
 
 ## Read the design in this order
 
-1. **[README.md](README.md)** — this entry point.
+1. This entry point — database scope, status, and authority.
 2. **[Detailed database design](detailed-database-design.md)** — canonical detailed entities, attributes, relationships, workflows, state, integrity, security, and traceability.
 3. **[Database ERD](database-erd.md)** — conceptual and logical Mermaid diagrams.
-4. **[Historical database design review](archive/database-design-review.md)** — retained rationale and earlier findings only.
+4. **[Historical database design review](database-design-review.md)** — retained rationale and earlier findings only.
 
-The detailed design and ERD are the only active specifications. The historical review must not be used as a competing source of truth.
+The [detailed design](detailed-database-design.md) is authoritative for entity and relationship definitions; the [ERD](database-erd.md) is the diagram reference. These are maintained design documents, not approval or implementation evidence. The historical review is context only and must not be used as a competing specification.
 
 ## Existing entity model
 

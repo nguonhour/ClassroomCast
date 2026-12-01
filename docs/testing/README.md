@@ -1,6 +1,8 @@
 # Testing and evaluation
 
-These documents define planned testing and evaluation. Unless a document explicitly records execution evidence, planned test cases must not be reported as run or passed.
+This maintained category contains the proposed verification strategy, test cases, evaluation plans, and requirement traceability. Plans and traceability describe intended evidence; they do not establish that tests ran or passed.
+
+## Recommended reading order
 
 - [Testing strategy](testing-strategy.md)
 - [Test catalogue](test-catalogue.md)
@@ -9,4 +11,4 @@ These documents define planned testing and evaluation. Unless a document explici
 - [User acceptance testing](user-acceptance-testing.md)
 - [Requirements traceability](traceability.md)
 
-The application currently provides development health checks; these plans do not claim that the proposed ClassroomCast product workflows have been tested.
+Start with the strategy, then the relevant test/evaluation plan and catalogue. Use traceability to connect requirements to planned checks. Record execution results only when supported by actual evidence.
