@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apply restrictions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.neu{background:#EFE8DA;color:#4A4F66}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:10px;cursor:pointer}
+.step{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav on" href="AdminApply.dc.html" aria-current="page">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement</a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 4px; max-width: 760px">
+<h1 style="margin: 0; font-size: 26px">Apply restrictions</h1>
+<p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Turn on a profile outside a class — for an event, an exam session or a test. The current rules are saved first so they can be put back.</p>
+</header>
+<ol aria-label="Steps" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px">
+<sc-for list="{{steps}}" as="st" hint-placeholder-count="4"><li class="step" style="color: {{st.color}}"><span style="width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; background: {{st.bg}}; color: {{st.fg}}">{{st.n}}</span>{{st.label}}</li></sc-for>
+</ol>
+<section style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; max-width: 860px">
+<sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+<h2 style="margin: 0; font-size: 17px">Which network?</h2>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Only networks the network owner approved for you are listed.</p>
+<sc-for list="{{nets}}" as="o" hint-placeholder-count="3"><label class="opt" style="border: {{o.border}}; background: {{o.bg}}; opacity: {{o.op}}"><input type="radio" name="net" checked="{{o.on}}" disabled="{{o.off}}" onChange="{{o.pick}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1F2A5C"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">{{o.name}}</strong><span style="font-size: 13px; color: #4A4F66">{{o.desc}}</span></span><span class="chip {{o.tone}}">{{o.state}}</span></label></sc-for>
+</sc-if>
+<sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+<h2 style="margin: 0; font-size: 17px">Which profile?</h2>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Profiles approved for {{netName}}.</p>
+<sc-for list="{{profs}}" as="o" hint-placeholder-count="3"><label class="opt" style="border: {{o.border}}; background: {{o.bg}}"><input type="radio" name="prof" checked="{{o.on}}" onChange="{{o.pick}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1F2A5C"><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">{{o.name}}</strong><span style="font-size: 13px; color: #4A4F66">{{o.desc}}</span></span></label></sc-for>
+</sc-if>
+<sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+<h2 style="margin: 0; font-size: 17px">How long?</h2>
+<sc-for list="{{durs}}" as="o" hint-placeholder-count="3"><label class="opt" style="border: {{o.border}}; background: {{o.bg}}"><input type="radio" name="dur" checked="{{o.on}}" onChange="{{o.pick}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1F2A5C"><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">{{o.name}}</strong><span style="font-size: 13px; color: #4A4F66">{{o.desc}}</span></span></label></sc-for>
+</sc-if>
+<sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+<h2 style="margin: 0; font-size: 17px">Check and apply</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<div style="background: #F7F3EA; border-radius: 10px; padding: 14px"><div style="font-size: 12px; color: #5E6275">Network</div><div style="font-size: 15px; font-weight: 600">{{netName}}</div></div>
+<div style="background: #F7F3EA; border-radius: 10px; padding: 14px"><div style="font-size: 12px; color: #5E6275">Profile</div><div style="font-size: 15px; font-weight: 600">{{profName}}</div></div>
+<div style="background: #F7F3EA; border-radius: 10px; padding: 14px"><div style="font-size: 12px; color: #5E6275">Ends</div><div style="font-size: 15px; font-weight: 600">{{durName}}</div></div>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{progress}}" as="p" hint-placeholder-count="4"><li style="display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px"><span class="chip {{p.tone}}">{{p.state}}</span>{{p.label}}</li></sc-for>
+</ul>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; background: #DCF1E3; color: #1C7A45; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 600">{{profName}} is verified on {{netName}}. It will be restored automatically — {{durShort}}.</p></sc-if>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding-top: 6px">
+<button class="btn sec" onClick="{{back}}" disabled="{{atStart}}">Back</button>
+<sc-if value="{{showNext}}" hint-placeholder-val="{{ true }}"><button class="btn pri" onClick="{{next}}">Next</button></sc-if>
+<sc-if value="{{showApply}}" hint-placeholder-val="{{ false }}"><button class="btn pri" onClick="{{apply}}">Save current rules and apply</button></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><a class="btn pri" href="AdminEnforcement.dc.html">See enforcement status</a></sc-if>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const step = s.step || 1; const net = s.net || 'portable'; const prof = s.prof || 'ex'; const dur = s.dur || '90';
+const on = '2px solid #1F2A5C', off = '1px solid #E2D9C6';
+const nets = [['portable', 'Portable kit', 'Router + mini-PC · no class running', 'Free', 'ok', true], ['lab4', 'Lab 4', 'Networking Lab is running until 10:30', 'Busy', 'neu', false], ['lab3', 'Lab 3', 'Restore failed — fix it on Enforcement first', 'Busy', 'neu', false]];
+const profs = [['ex', 'Exam Mode v1', 'Block everything except 5 allowed sites'], ['gl', 'General Lesson v2', 'Block social media and games'], ['pl', 'Programming Lab v3', 'Block AI chat, coding agents, social, games']];
+const durs = [['90', 'For 90 minutes', 'Restored by itself at 11:10, even if this browser is closed'], ['eod', 'Until 17:00 today', 'Restored by itself at the end of the day'], ['manual', 'Until I restore it', 'Shows as active on Enforcement until someone restores it']];
+const nm = (list, id) => (list.find(x => x[0] === id) || list[0])[1];
+const pr = s.pr || 0;
+const labels = ['Save current rules as the baseline', 'Send ' + nm(profs, prof) + ' to the filter', 'Filter confirms the rules', 'Test from a device on the network'];
+return {
+s1: step === 1, s2: step === 2, s3: step === 3, s4: step === 4,
+steps: ['Network', 'Profile', 'Duration', 'Apply'].map((l, i) => ({ n: i + 1, label: l, color: i + 1 <= step ? '#1B1F33' : '#5E6275', bg: i + 1 < step ? '#1C7A45' : (i + 1 === step ? '#1F2A5C' : '#EFE8DA'), fg: i + 1 <= step ? '#fff' : '#4A4F66' })),
+nets: nets.map(o => ({ name: o[1], desc: o[2], state: o[3], tone: o[4], on: net === o[0], off: !o[5], op: o[5] ? 1 : 0.6, border: net === o[0] ? on : off, bg: net === o[0] ? '#E3E6F4' : '#fff', pick: () => o[5] && this.setState({ net: o[0] }) })),
+profs: profs.map(o => ({ name: o[1], desc: o[2], on: prof === o[0], border: prof === o[0] ? on : off, bg: prof === o[0] ? '#E3E6F4' : '#fff', pick: () => this.setState({ prof: o[0] }) })),
+durs: durs.map(o => ({ name: o[1], desc: o[2], on: dur === o[0], border: dur === o[0] ? on : off, bg: dur === o[0] ? '#E3E6F4' : '#fff', pick: () => this.setState({ dur: o[0] }) })),
+netName: nm(nets, net), profName: nm(profs, prof), durName: nm(durs, dur), durShort: dur === 'manual' ? 'when you restore it' : (dur === '90' ? 'at 11:10' : 'at 17:00'),
+progress: labels.map((l, i) => ({ label: l, state: pr > i ? 'Done' : (pr === i && s.running ? 'Working' : 'Waiting'), tone: pr > i ? 'ok' : (pr === i && s.running ? 'inf' : 'neu') })),
+done: pr >= 4, atStart: step === 1 || !!s.running || pr >= 4,
+showNext: step < 4, showApply: step === 4 && !s.running && pr < 4,
+next: () => this.setState({ step: step + 1 }), back: () => this.setState({ step: Math.max(1, step - 1) }),
+apply: () => { this.setState({ running: true, pr: 0 }); let k = 0; const tick = () => { k++; this.setState({ pr: k, running: k < 4 }); if (k < 4) setTimeout(tick, 600); }; setTimeout(tick, 600); }
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enforcement status</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.dsol{background:#B42318;color:#fff}.dsol:hover{background:#912018;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.bad{background:#FBE0DC;color:#B42318}.neu{background:#EFE8DA;color:#4A4F66}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275;padding:12px 20px;background:#EFE8DA}
+.td{padding:14px 20px;border-top:1px solid #E2D9C6;font-size:14px;color:#4A4F66;vertical-align:middle}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav on" href="AdminEnforcement.dc.html" aria-current="page">Enforcement<sc-if value="{{needsAttention}}" hint-placeholder-val="{{ true }}"><span style="margin-left: auto; min-width: 20px; height: 20px; border-radius: 10px; background: #B42318; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center" aria-label="1 needs attention">1</span></sc-if></a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">Enforcement</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">What is actually running on each network you manage — read back from the filter and tested from a device in the room.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><button class="btn sec" onClick="{{runChecks}}">{{checksLabel}}</button><a class="btn" href="AdminApply.dc.html" style="background: #1F2A5C; color: #fff">Apply a profile</a></div>
+</header>
+<sc-if value="{{needsAttention}}" hint-placeholder-val="{{ true }}">
+<section role="alert" style="display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; background: #FBE0DC; border-radius: 12px; padding: 16px 18px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/></svg>
+<div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; color: #B42318">Lab 3 needs attention — restore failed at 09:31</strong><span style="font-size: 13px; color: #4A4F66; line-height: 1.45">“Web Programming — Group A” ended, but the filter didn’t respond. Programming Lab v3 may still be active. Auto-retry every 60 s · ref OP-2291.</span></div>
+<button class="btn sm sec" onClick="{{retry}}">{{retryLabel}}</button>
+<button class="btn sm dsol" onClick="{{openEmergency}}">Emergency restore</button>
+</section>
+</sc-if>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; min-width: 820px">
+<thead><tr><th class="th">Network</th><th class="th">Currently running</th><th class="th">Started by</th><th class="th">Last checked</th><th class="th">Status</th></tr></thead>
+<tbody>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">Lab 3</div><div style="font-size: 12px; color: #5E6275">VLAN 30 · AdGuard Home</div></td><td class="td" style="color: #1B1F33; font-weight: 600">{{lab3Running}}</td><td class="td">{{lab3By}}</td><td class="td"><span class="mono" style="font-size: 13px; color: {{lab3TimeColor}}">{{lab3Time}}</span></td><td class="td"><span class="chip {{lab3Tone}}">{{lab3Status}}</span></td></tr>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">Lab 4</div><div style="font-size: 12px; color: #5E6275">VLAN 40 · AdGuard Home</div></td><td class="td" style="color: #1B1F33; font-weight: 600">General Lesson v2</td><td class="td">Networking Lab (class)</td><td class="td"><span class="mono" style="font-size: 13px">09:02 · 3/3 checks</span></td><td class="td"><span class="chip ok">Verified</span></td></tr>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">Portable kit</div><div style="font-size: 12px; color: #5E6275">Router + mini-PC</div></td><td class="td" style="color: #5E6275">Nothing applied</td><td class="td">—</td><td class="td"><span class="mono" style="font-size: 13px">Yesterday 16:10</span></td><td class="td"><span class="chip neu">Not applied</span></td></tr>
+</tbody>
+</table>
+</div>
+<section aria-labelledby="ops" style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="ops" style="margin: 0 0 8px; font-size: 15px">Recent operations</h2>
+<sc-for list="{{ops}}" as="o" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 9px 0; border-bottom: 1px solid #EFE8DA">
+<span class="mono" style="font-size: 13px; color: #5E6275; width: 44px">{{o.t}}</span>
+<span style="flex: 1 1 320px; font-size: 14px">{{o.text}}</span>
+<span class="chip {{o.tone}}">{{o.st}}</span>
+</div>
+</sc-for>
+<p style="margin: 10px 0 0; font-size: 12px; color: #5E6275">Only actions and results are logged — not which websites students visit.</p>
+</section>
+</main>
+</div>
+
+<sc-if value="{{emergencyOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(27,31,51,0.6); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="emTitle" style="width: 100%; max-width: 540px; background: #fff; border-radius: 14px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.18)">
+<h2 id="emTitle" style="margin: 0; font-size: 22px">Emergency restore Lab 3?</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4A4F66">This removes every rule ClassroomCast added to Lab 3 and puts back the baseline saved at 08:01. Rules other teams added to the filter are not touched.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; background: #EFE8DA; border-radius: 10px; padding: 12px; color: #4A4F66">It doesn’t end any class. Use it when the normal restore keeps failing or a room is stuck with restrictions.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px"><button class="btn sec" onClick="{{closeEmergency}}">Cancel</button><button class="btn dsol" onClick="{{confirmEmergency}}">Restore baseline now</button></div>
+</div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const st = s.st || 'failed';
+const extra = s.extra || [];
+const base = [
+{ t: '09:33', text: 'Lab 3 · retry restore after class end (automatic)', st: 'No response', tone: 'bad' },
+{ t: '09:31', text: 'Lab 3 · restore baseline after class end · Sokha Chea', st: 'No response', tone: 'bad' },
+{ t: '09:02', text: 'Lab 4 · apply General Lesson v2 · 3/3 checks', st: 'Verified', tone: 'ok' },
+{ t: '08:02', text: 'Lab 3 · apply Programming Lab v3 · 3/3 checks', st: 'Verified', tone: 'ok' }
+];
+const restore = (how) => { this.setState({ st: 'retrying', emergency: false, extra: [{ t: '09:35', text: 'Lab 3 · ' + how + ' · Vannak Lim', st: 'In progress', tone: 'inf' }].concat(extra) });
+setTimeout(() => this.setState({ st: 'done', extra: [{ t: '09:35', text: 'Lab 3 · ' + how + ' · Vannak Lim · 3/3 checks', st: 'Restored', tone: 'ok' }].concat(extra) }), 1500); };
+const lab = { failed: ['Programming Lab v3 (may still be active)', 'Class end → restore', '09:33 · no response', '#B42318', 'bad', 'Restore failed'],
+retrying: ['Restoring baseline…', 'Vannak Lim', 'checking…', '#0F6E7A', 'inf', 'Restoring'],
+done: ['Baseline (no ClassroomCast rules)', 'Vannak Lim', '09:35 · 3/3 checks', '#4A4F66', 'ok', 'Restored · verified'] }[st];
+return {
+needsAttention: st !== 'done',
+lab3Running: lab[0], lab3By: lab[1], lab3Time: lab[2], lab3TimeColor: lab[3], lab3Tone: lab[4], lab3Status: lab[5],
+retryLabel: st === 'retrying' ? 'Retrying…' : 'Retry restore',
+retry: () => { if (st === 'failed') restore('retry restore baseline'); },
+emergencyOpen: !!s.emergency, openEmergency: () => this.setState({ emergency: true }), closeEmergency: () => this.setState({ emergency: false }),
+confirmEmergency: () => restore('emergency restore baseline'),
+checksLabel: s.checked ? 'Checked just now' : 'Run checks now', runChecks: () => this.setState({ checked: true }),
+ops: extra.concat(base)
+};
+}
+}
+</script>
+</body>
+</html>

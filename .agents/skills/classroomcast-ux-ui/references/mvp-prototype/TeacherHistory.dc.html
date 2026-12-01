@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Class history</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.bad{background:#FBE0DC;color:#B42318}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275;padding:12px 20px;background:#EFE8DA}
+.td{padding:14px 20px;border-top:1px solid #E2D9C6;font-size:14px;color:#4A4F66;vertical-align:middle}
+.fl{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #E2D9C6;font:500 13px 'Kantumruy Pro',sans-serif;cursor:pointer}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Teacher" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span class="mono" style="font-size: 11px; color: #5E6275">cast.lab3.local</span></span>
+</div>
+<a class="nav" href="TeacherHome.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>My classes</a>
+<a class="nav" href="TeacherLive.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg>Live class</a>
+<a class="nav on" href="TeacherHistory.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>Class history</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1F2A5C; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">SC</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Sokha Chea</span><span style="font-size: 12px; color: #5E6275">Teacher</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 4px; max-width: 760px">
+<h1 style="margin: 0; font-size: 26px">Class history</h1>
+<p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Short summaries of your past classes. ClassroomCast doesn’t record your screen and doesn’t keep students’ browsing history.</p>
+</header>
+<div role="group" aria-label="Filter" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button class="fl" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="background: {{f.bg}}; color: {{f.color}}; border-color: {{f.border}}">{{f.label}}</button></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 16px 18px"><div style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5E6275">Classes this month</div><div style="font-size: 28px; font-weight: 700; padding-top: 4px">14</div></div>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 16px 18px"><div style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5E6275">Average attendance</div><div style="font-size: 28px; font-weight: 700; padding-top: 4px">41 students</div></div>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 16px 18px"><div style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5E6275">Needs attention</div><div style="font-size: 28px; font-weight: 700; padding-top: 4px; color: #B42318">1 restore</div></div>
+</div>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; min-width: 800px">
+<thead><tr><th class="th">Class</th><th class="th">When</th><th class="th">Students</th><th class="th">Profile</th><th class="th">Network after class</th><th class="th"><span style="position: absolute; left: -9999px">Action</span></th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">{{r.name}}</div><div style="font-size: 12px; color: #5E6275">{{r.room}}</div></td><td class="td">{{r.when}}</td><td class="td">{{r.students}}</td><td class="td">{{r.profile}}</td><td class="td"><span class="chip {{r.tone}}">{{r.net}}</span></td><td class="td" style="text-align: right"><a class="btn sm gho" href="TeacherEnded.dc.html">Summary</a></td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const f = s.f || 'all';
+const all = [
+{ name: 'Web Programming — Group A', room: 'Lab 3', when: 'Today 08:00 – 09:31', students: '41 of 45 · peak 43', profile: 'Programming Lab v3', net: 'Restore failed', tone: 'bad', att: true },
+{ name: 'Networking Fundamentals', room: 'Lab 4', when: 'Yesterday 09:00 – 10:30', students: '38 of 40', profile: 'General Lesson v2', net: 'Restored · verified', tone: 'ok', att: false },
+{ name: 'Web Programming — Group B', room: 'Lab 3', when: 'Mon 24 Nov', students: '44 of 45', profile: 'Programming Lab v3', net: 'Restored · verified', tone: 'ok', att: false },
+{ name: 'Database Systems', room: 'Lab 3', when: 'Fri 21 Nov', students: '39 of 40', profile: 'Exam Mode v1', net: 'Restored · verified', tone: 'ok', att: false },
+{ name: 'Web Programming — Group A', room: 'Lab 3', when: 'Thu 20 Nov', students: '42 of 45', profile: 'Programming Lab v3', net: 'Restored · verified', tone: 'ok', att: false }
+];
+const rows = f === 'att' ? all.filter(r => r.att) : f === 'lab3' ? all.filter(r => r.room === 'Lab 3') : all;
+return {
+rows,
+filters: [['all', 'All classes'], ['lab3', 'Lab 3 only'], ['att', 'Needs attention']].map(([id, label]) => ({ label, on: f === id, bg: f === id ? '#1F2A5C' : '#fff', color: f === id ? '#fff' : '#4A4F66', border: f === id ? '#1F2A5C' : '#E2D9C6', pick: () => this.setState({ f: id }) }))
+};
+}
+}
+</script>
+</body>
+</html>
