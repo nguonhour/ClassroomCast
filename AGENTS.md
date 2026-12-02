@@ -15,7 +15,7 @@ Most features are not built yet; the repo is the development foundation.
 
 ## Repo map
 - `apps/web` — React 19, Vite, TypeScript, React Router, Tailwind CSS v4. Port 5173.
-- `apps/api` — NestJS + Prisma (PostgreSQL). Port 4000. The Prisma schema is still empty.
+- `apps/api` — NestJS + Prisma (PostgreSQL). Port 4000. The Prisma schema holds the nine core entities from the database design plus the proposed `Role`, `UserRole` and `AuthSession`; migrations live in `apps/api/prisma/migrations`.
 - `apps/enforcement` — network enforcement service (placeholder).
 - `packages/shared` — TypeScript contracts shared by web and api.
 - `infrastructure/docker` — PostgreSQL, Redis and LiveKit for local development.
@@ -26,7 +26,7 @@ Most features are not built yet; the repo is the development foundation.
 - Node 22.12+ and pnpm 10.34.9 (pinned). Use pnpm, never npm or yarn.
 - `pnpm install`, then copy each `.env.example` to `.env` (see README).
 - Start services: `docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml up -d`
-- `pnpm db:generate`, then `pnpm dev`
+- `pnpm db:migrate`, `pnpm db:generate`, then `pnpm dev`
 - Check your work: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`
 - One app only: `pnpm --filter @classroomcast/web dev` (or `@classroomcast/api`)
 

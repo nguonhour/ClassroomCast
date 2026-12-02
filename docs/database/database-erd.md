@@ -7,6 +7,8 @@ This document contains one conceptual ERD and one logical ERD. The [detailed dat
 ## Diagram status labels
 
 - Existing entities use the established ClassroomCast names.
+- `ROLE` and `USER_ROLE` are proposed role entities, present in the development schema.
+- `AUTH_SESSION` is a proposed staff login session entity, present in the development schema.
 - `USER_SCOPE_GRANT` is a proposed junction entity.
 - `CLASS_OPERATION` is a proposed operation journal.
 - `CLASS_OPERATION_STEP` is a proposed checkpoint entity.
@@ -21,6 +23,9 @@ erDiagram
     USER ||--o{ CLASSROOM_SESSION : owns
     CLASSROOM_SESSION ||--o{ PARTICIPANT : contains
     POLICY_PROFILE ||--o{ POLICY_VERSION : has
+    USER ||--o{ USER_ROLE : holds
+    ROLE ||--o{ USER_ROLE : is_assigned_through
+    USER ||--o{ AUTH_SESSION : signs_in_with
     USER ||--o{ USER_SCOPE_GRANT : receives
     ENFORCEMENT_SCOPE ||--o{ USER_SCOPE_GRANT : authorizes
     ENFORCEMENT_SCOPE ||--o{ POLICY_LEASE : scopes
@@ -40,6 +45,8 @@ erDiagram
 - `CLASSROOM_SESSION` contains `PARTICIPANT`. Every participant belongs to exactly one classroom, while a classroom may contain none or many participants. The participant block is represented in its admission state, not by a separate global block entity.
 - `POLICY_PROFILE` and `POLICY_VERSION` are separate because applied versions must remain immutable.
 - Profile and version creator/owner attribution is not established as a core relationship. If retained, it should use a typed actor reference rather than a mandatory user foreign key.
+- `USER` holds zero or many proposed `USER_ROLE` records, each pointing to one `ROLE` (SYS, TCH, NET).
+- `USER` may have zero or many proposed `AUTH_SESSION` records, one per signed-in device or browser. Students do not have auth sessions. A role grants no network scope by itself.
 - `USER` and `ENFORCEMENT_SCOPE` require scoped many-to-many authorization. The proposed `USER_SCOPE_GRANT` junction is not yet approved as a final table.
 - `ENFORCEMENT_SCOPE` has at most one active `POLICY_LEASE`; different scopes may have simultaneous active leases.
 - `CLASSROOM_SESSION` may have no policy lease or many leases over different scopes. Every policy lease belongs to exactly one classroom.
@@ -57,6 +64,8 @@ erDiagram
 erDiagram
     USER {
         string id PK
+        string username UK
+        string passwordHash
     }
 
     CLASSROOM_SESSION {
@@ -105,6 +114,33 @@ erDiagram
         string capabilityReference
         string secretReference
         string authorizationState
+    }
+
+    ROLE {
+        string id PK
+        string code UK
+        string name
+    }
+
+    AUTH_SESSION {
+        string id PK
+        string userId FK
+        string tokenHash UK
+        datetime createdAt
+        datetime expiresAt
+        datetime lastSeenAt
+        datetime revokedAt
+    }
+
+    USER_ROLE {
+        string id PK
+        string userId FK
+        string roleId FK
+        string grantState
+        datetime grantedAt
+        string grantedById FK
+        datetime revokedAt
+        string revokedById FK
     }
 
     USER_SCOPE_GRANT {
@@ -190,6 +226,10 @@ erDiagram
 
     USER ||--o{ CLASSROOM_SESSION : owns
     POLICY_PROFILE ||--o{ POLICY_VERSION : has
+    USER ||--o{ USER_ROLE : holds
+    ROLE ||--o{ USER_ROLE : is_assigned_through
+    USER o|--o{ USER_ROLE : grants_or_revokes
+    USER ||--o{ AUTH_SESSION : signs_in_with
     USER ||--o{ USER_SCOPE_GRANT : receives
     ENFORCEMENT_SCOPE ||--o{ USER_SCOPE_GRANT : authorizes
     ENFORCEMENT_SCOPE ||--o{ POLICY_LEASE : scopes
@@ -210,6 +250,9 @@ erDiagram
 - One `CLASSROOM_SESSION` may contain zero or more `PARTICIPANT` records.
 - A `POLICY_PROFILE` may have zero or more versions until the empty-profile workflow is decided.
 - A `POLICY_VERSION` belongs to one profile if versioned profile creation is used.
+- One `USER` may hold zero or more proposed `USER_ROLE` records, with at most one `ACTIVE` record per role.
+- One `ROLE` may be referenced by zero or more `USER_ROLE` records.
+- One `USER` may have zero or more `AUTH_SESSION` records.
 - `USER` and `ENFORCEMENT_SCOPE` have a proposed many-to-many relationship through `USER_SCOPE_GRANT`.
 - An `ENFORCEMENT_SCOPE` may have many leases over time but only one active lease.
 - A `CLASSROOM_SESSION` may use leases for multiple scopes.
@@ -269,6 +312,14 @@ The one-active-lease rule applies until owned temporary changes no longer exist 
 
 There is no `CLASSROOM_SESSION.policyRestorationOutcome`; restoration status belongs to one or more related leases and is calculated for an overall view when necessary.
 
+## User roles
+
+`ROLE` holds the three fixed role rows. The proposed `USER_ROLE` has normal foreign keys to `ROLE` and to `USER` for the role holder, and optional foreign keys to `USER` for the granting and revoking actor. Revocation changes grant state rather than deleting the record. `STU` is not a stored role because students are classroom-specific participants. The final name and fields remain proposed.
+
+## Auth sessions
+
+The proposed `AUTH_SESSION` has a normal foreign key to `USER`. It stores only a hash of the session token; the raw token stays in the browser's httpOnly cookie. Logout and account deactivation set `revokedAt` instead of deleting the record. The sign-in credential method, session lifetime, and idle timeout remain unresolved (D01).
+
 ## User-to-scope grants
 
 The proposed `USER_SCOPE_GRANT` has normal foreign keys to `USER` and `ENFORCEMENT_SCOPE`. Revocation changes grant state rather than erasing historical access evidence.
@@ -286,7 +337,7 @@ This polymorphic representation prevents system/service identities from becoming
 
 ## Authentication uncertainty
 
-No `User` authentication or account-management attributes are finalized. Local credentials, external identity providers, roles, permissions, account lifecycle, and scope grant administration remain unresolved.
+No `User` authentication or account-management attributes are finalized. Local sign-in through `USER.username` and `USER.passwordHash` is proposed because no external identity provider is available offline. Roles are proposed through `ROLE` and `USER_ROLE`, and login sessions through `AUTH_SESSION`. None of these are approved. Password rules, password reset, account deactivation, and scope grant administration remain unresolved.
 
 ## Participant identity uncertainty
 
