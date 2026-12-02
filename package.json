@@ -10,7 +10,9 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,mjs,json,md,yml,yaml,css,html}\" \"packages/**/*.{ts,tsx,js,mjs,json,md,yml,yaml,css,html}\" \"docs/**/*.md\" README.md \"*.json\" \"*.mjs\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,mjs,json,md,yml,yaml,css,html}\" \"packages/**/*.{ts,tsx,js,mjs,json,md,yml,yaml,css,html}\" \"docs/**/*.md\" README.md \"*.json\" \"*.mjs\"",
-    "db:generate": "pnpm --filter @classroomcast/api db:generate"
+    "db:generate": "pnpm --filter @classroomcast/api db:generate",
+    "db:migrate": "pnpm --filter @classroomcast/api db:migrate",
+    "db:seed": "pnpm --filter @classroomcast/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

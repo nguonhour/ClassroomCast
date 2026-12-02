@@ -1,3 +1,13 @@
+// ClassroomCast initial data model.
+//
+// Source: docs/database/detailed-database-design.md (Proposed, not approved).
+// The nine existing entities are modelled, plus the proposed Role and UserRole
+// (tasks T79/T80) and AuthSession. The proposed UserScopeGrant, ClassOperation and
+// ClassOperationStep entities are not created until they are approved.
+//
+// State enum values follow the proposed state names in the design. They are a
+// development baseline and can change through a migration once approved.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -5,4 +15,351 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum ClassroomState {
+  CREATED
+  OPEN
+  ENDING
+  ENDED
+}
+
+// TODO(D08): screen/audio coupling and pause semantics are unresolved; the
+// design keeps one current classroom publication.
+enum PublicationState {
+  NOT_PUBLISHING
+  PUBLISHING
+  BROADCASTING
+  PAUSED
+  STOPPING
+  STOPPED
+  UNRESOLVED
+}
+
+enum MediaClosureOutcome {
+  VERIFIED
+  UNRESOLVED
+}
+
+enum AdmissionState {
+  PENDING
+  ADMITTED
+  REJECTED
+  REMOVED
+  BLOCKED
+}
+
+enum ConnectionState {
+  CONNECTED
+  DISCONNECTED
+}
+
+enum PolicyProfileLifecycleState {
+  ACTIVE
+  DEPRECATED
+}
+
+// TODO(D07): default action may move into version content.
+enum PolicyDefaultAction {
+  ALLOW
+  DENY
+}
+
+enum ScopeAuthorizationState {
+  AUTHORIZED
+  DISABLED
+}
+
+enum PolicyLeaseState {
+  APPLYING
+  VERIFIED
+  DEGRADED
+  RESTORING
+  RESTORED
+  UNRESOLVED
+}
+
+enum PolicyOperationAction {
+  APPLY
+  VERIFY
+  RESTORE
+  EMERGENCY_DISABLE
+}
+
+enum PolicyOperationTrigger {
+  MANUAL
+  CLASS_END
+  EXPIRY
+  EMERGENCY
+  RECOVERY
+}
+
+enum PolicyOperationResult {
+  PENDING
+  COMPLETED
+  FAILED
+  UNRESOLVED
+}
+
+// Students are Participants, not Users, so there is no STU role (D03).
+enum RoleCode {
+  SYS
+  TCH
+  NET
+}
+
+enum RoleGrantState {
+  ACTIVE
+  REVOKED
+}
+
+enum ActorKind {
+  USER
+  SYSTEM
+  SERVICE
+}
+
+enum AuditOutcome {
+  ALLOWED
+  DENIED
+  COMPLETED
+  FAILED
+  UNRESOLVED
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+// Staff accounts only; students are Participants (D03). Roles live in UserRole.
+// TODO(D01/D14): deactivation, password rules and reset are unresolved.
+model User {
+  id           String @id @default(uuid()) @db.Uuid
+  // Stored lowercase (enforced by a CHECK constraint in the migration).
+  username     String @unique
+  // Argon2id hash string (includes salt and parameters). Never select this
+  // field into API responses or logs.
+  passwordHash String
+
+  classroomSessions ClassroomSession[]
+  roles             UserRole[]         @relation("UserRoleHolder")
+  rolesGranted      UserRole[]         @relation("UserRoleGrantedBy")
+  rolesRevoked      UserRole[]         @relation("UserRoleRevokedBy")
+  authSessions      AuthSession[]
+}
+
+// Server-side staff login session. Only a hash of the token is stored; the raw
+// token lives in an httpOnly cookie. Logout and deactivation set revokedAt.
+// Students never have auth sessions (they are Participants, D03).
+// TODO(D01): sign-in credential method, session lifetime and idle timeout.
+model AuthSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+}
+
+// Fixed reference data: SYS, TCH and NET rows are inserted by migration.
+// Permissions per role are enforced in backend code, not stored.
+model Role {
+  id   String   @id @default(uuid()) @db.Uuid
+  code RoleCode @unique
+  name String
+
+  userRoles UserRole[]
+}
+
+// Revoking a role keeps the row as history (REVOKED), it is never deleted.
+// At most one ACTIVE row per (userId, roleId): enforced by the partial unique
+// index "UserRole_userId_roleId_active_key" added in the migration SQL, which
+// Prisma cannot express in this schema.
+model UserRole {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  roleId      String         @db.Uuid
+  grantState  RoleGrantState @default(ACTIVE)
+  grantedAt   DateTime       @default(now())
+  // Empty only for the first SYS account; bootstrap is unresolved (D14).
+  grantedById String?        @db.Uuid
+  revokedAt   DateTime?
+  revokedById String?        @db.Uuid
+
+  user      User  @relation("UserRoleHolder", fields: [userId], references: [id], onDelete: Restrict)
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantedBy User? @relation("UserRoleGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  revokedBy User? @relation("UserRoleRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([userId, grantState])
+  @@index([roleId])
+}
+
+model ClassroomSession {
+  id                  String               @id @default(uuid()) @db.Uuid
+  teacherId           String               @db.Uuid
+  // Protected verifier only; never the raw join code.
+  joinCodeHash        String?
+  classroomState      ClassroomState       @default(CREATED)
+  // TODO(D04): meaning of "opened" depends on the create/start decision.
+  openedAt            DateTime?
+  // Application/media closure only; does not imply policy restoration.
+  endedAt             DateTime?
+  mediaRoomId         String?
+  publicationState    PublicationState     @default(NOT_PUBLISHING)
+  publicationVersion  Int                  @default(0)
+  mediaClosureOutcome MediaClosureOutcome?
+
+  teacher      User          @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  participants Participant[]
+  policyLeases PolicyLease[]
+  auditEvents  AuditEvent[]
+
+  @@index([teacherId])
+}
+
+model Participant {
+  id                String          @id @default(uuid()) @db.Uuid
+  sessionId         String          @db.Uuid
+  // TODO(D03): identity mechanism and strength are unresolved. Classroom
+  // specific only; never a global student identity.
+  identityReference String?
+  admissionState    AdmissionState  @default(PENDING)
+  connectionState   ConnectionState @default(DISCONNECTED)
+  blockedAt         DateTime?
+  lastSeenAt        DateTime?
+  decisionReference String?
+
+  session ClassroomSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, admissionState])
+}
+
+model PolicyProfile {
+  id             String                      @id @default(uuid()) @db.Uuid
+  name           String
+  lifecycleState PolicyProfileLifecycleState @default(ACTIVE)
+
+  versions PolicyVersion[]
+}
+
+// Immutable once created: editing a profile creates a new version.
+model PolicyVersion {
+  id                 String               @id @default(uuid()) @db.Uuid
+  profileId          String               @db.Uuid
+  versionNumber      Int
+  // Storage mechanism for rule content is not selected.
+  contentReference   String
+  defaultAction      PolicyDefaultAction?
+  createdAt          DateTime             @default(now())
+  // Typed human/service/system creator reference; not a User FK because
+  // service identities are not users.
+  createdByReference String?
+
+  profile PolicyProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  leases  PolicyLease[]
+
+  @@unique([profileId, versionNumber])
+}
+
+model EnforcementScope {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  adapterType         String
+  networkSelector     String
+  capabilityReference String?
+  // Reference to a protected credential; never a plaintext secret.
+  secretReference     String?
+  authorizationState  ScopeAuthorizationState
+
+  policyLeases PolicyLease[]
+  auditEvents  AuditEvent[]
+}
+
+model PolicyLease {
+  id                             String           @id @default(uuid()) @db.Uuid
+  scopeId                        String           @db.Uuid
+  sessionId                      String           @db.Uuid
+  desiredPolicyVersionId         String           @db.Uuid
+  // Both references are required before any external mutation; the service
+  // layer must enforce this.
+  originalConfigurationReference String?
+  ownedChangesReference          String?
+  desiredState                   String?
+  leaseState                     PolicyLeaseState @default(APPLYING)
+  // Primary key of the latest PolicyOperation, not its idempotency key.
+  lastOperationId                String?          @unique @db.Uuid
+  // TODO(D11): expiry schedule and missed-run behavior are unresolved.
+  expiresAt                      DateTime
+
+  scope                EnforcementScope  @relation(fields: [scopeId], references: [id], onDelete: Restrict)
+  session              ClassroomSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  desiredPolicyVersion PolicyVersion     @relation(fields: [desiredPolicyVersionId], references: [id], onDelete: Restrict)
+  lastOperation        PolicyOperation?  @relation("LeaseLastOperation", fields: [lastOperationId], references: [id], onDelete: Restrict)
+  operations           PolicyOperation[] @relation("LeaseOperations")
+
+  // TODO(D06): only one active lease (any state except RESTORED) may exist per
+  // scope. Prisma cannot express a partial unique index; enforce it in a
+  // migration or the service layer once the rule is approved.
+  @@index([scopeId, leaseState])
+  @@index([sessionId])
+}
+
+model PolicyOperation {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  leaseId              String                  @db.Uuid
+  // Idempotency key, unique per requester.
+  operationId          String
+  action               PolicyOperationAction
+  triggerType          PolicyOperationTrigger?
+  requesterReference   String
+  requestedState       String?
+  // Adapter acceptance is not enforcement evidence.
+  adapterAcceptedState String?
+  observedState        String?
+  verifiedState        String?
+  resultState          PolicyOperationResult   @default(PENDING)
+  // TODO(D11): retry ceilings are unresolved.
+  retryCount           Int                     @default(0)
+  verificationAt       DateTime?
+
+  lease           PolicyLease  @relation("LeaseOperations", fields: [leaseId], references: [id], onDelete: Restrict)
+  lastOperationOf PolicyLease? @relation("LeaseLastOperation")
+
+  @@unique([requesterReference, operationId])
+  @@index([leaseId])
+  @@index([resultState])
+}
+
+// Historical record only; never a work queue.
+// TODO(D13): retention, deletion and access rules are unresolved (Finding 6).
+model AuditEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  actorKind     ActorKind
+  // Typed logical reference; no FK because SYSTEM/SERVICE ids are not users.
+  actorId       String
+  initiatorKind ActorKind?
+  initiatorId   String?
+  action        String
+  occurredAt    DateTime     @default(now())
+  outcome       AuditOutcome
+  sessionId     String?      @db.Uuid
+  scopeId       String?      @db.Uuid
+  // Correlation key to a policy or class operation; not a FK.
+  operationId   String?
+
+  session ClassroomSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  scope   EnforcementScope? @relation(fields: [scopeId], references: [id], onDelete: Restrict)
+
+  @@index([occurredAt])
+  @@index([sessionId])
+  @@index([scopeId])
 }

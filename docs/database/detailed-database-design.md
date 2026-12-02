@@ -61,6 +61,9 @@ The design covers class lifecycle, participant admission and connectivity, broad
 | `PolicyOperation` | Durable and retryable network-policy operation intent/evidence. | Existing |
 | `AuditEvent` | Historical actor/action/resource/outcome record. | Existing |
 | Proposed scope grant | Associates a user and an enforcement scope for scoped administrator authorization. | Proposed, name not finalized |
+| Proposed `Role` | Fixed list of application roles: SYS, TCH, NET. | Proposed, in development schema |
+| Proposed `UserRole` | Assigns a role to a user, with grant and revocation history. | Proposed, in development schema |
+| Proposed `AuthSession` | Server-side login session for a staff `User`, revocable on logout or deactivation. | Proposed, in development schema |
 | Proposed class operation journal | Makes important class/media/participant operations restart-safe. | Proposed, name not finalized |
 | Proposed class operation step | Records completed, failed, and unfinished checkpoints for a class operation. | Proposed, name not finalized |
 
@@ -72,19 +75,21 @@ The design covers class lifecycle, participant admission and connectivity, broad
 
 **Real-world example:** Teacher A creates Class 101. Administrator A applies an approved policy to Scope S1.
 
-**Existing attributes:** `id`.
+**Existing attributes:** `id`. **Proposed attributes:** `username` and `passwordHash`, for local sign-in.
 
-**Unresolved account model:** Account creation, account provisioning, authentication, roles/permissions, scope grant administration, and account deactivation have not been decided. No additional `User` attributes are established by this design.
+**Account model:** Local sign-in with a username and password is proposed because the system must work without internet: no external identity provider or email delivery is available. Account creation, provisioning, account deactivation, and password reset remain unresolved (D01, D14). Roles are proposed as separate `UserRole` records rather than as a `User` attribute.
 
 | Attribute | Meaning | Example | Required? | Notes |
 |---|---|---|---|---|
 | `id` | Stable human actor key | `usr-42` | Yes | Primary key. |
+| `username` | Name the user types to sign in | `sokha.teacher` | Yes | Proposed attribute. Unique. Stored in lowercase so that `Sokha` and `sokha` are the same account. Not a student identifier. |
+| `passwordHash` | Slow, salted hash of the user's password | Argon2id hash string | Yes | Proposed attribute. The hash string carries its own salt and parameters. The plaintext password is never stored, logged, or returned by any API. |
 
-**Relationships:** Owns classroom sessions. May receive scope grants for policy administration.
+**Relationships:** Owns classroom sessions. May hold proposed role assignments through `UserRole` and proposed login sessions through `AuthSession`. May receive scope grants for policy administration.
 
-**Lifecycle/workflow:** Any account lifecycle is unresolved. The relationship to class ownership and proposed scoped authorization is retained conceptually.
+**Lifecycle/workflow:** A user is created with a username and password hash. Changing the password replaces `passwordHash`. Deactivation, password reset, and the first SYS account are unresolved (D01, D14). The relationship to class ownership and proposed scoped authorization is retained conceptually.
 
-**Business rules:** No account attribute may be treated as finalized. An administrator role, if introduced later, must remain separate from enforcement-scope grants.
+**Business rules:** No account attribute may be treated as finalized. Only staff accounts are `User` records; students never have a username or password (D03). Sign-in failures return the same message whether the username or the password was wrong. An administrator role, if introduced later, must remain separate from enforcement-scope grants.
 
 ### `ClassroomSession`
 
@@ -222,6 +227,88 @@ A `REJECTED`, `REMOVED`, or `BLOCKED` participant must not become connected agai
 **Lifecycle/workflow:** Scope authority is created, checked, and revoked by the approved administrator process.
 
 **Business rules:** Revoke affects new operations. Existing worker operations must recheck scope authority and cannot continue outside their grant if policy decides so. This is a proposed entity, not a final physical table.
+
+### Proposed `Role`
+
+**Purpose:** Lists the application roles a user can be assigned.
+
+**Real-world example:** The `TCH` row is named "Teacher". Every teacher assignment in `UserRole` points to it.
+
+| Attribute | Meaning | Example | Required? | Notes |
+|---|---|---|---|---|
+| `id` | Role key | `role-tch` | Yes | Primary key. |
+| `code` | Stable role code: `SYS`, `TCH`, or `NET` | `TCH` | Yes | Unique. Backend authorization checks use the code, not the display name. |
+| `name` | Display name | `Teacher` | Yes | From the [role model](../requirements/roles-and-permissions.md#1-role-model). |
+
+**Relationships:** One `Role` is referenced by zero or many `UserRole` records.
+
+**Lifecycle/workflow:** The three rows are reference data created with the schema. They are not created, renamed, or deleted through the application.
+
+**Business rules:** `STU` is excluded because students are classroom-specific `Participant` records, not `User` accounts (D03). Adding a role requires a design change, because each role's permissions are fixed in the [permission matrix](../requirements/roles-and-permissions.md#2-permission-matrix) and enforced in backend code. No permission table is proposed. This is a proposed entity; it exists in the development schema but is not approved.
+
+### Proposed `UserRole`
+
+**Purpose:** Records which application roles a user holds, who assigned or revoked each role, and when.
+
+**Why necessary:** The [roles and permissions](../requirements/roles-and-permissions.md) model lets one account hold several explicitly assigned roles, requires each assignment to be recorded with actor, target, and timestamp, supports revocation, and forbids removing the last recoverable SYS account. A single role attribute on `User` cannot hold several roles, and a plain list of roles cannot show who granted or revoked a role or when.
+
+**Real-world example:** System Administrator S grants the Teacher role to user T. A year later S revokes it. The revoked record remains as history, and T can no longer create classes.
+
+| Attribute | Meaning | Example | Required? | Notes |
+|---|---|---|---|---|
+| `id` | Role assignment key | `role-7` | Yes | Primary key. |
+| `userId` | User holding the role | `usr-42` | Yes | Foreign key to `User`. |
+| `roleId` | Assigned role | `role-tch` | Yes | Foreign key to `Role`. |
+| `grantState` | `ACTIVE` or `REVOKED` | `ACTIVE` | Yes | Matches the proposed scope grant. |
+| `grantedAt` | When the role was assigned | Timestamp | Yes | Assignment evidence. |
+| `grantedById` | User who assigned the role | `usr-1` | Optional | Foreign key to `User`. Empty only for the initial SYS account; the bootstrap mechanism is unresolved (D14). |
+| `revokedAt` | When the role was revoked | Timestamp | Optional | Set only when `grantState` is `REVOKED`. |
+| `revokedById` | User who revoked the role | `usr-1` | Optional | Foreign key to `User`. Set only when revoked. |
+
+**Relationships:** Many `UserRole` records belong to one `User` through `userId` and to one `Role` through `roleId`. `grantedById` and `revokedById` are optional references to the acting `User`. A user may hold zero or many roles, and may hold the same role again after a revocation.
+
+**Lifecycle/workflow:** A SYS user assigns a role through the agreed approval process, creating an `ACTIVE` record. Revocation sets `grantState` to `REVOKED`, `revokedAt`, and `revokedById`; the record is not deleted. Assigning the role again creates a new record.
+
+**Business rules:**
+
+- At most one `ACTIVE` record may exist for the same `userId` and `roleId`. The development schema enforces this with a partial unique index.
+- Revoking a role affects new privileged requests; each request rechecks active roles at the backend.
+- The last `ACTIVE` `SYS` assignment held by a recoverable account must not be revoked.
+- A role grants no resource by itself. Teachers act only on owned classes. The `NET` role does not grant any enforcement scope; scope access still requires an active scope grant.
+- Roles combine only within their authorized resource scopes. Holding `SYS` does not imply `TCH` or `NET`.
+This is a proposed entity; it exists in the development schema but is not approved.
+
+### Proposed `AuthSession`
+
+**Purpose:** Records a signed-in staff user's login session so the backend can identify the requester on each request and end the session on logout, expiry, or account deactivation.
+
+**Why necessary:** The [API design](../architecture/05-api-design.md) requires the backend to derive the authenticated requester on the server. AC-AUTH requires role removal to affect new privileged requests, and the permission matrix allows users to be deactivated. A server-side session can be revoked immediately; a stateless token stays valid until it expires. Sessions are kept in the database rather than Redis because the development Redis runs without persistence, so a Redis restart would sign out a teacher during a class.
+
+**Real-world example:** Teacher T signs in at 08:00 and gets a session cookie. At 09:30 a System Administrator deactivates T's account. All of T's sessions are revoked, and T's next request is rejected.
+
+| Attribute | Meaning | Example | Required? | Notes |
+|---|---|---|---|---|
+| `id` | Session record key | `ses-301` | Yes | Primary key. Not the session token. |
+| `userId` | Signed-in user | `usr-42` | Yes | Foreign key to `User`. |
+| `tokenHash` | Hash of the session token | SHA-256 hash | Yes | Unique. The raw token exists only in the browser's httpOnly cookie and is never stored or logged. |
+| `createdAt` | When the session started | Timestamp | Yes | Sign-in time. |
+| `expiresAt` | Absolute session end | Timestamp | Yes | Lifetime value is unresolved (D01). |
+| `lastSeenAt` | Last authenticated request | Timestamp | Optional | Supports an idle timeout if one is approved. |
+| `revokedAt` | When the session was ended early | Timestamp | Optional | Set on logout, account deactivation, or forced sign-out. |
+
+**Relationships:** Many `AuthSession` records belong to one `User` through `userId`. A user may have zero or many sessions, for example on two devices.
+
+**Lifecycle/workflow:** A successful sign-in creates a session with a new random token and stores only its hash. Each request hashes the cookie token, finds the session, and accepts it only if it is not revoked and not expired. Logout sets `revokedAt`. Deactivating a user revokes all of that user's open sessions.
+
+**Business rules:**
+
+- Only staff `User` accounts have auth sessions. Students are classroom-specific `Participant` records and do not use this entity (D03).
+- A session proves identity only. Roles are read from `UserRole` and class ownership is checked on every request; nothing about roles or permissions is cached in the session.
+- Revoked and expired sessions are never reactivated; signing in again creates a new session.
+- No IP address, device, or user-agent data is stored unless approved under D13.
+- Sign-in credentials are not part of this entity. A session is created only after the proposed `User.username` and `User.passwordHash` are verified.
+
+This is a proposed entity; it exists in the development schema but is not approved.
 
 ### `PolicyLease`
 
@@ -367,7 +454,7 @@ The proposed step entity would be recovered by reading pending/in-progress steps
 
 ## 5. Entity Relationships
 
-- **One-to-many:** `User` → `ClassroomSession`; `ClassroomSession` → `Participant`; `PolicyProfile` → `PolicyVersion`; `EnforcementScope` → `PolicyLease`; `PolicyLease` → `PolicyOperation`; `ClassroomSession` → proposed class operations; proposed `ClassOperation` → proposed `ClassOperationStep`.
+- **One-to-many:** `User` → `ClassroomSession`; `User` → proposed `UserRole`; `User` → proposed `AuthSession`; proposed `Role` → proposed `UserRole`; `ClassroomSession` → `Participant`; `PolicyProfile` → `PolicyVersion`; `EnforcementScope` → `PolicyLease`; `PolicyLease` → `PolicyOperation`; `ClassroomSession` → proposed class operations; proposed `ClassOperation` → proposed `ClassOperationStep`.
 - **Many-to-many, proposed:** `User` ↔ `EnforcementScope` through the proposed scope-grant junction. This relationship is required for scoped administrator authorization if many administrators can manage many scopes.
 - **Optional audit links:** `AuditEvent` may refer to a session or scope. `actorId` and `initiatorId` are typed logical references, not guaranteed foreign keys.
 - **No media relationship:** The database references an SFU room/publication identifier but does not store live video or audio.
@@ -491,10 +578,26 @@ See [Database ERD](database-erd.md).
 5. Keep unresolved operations visible and retry safely.
 6. Audit the recovery actor and outcome.
 
+### Assign or revoke an application role
+
+1. Authenticate the acting user and check an active `SYS` role.
+2. For assignment, reject the request if the target already holds an `ACTIVE` record for that role; otherwise insert an `ACTIVE` `UserRole` with `grantedAt` and `grantedById`.
+3. For revocation, reject the request if it would remove the last recoverable `SYS` assignment; otherwise set `REVOKED`, `revokedAt`, and `revokedById`.
+4. Record an audit event with actor, target user, role, and outcome.
+5. Subsequent privileged requests read the target's current active roles.
+
+### Sign in, authenticate a request, and sign out
+
+1. Look up the `User` by lowercase `username` and verify the password against `passwordHash`. Return the same failure for an unknown username and a wrong password.
+2. Generate a random session token, store its hash in a new `AuthSession` with `expiresAt`, and return the token only in an httpOnly cookie.
+3. On each request, hash the cookie token and load the matching `AuthSession`. Reject the request if none matches, `revokedAt` is set, or `expiresAt` has passed.
+4. Load the user's active `UserRole` records for authorization; do not trust a role supplied by the client.
+5. On sign-out, set `revokedAt` and clear the cookie. On account deactivation, set `revokedAt` on all of the user's open sessions.
+
 ### Administrator scope authorization
 
 1. Authenticate the administrator.
-2. Check role and active grant for the target scope.
+2. Check the active `NET` (or approved `SYS`) role in `UserRole` and the active grant for the target scope.
 3. Recheck grant at mutation time.
 4. Revoking the grant prevents subsequent scope operations.
 5. Fixed or service recovery workers use the approved service identity, not a synthetic human `User`.
@@ -552,10 +655,12 @@ This lifecycle is proposed and should exist only if restart-safe class/media/par
 
 ## 9. Security and Privacy Considerations
 
-- Passwords use protected authentication storage; the database does not store plaintext credentials.
+- Passwords are stored only as a slow, salted hash in the proposed `User.passwordHash` (Argon2id is recommended); the database never stores plaintext credentials, and the hash is never returned by an API or written to logs or audit events.
 - Join codes are stored as protected verification values and expire with the classroom/active-code lifecycle.
 - Student identity remains classroom-specific and minimal.
 - Scope grants are separate from general administrator roles.
+- Role assignments are checked at the backend on every privileged request and keep grant/revocation history instead of being deleted.
+- Auth sessions store only a hash of the session token. The raw token is sent only in an httpOnly cookie and is never logged.
 - Fixed system/service identities are used for background operations and clearly distinguished from users.
 - The database stores secret references, not secret values, unless an approved secure reference mechanism requires otherwise.
 - Policy snapshot/owned-change records must protect prior network configuration and be subject to operational access controls.
@@ -586,6 +691,8 @@ No period or deletion policy is assumed.
 - Pause semantics and supported capture/browser combinations.
 - Recovery retry ceilings and missed-schedule behavior.
 - Exact scope-grant table name and fields.
+- Whether the proposed `AuthSession`, `User.username`, and `User.passwordHash` are approved; the session lifetime and idle timeout values; password rules, password reset, sign-in rate limiting, and account deactivation (D01, D14).
+- Whether the proposed `Role` and `UserRole` are approved, their final names and fields, and how the first SYS account is created and recovered (D01, D14).
 - Whether the proposed class-operation journal is required in the final implementation.
 - Policy snapshot and drift representation by the selected adapter.
 - Database engine and enforcement of one-active-lease exclusivity.
@@ -599,6 +706,8 @@ No period or deletion policy is assumed.
 | `ClassroomSession` publication fields | T02–T04, S03–S05, F06/F07, UC03 |
 | `PolicyProfile` / `PolicyVersion` | NAC02–NAC04, NAC07–NAC08, F09, UC05 |
 | `EnforcementScope` / scope grant | NAC16–NAC18, CN10/OR12, F10, UC06 |
+| Proposed `AuthSession` | AC-AUTH, D01, [API design](../architecture/05-api-design.md) identity rule |
+| Proposed `Role` / `UserRole` | BF-06-07, AC-AUTH, D01, D14, [roles and permissions](../requirements/roles-and-permissions.md) |
 | `PolicyLease` / `PolicyOperation` | NAC01, NAC05–NAC13, F10/F13/F14, UC06/UC08/UC09 |
 | `AuditEvent` actor/initiator | NAC11, BR14, F10/F13/F14/F15 |
 | Proposed class operations | T02/T06, F07/F08/F13, BR06–BR08/BR11 |
@@ -631,6 +740,9 @@ No period or deletion policy is assumed.
 ### Proposed new entities
 
 - Scope-grant junction for scoped administrator authorization.
+- `Role` for the fixed list of application roles.
+- `UserRole` for application role assignments and their history.
+- `AuthSession` for revocable staff login sessions.
 - Class-operation journal for restart-safe class/media/participant operations.
 - Class-operation step journal for individual recovery checkpoints.
 
@@ -642,11 +754,15 @@ These are conditional proposals. The original entities are retained, and no glob
 - Participant connection state, classroom-block admission state, identity reference, last-seen, and decision reference.
 - Policy baseline/owned-changes and per-operation accepted/observed/verified state.
 - Typed audit actor/initiator and operation/session/scope references.
+- `User` username and password hash for local sign-in.
 
 ### Unresolved
 
 - Finding 6 retention and deletion.
 - Scope-grant final name/fields.
+- `Role` and `UserRole` final approval, names, and fields; first-SYS bootstrap and recovery.
+- `AuthSession` final approval; session lifetime and idle timeout.
+- `User.username` and `User.passwordHash` approval; password rules, reset, rate limiting, and deactivation.
 - Class-operation journal final inclusion.
 - Class-operation step final inclusion and state model.
 - Policy snapshot/drift format.

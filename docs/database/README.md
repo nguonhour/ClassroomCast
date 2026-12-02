@@ -46,8 +46,11 @@ The existing entities remain the foundation:
 
 ## Proposed extensions
 
-Three additions are proposed and remain unapproved:
+Six additions are proposed and remain unapproved:
 
+- `Role` — fixed list of application roles (SYS, TCH, NET).
+- `UserRole` — record of roles assigned to a user, with grant and revocation history.
+- `AuthSession` — server-side staff login session, stored as a token hash and revocable on logout or deactivation.
 - `UserScopeGrant` — possible junction record for a many-to-many `User`/`EnforcementScope` relationship.
 - `ClassOperation` — possible durable operation journal for restart-safe classroom, media, removal, and blocking work.
 - `ClassOperationStep` — possible ordered checkpoints for a proposed class operation.
@@ -72,15 +75,20 @@ These proposals must not be mistaken for existing database tables.
 ## Important unresolved decisions
 
 - Exact participant identity mechanism for browser refresh and reconnect, especially after browser storage is cleared.
-- Permanent versus local-auth authentication representation for `User`.
+- Approval of the proposed local sign-in (`User.username`, `User.passwordHash`), password rules, password reset, and account deactivation.
 - Whether a profile may exist before its first version.
-- The final names, fields, and constraints of proposed `UserScopeGrant`, `ClassOperation`, and `ClassOperationStep`.
+- The session lifetime and idle timeout for proposed `AuthSession`.
+- The final names, fields, and constraints of proposed `Role`, `UserRole`, `AuthSession`, `UserScopeGrant`, `ClassOperation`, and `ClassOperationStep`.
 - Whether `Applying`, `Verified`, `Degraded`, `Restoring`, or `Unresolved` policy leases may release a scope; `Restored` is currently the safe proposed release state.
 - Whether screen and audio publishing are controlled together or independently; the baseline remains one current classroom publication.
 - Policy snapshot/drift representation and exact restoration verification evidence.
 - Retry and expiry limits.
 - Finding 6: retention, deletion, anonymization, audit retention, participant retention, operation retention, snapshot retention, and optional-feature scope.
 - Database engine, ORM, and physical constraints.
+
+## Development schema
+
+`apps/api/prisma/schema.prisma` and its migrations implement a development baseline of the nine existing entities on PostgreSQL, plus the proposed `Role` and `UserRole` (tasks T79/T80), `AuthSession`, and `User.username`/`User.passwordHash` for local sign-in. It follows the detailed design and uses the proposed state names as enums. It does not include the proposed `UserScopeGrant`, `ClassOperation`, or `ClassOperationStep`, and it does not enforce one active lease per scope (D06). This baseline is not design approval; update the schema through a migration when the design changes.
 
 ## Authority and change rule
 
