@@ -14,7 +14,7 @@ flowchart LR
  S["Student browser"] -->|Code and admission| APP
  ADM["Scoped SYS or NET"] -->|Administration| APP
  APP --> DB[("Sessions profiles operations audit")]
- APP -->|Class scoped grants| SFU["Local SFU and media signaling"]
+ APP -->|Short-lived class-scoped SFU credentials| SFU["Local SFU and media signaling"]
  T -->|Published screen and supported audio| SFU
  SFU -->|Authorized subscriptions| S
  APP --> PM["Policy manager and durable recovery"]
@@ -29,7 +29,7 @@ Backend owns user/resource authorization and class admission. SFU handles public
 
 ## 4. State and failure boundaries
 
-Maintain separate class, publication and policy status as defined in [business rules](../requirements/business-rules.md). Class end revokes grants and media; network restoration may remain unresolved. SFU failure alone does not restore network rules. WAN loss differs from LAN loss. Reject stale publication actions and do not claim success from an adapter acknowledgment alone.
+Maintain separate class, publication and policy status as defined in [business rules](../requirements/business-rules.md). Participant removal/block and class end require immediate SFU access revocation, verification, and recoverable unresolved status on failure; short-lived credentials are additional protection. Network restoration may remain unresolved independently. SFU failure alone does not restore network rules. WAN loss differs from LAN loss. Reject stale publication actions and do not claim success from an adapter acknowledgment alone.
 
 ## 5. Architecture review
 

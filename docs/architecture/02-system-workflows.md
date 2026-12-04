@@ -10,7 +10,6 @@ Suggested board review order: F01 → F05 → F06 → F10 → F13 → F08 → F0
 
 Green = Must; yellow = Should; gray = Could; red = proposed Won't; white = context/decision. CN/OR steps use proposed Must* classification. Exceptions remain mandatory when an optional capability is selected.
 
-
 ## 2. F01 — Entire classroom lifecycle
 
 **Trigger / actor:** Prepared classroom; operator and teacher.  
@@ -41,7 +40,6 @@ flowchart TB
 
 **Postcondition / next action:** Class ended only after access/media closure verified; restoration is separate; F15 handles unresolved cleanup.
 
-
 ## 3. F02 — Prepare campus deployment
 
 **Trigger / actor:** Authorized campus installer; before class.  
@@ -67,7 +65,6 @@ flowchart TB
 **Exception and recovery:** Missing permission, trust or media reachability prevents readiness; fix and retest.
 
 **Postcondition / next action:** Prepared campus environment for F01; retain measured capacity and unverified integration gaps.
-
 
 ## 4. F03 — Prepare portable deployment
 
@@ -95,7 +92,6 @@ flowchart TB
 
 **Postcondition / next action:** Prepared portable environment for F01; equipment and recovery record retained.
 
-
 ## 5. F04 — Create classroom
 
 **Trigger / actor:** Teacher requests new classroom.  
@@ -120,7 +116,6 @@ flowchart TB
 
 **Postcondition / next action:** Created class; policy application and screen capture have not automatically happened.
 
-
 ## 6. F05 — Student joining and admission
 
 **Trigger / actor:** Student opens local URL on classroom network.  
@@ -134,7 +129,7 @@ flowchart TB
  N2["Apply agreed admission mode"]
  N3["Reauthorize teacher decision if required"]
  N4["Atomically recheck and allocate seat"]
- N5["Issue current subscriber grant"]
+ N5["Recheck current state and issue short-lived SFU subscription credential"]
  N6["Receive available media or wait"]
  N0 --> N1
  N1 --> N2
@@ -147,10 +142,9 @@ flowchart TB
  class N0,N1,N2,N3,N4,N5,N6 capability;
 ```
 
-**Exception and recovery:** Pending/rejected/full/closed requests have no viewing grant. Recheck capacity at commit; rejected unauthorized teacher action does not reject the student.
+**Exception and recovery:** Pending/rejected/full/closed requests receive no SFU credential. Recheck capacity at commit; rejected unauthorized teacher action does not reject the student.
 
 **Postcondition / next action:** Admitted waiting or viewing; F12 reconnects, F08 manages access, F13 ends class.
-
 
 ## 7. F06 — Start screen and audio broadcasting
 
@@ -163,7 +157,7 @@ flowchart TB
  N0["Select supported source and request browser consent"]
  N1["Obtain selected tracks"]
  N2["Validate teacher class and publishing authority"]
- N3["Issue scoped publication grant"]
+ N3["Issue short-lived scoped SFU publication credential"]
  N4["SFU validates and accepts publication"]
  N5["Record actual media availability"]
  N6["Notify admitted viewers"]
@@ -180,8 +174,7 @@ flowchart TB
 
 **Exception and recovery:** Capture refusal produces no publication. Missing optional mic must not be reported as captured. Service/authorization failure stays not publishing; release captured tracks when denied.
 
-**Postcondition / next action:** Broadcast available even with zero viewers; F07 controls publication; F13 closes class.
-
+**Postcondition / next action:** Broadcast available even with zero viewers; F07 controls publication; F13 closes class. SFU credentials are short-lived and are not persisted as media-grant rows.
 
 ## 8. F07 — Pause resume and stop broadcasting
 
@@ -213,7 +206,6 @@ flowchart TB
 
 **Postcondition / next action:** Pause/resume/stop leave admission intact. Stop ends publication, not class. D08 pause/audio semantics remain pending.
 
-
 ## 9. F08 — Participant management
 
 **Trigger / actor:** Teacher opens roster and selects an action.  
@@ -225,9 +217,9 @@ flowchart TB
  N0["Authorize roster access"]
  N1["Reauthorize modifying action and bind operation identity"]
  N2["Validate target and current request state"]
- N3["Atomically approve or reject pending request or revoke removed blocked access"]
- N4["For removal or block terminate target subscriptions"]
- N5["Record result and return roster"]
+ N3["Atomically approve or reject pending request or persist removal/block"]
+ N4["Immediately request SFU revocation and verify target access"]
+ N5["Record verified or unresolved result and return roster"]
  N0 --> N1
  N1 --> N2
  N2 --> N3
@@ -238,10 +230,9 @@ flowchart TB
  class N0,N1,N2,N3,N4,N5 capability;
 ```
 
-**Exception and recovery:** Approve rechecks final seat; rejected action changes nothing. SFU failure means removal recorded but media cleanup unresolved; schedule F15.
+**Exception and recovery:** Approve rechecks final seat; rejected action changes nothing. SFU revocation failure or unknown response means media cleanup unresolved; retry safely through F15. Short-lived credentials are additional protection, not a substitute for immediate revocation.
 
 **Postcondition / next action:** Class stays open and teacher publication continues. Approved student continues F05; display names are not durable block identities.
-
 
 ## 10. F09 — Create or edit restriction profile
 
@@ -268,7 +259,6 @@ flowchart TB
 **Exception and recovery:** Invalid or out-of-scope edit is denied; no network mutation from save.
 
 **Postcondition / next action:** Saved profile eligible for separately authorized F10 application.
-
 
 ## 11. F10 — Apply and verify restrictions
 
@@ -300,7 +290,6 @@ flowchart TB
 
 **Postcondition / next action:** Return actual result to F01; F10 does not decide whether class may continue under D05.
 
-
 ## 12. F11 — Public website request
 
 **Trigger / actor:** Student device requests an external domain.  
@@ -324,7 +313,6 @@ flowchart TB
 **Exception and recovery:** Alternate DNS/VPN/direct IP may bypass domain-only controls; WAN outage is not proof of selective denial.
 
 **Postcondition / next action:** Local classroom remains available; show restrictions only for tested supported scope.
-
 
 ## 13. F12 — Connection loss and reconnection
 
@@ -354,7 +342,6 @@ flowchart TB
 
 **Postcondition / next action:** Same authorized class resumes or waiting/unresolved/denied status is shown; no automatic re-admission.
 
-
 ## 14. F13 — End class and restore policy
 
 **Trigger / actor:** Teacher requests End class.  
@@ -365,8 +352,8 @@ flowchart TB
  START(["Start"]) --> N0
  N0["Authorize end request"]
  N1["Return completed operation or resume unfinished steps"]
- N2["Mark Ending close admissions and revoke grants"]
- N3["Execute media closure and owned policy restoration tracks"]
+ N2["Mark Ending close admissions and prevent future SFU credentials"]
+ N3["Immediately revoke SFU access; execute owned policy restoration separately"]
  N4["Record both track outcomes"]
  N5["Verify application and media closure"]
  N6["Select final class and restoration result"]
@@ -381,10 +368,9 @@ flowchart TB
  class N0,N1,N2,N3,N4,N5,N6 capability;
 ```
 
-**Exception and recovery:** Unauthorized request leaves class unchanged. Closure unverified means Class ending; verified closure can coexist with pending restoration. Conflicting external network changes require reconciliation.
+**Exception and recovery:** Unauthorized request leaves class unchanged. Failed/unknown SFU revocation means class ending with cleanup unresolved and recoverable; short-lived credentials are a backstop. Verified media closure can coexist with pending policy restoration. Conflicting external network changes require reconciliation.
 
 **Postcondition / next action:** Class ended with restoration not required verified or pending; otherwise Class ending cleanup unresolved. F15 continues recovery.
-
 
 ## 15. F14 — Temporary expiry and emergency disable
 
@@ -413,7 +399,6 @@ flowchart TB
 **Exception and recovery:** Unreachable or conflicting state is persistent unresolved recovery, not disabled/restored; repeated trigger is idempotent.
 
 **Postcondition / next action:** Return status to active classroom/operator; F15 handles unresolved recovery; emergency policy action does not itself end class.
-
 
 ## 16. F15 — Diagnostics and recovery
 
@@ -445,7 +430,6 @@ flowchart TB
 
 **Postcondition / next action:** Return verified result to originating flow or durable unresolved record with next operator action.
 
-
 ## 17. F16 — Share and download materials
 
 **Trigger / actor:** Teacher shares approved materials; admitted student requests them.  
@@ -471,7 +455,6 @@ flowchart TB
 **Exception and recovery:** Reject forbidden type/size or revoked access; direct file route cannot bypass authorization.
 
 **Postcondition / next action:** Material accessed or clear denial; class remains open; content handling details await D16.
-
 
 ## 18. F17 — Schedules and configuration transfer
 
@@ -499,7 +482,6 @@ flowchart TB
 
 **Postcondition / next action:** Configuration saved or scheduled operation recorded; applying and verification remain separate.
 
-
 ## 19. F18 — Optional participation history and group policy
 
 **Trigger / actor:** Actor uses an explicitly selected optional feature.  
@@ -526,15 +508,14 @@ flowchart TB
 
 **Postcondition / next action:** Return to class or admin view; no implied recording or remote student monitoring.
 
-
 ## 20. Mandatory branch diagrams for high-risk transitions
 
 The overviews above show the principal sequence; the following diamonds define essential branching that must not be lost in a presentation.
 
 ```mermaid
 flowchart TB
- A["F13 authorized end request"] --> B["Close admissions and revoke grants"]
- B --> C["Complete or record unresolved media closure"]
+ A["F13 authorized end request"] --> B["Close admissions and immediately request SFU revocation"]
+ B --> C["Verify SFU revocation or record unresolved cleanup"]
  B --> D["Restore owned policy or record not required or unresolved"]
  C --> E["Wait for both recorded outcomes"]
  D --> E

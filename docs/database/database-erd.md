@@ -1,222 +1,339 @@
 # ClassroomCast database ERD
 
-**Status:** Proposed conceptual and logical design; not implemented.
+**Status:** Maintained logical design; not implemented. The confirmed MVP ERD contains exactly 16 entities. UUID keys and JSONB lease snapshots are confirmed design directions, not implemented schema.
 
-This document contains one conceptual ERD and one logical ERD. The [detailed database design](detailed-database-design.md) is the canonical description.
+This document uses a domain overview and separate logical ERD diagrams to distinguish identity/admission, broadcast/media, network policy, and audit/operations. The [detailed database design](detailed-database-design.md) is canonical for entity definitions and decision status. The diagrams are Mermaid source; the repository does not maintain a separate rendered ERD image/export.
 
 ## Diagram status labels
 
-- Existing entities use the established ClassroomCast names.
-- `USER_SCOPE_GRANT` is a proposed junction entity.
-- `CLASS_OPERATION` is a proposed operation journal.
-- `CLASS_OPERATION_STEP` is a proposed checkpoint entity.
-- No live media or browsing-history data is shown.
+- `USER`–`ROLE` many-to-many through `USER_ROLE` is a confirmed logical relationship. `USER_ROLE.assignedBy` separately identifies the user who assigned the role.
+- `USER_ROLE` preserves each assignment interval. Its UUID primary key allows a later assignment after revocation; one active pair is recommended, with physical uniqueness enforcement to be finalized.
+- Account, role, classroom, participant, profile, and scope lifecycle changes retain records; ordinary parent deletion must not cascade into history.
+- `CLASS_OPERATION` is included in the confirmed MVP logical model.
+- `BROADCAST_SESSION` is retained as the accepted separate record for each broadcasting period within a classroom.
+- `USER_SCOPE_GRANT` is included in the MVP inventory for exact-scope authorization; only one grant per user/scope pair is active, with revoked history retained. Persistent media-grant records do not appear in the MVP ERD.
+- `AUTH_SESSION_TOKEN` is included as confirmed hash-only refresh-token-generation history; it supports confirmed rotation, expiry, reuse detection, and safe concurrent refresh behavior.
+- `ADMISSION_REQUEST`, `PARTICIPANT_SESSION`, `MEDIA_GRANT`, and `MEDIA_REVOCATION` are not needed in the current MVP direction; their responsibilities are handled by `Participant`, short-lived SFU credentials, and `ClassOperation`.
+- `SYSTEM_SETTING` and `DIAGNOSTIC_EVENT` are recommended to be deferred absent concrete database-persistence requirements. `CLASS_OPERATION_STEP` is deferred. Attendance/expected-roster and learning-management entities are outside the MVP.
+- No live media, credentials, or browsing-history data is modeled.
 
 ## 1. Conceptual ERD
 
-The cardinality for `POLICY_PROFILE` → `POLICY_VERSION` is deliberately unresolved. The workflow has not established whether an empty profile may exist.
+The grouped overview separates domains visually. Labels show conceptual cardinalities; exact optionality and unresolved relationships are clarified below.
 
 ```mermaid
-erDiagram
-    USER ||--o{ CLASSROOM_SESSION : owns
-    CLASSROOM_SESSION ||--o{ PARTICIPANT : contains
-    POLICY_PROFILE ||--o{ POLICY_VERSION : has
-    USER ||--o{ USER_SCOPE_GRANT : receives
-    ENFORCEMENT_SCOPE ||--o{ USER_SCOPE_GRANT : authorizes
-    ENFORCEMENT_SCOPE ||--o{ POLICY_LEASE : scopes
-    CLASSROOM_SESSION ||--o{ POLICY_LEASE : may_use
-    POLICY_VERSION ||--o{ POLICY_LEASE : is_selected_by
-    POLICY_LEASE ||--o{ POLICY_OPERATION : has
-    CLASSROOM_SESSION ||--o{ CLASS_OPERATION : tracks
-    PARTICIPANT o|--o{ CLASS_OPERATION : may_target
-    CLASS_OPERATION ||--o{ CLASS_OPERATION_STEP : has
-    CLASSROOM_SESSION o|--o{ AUDIT_EVENT : may_have
-    ENFORCEMENT_SCOPE o|--o{ AUDIT_EVENT : may_have
+flowchart LR
+    subgraph ID["Identity and admission"]
+        USER
+        ROLE
+        USER_ROLE
+        AUTH_SESSION
+        AUTH_SESSION_TOKEN
+    end
+    subgraph CM["Classroom and media"]
+        CLASSROOM_SESSION
+        PARTICIPANT
+        BROADCAST_SESSION
+    end
+    subgraph NP["Network policy"]
+        ENFORCEMENT_SCOPE
+        USER_SCOPE_GRANT
+        POLICY_PROFILE
+        POLICY_VERSION
+        POLICY_LEASE
+        POLICY_OPERATION
+    end
+    subgraph OP["Audit and durable operations"]
+        CLASS_OPERATION
+        AUDIT_EVENT
+    end
+
+    USER -- "1:N recipient (userId)" --> USER_ROLE
+    USER -- "1:N required assigner (assignedBy)" --> USER_ROLE
+    USER -- "0:N revoker; required when revoked" --> USER_ROLE
+    ROLE -- "1:N" --> USER_ROLE
+    USER -- "1:N" --> AUTH_SESSION
+    AUTH_SESSION -- "1:N token generations" --> AUTH_SESSION_TOKEN
+    USER -- "1:N owns" --> CLASSROOM_SESSION
+    USER -- "0:N human actor when actorKind=USER" --> AUDIT_EVENT
+    CLASSROOM_SESSION -- "1:N" --> PARTICIPANT
+    CLASSROOM_SESSION -- "1:N over time" --> BROADCAST_SESSION
+    USER -- "1:N" --> USER_SCOPE_GRANT
+    USER -- "1:N assigning user (grantedBy; recommended)" --> USER_SCOPE_GRANT
+    USER -- "0:N revoking user (revokedBy; recommended)" --> USER_SCOPE_GRANT
+    ENFORCEMENT_SCOPE -- "1:N" --> USER_SCOPE_GRANT
+    POLICY_PROFILE -- "1:N" --> POLICY_VERSION
+    ENFORCEMENT_SCOPE -- "1:N over time" --> POLICY_LEASE
+    CLASSROOM_SESSION -- "1:N" --> POLICY_LEASE
+    POLICY_VERSION -- "1:N over time" --> POLICY_LEASE
+    POLICY_LEASE -- "1:N" --> POLICY_OPERATION
+    CLASSROOM_SESSION -- "1:N" --> CLASS_OPERATION
+    CLASSROOM_SESSION -- "0:N" --> AUDIT_EVENT
+    ENFORCEMENT_SCOPE -- "0:N" --> AUDIT_EVENT
 ```
 
 ### Conceptual relationship explanations
 
-- `USER` owns `CLASSROOM_SESSION`.
-- `CLASSROOM_SESSION` contains `PARTICIPANT`. Every participant belongs to exactly one classroom, while a classroom may contain none or many participants. The participant block is represented in its admission state, not by a separate global block entity.
-- `POLICY_PROFILE` and `POLICY_VERSION` are separate because applied versions must remain immutable.
-- Profile and version creator/owner attribution is not established as a core relationship. If retained, it should use a typed actor reference rather than a mandatory user foreign key.
-- `USER` and `ENFORCEMENT_SCOPE` require scoped many-to-many authorization. The proposed `USER_SCOPE_GRANT` junction is not yet approved as a final table.
-- `ENFORCEMENT_SCOPE` has at most one active `POLICY_LEASE`; different scopes may have simultaneous active leases.
-- `CLASSROOM_SESSION` may have no policy lease or many leases over different scopes. Every policy lease belongs to exactly one classroom.
-- `POLICY_VERSION` can be selected by many leases over time. Every lease selects exactly one policy version.
-- `POLICY_LEASE` owns the overall temporary-policy lifecycle and has individual `POLICY_OPERATION` attempts.
-- `POLICY_LEASE.lastOperationId` is a foreign key to `POLICY_OPERATION.id`, not to `PolicyOperation.operationId`.
-- `CLASS_OPERATION` is proposed only for restart-safe class/media/participant work.
-- Every `CLASS_OPERATION` belongs to exactly one `CLASSROOM_SESSION`. `participantId` is optional, so operations that affect an entire classroom or publication do not target a participant.
-- Each `CLASS_OPERATION_STEP` belongs to exactly one `CLASS_OPERATION` through `classOperationId`, which references `ClassOperation.id`.
-- `AUDIT_EVENT` is historical and may refer to a classroom or scope. Actor/initiator use typed logical references rather than unconditional foreign keys.
+- `USER`–`ROLE` is many-to-many through `USER_ROLE`; every assignment references exactly one user and role.
+- A user owns classrooms; participants and broadcasts belong to one classroom.
+- `BROADCAST_SESSION` records each broadcasting period within its classroom. Participant media authorization is not represented by a persistent MVP entity.
+- `USER_ROLE.userId` identifies the user receiving the role; required `USER_ROLE.assignedBy` identifies the user who assigned it. On revocation, `revokedBy` and `revokedAt` are recorded together. A UUID primary key preserves revoked assignments while allowing later reassignment.
+- `AUTH_SESSION` represents one login/device session. `AUTH_SESSION_TOKEN` rows retain refresh-token hashes and consumed state for reuse detection; access JWTs are not persisted.
+- Policy versions are immutable and selected by leases. Whether a profile may exist without a version remains unresolved.
+- A lease belongs to one classroom, one enforcement scope, and one exact policy version. A scope may have leases over time but only one active lease.
+- `USER_SCOPE_GRANT` separates role membership from permission to manage an exact network scope.
+- `CLASS_OPERATION` tracks progress/result, while `AUDIT_EVENT` records historical actions. `POLICY_OPERATION` is specifically for network policy.
+- `CLASS_OPERATION` may be classroom-wide with neither target, or target exactly one participant or broadcast in that classroom. Both targets must not be populated simultaneously.
+- `AUDIT_EVENT.actorUserId` is a conditional user FK when `actorKind = USER`; system/service actor references and typed initiator references are not unconditional user FKs. Optional classroom/scope references are normal relationships.
 
 ## 2. Logical ERD
 
 ```mermaid
 erDiagram
     USER {
-        string id PK
+        uuid id PK
+        string username UK "Optional; at least username or email"
+        string fullName
+        string email UK "Optional; at least username or email"
+        string passwordHash "Required for local password auth"
+        string accountStatus "ACTIVE or DISABLED"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    ROLE {
+        uuid id PK
+        string code UK
+        string name
+        string description
+        string status "ACTIVE or INACTIVE"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    USER_ROLE {
+        uuid id PK
+        uuid userId FK "Role recipient"
+        uuid roleId FK
+        uuid assignedBy FK "Assigning user"
+        datetime assignedAt
+        uuid revokedBy FK "Nullable until revoked"
+        datetime revokedAt
+    }
+
+    AUTH_SESSION {
+        uuid id PK
+        uuid userId FK
+        datetime createdAt
+        datetime expiresAt
+        datetime revokedAt
+        datetime lastUsedAt
+        string revocationReason
+    }
+
+    AUTH_SESSION_TOKEN {
+        uuid id PK
+        uuid authSessionId FK
+        string tokenHash UK
+        datetime issuedAt
+        datetime expiresAt
+        datetime usedAt
+        datetime revokedAt
     }
 
     CLASSROOM_SESSION {
-        string id PK
-        string teacherId FK
+        uuid id PK
+        uuid teacherId FK
         string joinCodeHash
         string classroomState
+        string admissionMode "AUTO or MANUAL"
         datetime openedAt
         datetime endedAt
-        string mediaRoomId
-        string publicationState
-        integer publicationVersion
-        string mediaClosureOutcome
+        datetime createdAt
+        datetime updatedAt
     }
 
     PARTICIPANT {
-        string id PK
-        string sessionId FK
+        uuid id PK
+        uuid classroomSessionId FK
         string identityReference
+        string displayName
         string admissionState
         string connectionState
+        datetime requestedAt
+        datetime admittedAt
+        datetime rejectedAt
         datetime blockedAt
+        datetime removedAt
         datetime lastSeenAt
-        string decisionReference
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    BROADCAST_SESSION {
+        uuid id PK
+        uuid classroomSessionId FK
+        string sfuRoomReference
+        string publicationReference
+        string broadcastState
+        integer publicationVersion
+        datetime startedAt
+        datetime endedAt
+        datetime createdAt
     }
 
     POLICY_PROFILE {
-        string id PK
+        uuid id PK
         string name
-        string lifecycleState
+        string description
+        string status
+        datetime createdAt
+        datetime updatedAt
     }
 
     POLICY_VERSION {
-        string id PK
-        string profileId FK
+        uuid id PK
+        uuid profileId FK
         integer versionNumber
-        string contentReference
+        string content "Immutable policy document; physical representation open"
         datetime createdAt
-        string createdByReference
     }
 
     ENFORCEMENT_SCOPE {
-        string id PK
+        uuid id PK
         string adapterType
         string networkSelector
-        string capabilityReference
         string secretReference
-        string authorizationState
+        string status "ACTIVE or INACTIVE"
+        datetime createdAt
+        datetime updatedAt
     }
 
     USER_SCOPE_GRANT {
-        string id PK
-        string userId FK
-        string scopeId FK
-        string grantState
+        uuid id PK
+        uuid userId FK
+        uuid scopeId FK
+        uuid grantedBy FK
         datetime grantedAt
+        uuid revokedBy FK
         datetime revokedAt
     }
 
     POLICY_LEASE {
-        string id PK
-        string scopeId FK
-        string sessionId FK
-        string desiredPolicyVersionId FK
-        string originalConfigurationReference
-        string ownedChangesReference
-        string desiredState
+        uuid id PK
+        uuid scopeId FK
+        uuid classroomSessionId FK
+        uuid policyVersionId FK
+        jsonb originalConfiguration
+        jsonb ownedChanges
         string leaseState
-        string lastOperationId FK
         datetime expiresAt
+        datetime createdAt
+        datetime updatedAt
     }
 
     POLICY_OPERATION {
-        string id PK
-        string leaseId FK
+        uuid id PK
+        uuid policyLeaseId FK
         string operationId
-        string requesterReference
         string action
-        string triggerType
         string requestedState
-        string adapterAcceptedState
+        string acceptedState
         string observedState
         string verifiedState
         string resultState
         integer retryCount
-        datetime verificationAt
+        datetime requestedAt
+        datetime completedAt
+        datetime verifiedAt
+        string externalOperationReference
     }
 
     CLASS_OPERATION {
-        string id PK
-        string operationId
-        string sessionId FK
-        string participantId FK
-        string publicationTarget
-        string requesterReference
+        uuid id PK
+        string operationId "Unique within classroom (recommended)"
+        uuid classroomSessionId FK
+        uuid participantId FK
+        uuid broadcastSessionId FK
         string action
-        string requestedVersion
+        integer requestedVersion
         string progressState
         string resultState
         datetime startedAt
         datetime completedAt
         datetime updatedAt
-    }
-
-    CLASS_OPERATION_STEP {
-        string id PK
-        string classOperationId FK
-        integer stepOrder
-        string stepKey
-        string stepState
-        string resultState
-        string externalReference
-        datetime startedAt
-        datetime completedAt
-        datetime updatedAt
+        datetime verifiedAt
+        string externalOperationReference
     }
 
     AUDIT_EVENT {
-        string id PK
+        uuid id PK
         string actorKind
-        string actorId
+        uuid actorUserId FK
+        string actorReference
         string initiatorKind
         string initiatorId
         string action
         datetime occurredAt
         string outcome
-        string sessionId FK
-        string scopeId FK
+        uuid classroomSessionId FK
+        uuid scopeId FK
         string operationId
     }
 
+    USER ||--o{ USER_ROLE : receives
+    ROLE ||--o{ USER_ROLE : assigned_to
+    USER ||--o{ USER_ROLE : assigns
+    USER o|--o{ USER_ROLE : revokes
+    USER ||--o{ AUTH_SESSION : has
+    AUTH_SESSION ||--o{ AUTH_SESSION_TOKEN : rotates
     USER ||--o{ CLASSROOM_SESSION : owns
+    USER o|--o{ AUDIT_EVENT : may_generate
+    CLASSROOM_SESSION ||--o{ PARTICIPANT : contains
+    CLASSROOM_SESSION ||--o{ BROADCAST_SESSION : broadcasts_over_time
     POLICY_PROFILE ||--o{ POLICY_VERSION : has
     USER ||--o{ USER_SCOPE_GRANT : receives
+    USER ||--o{ USER_SCOPE_GRANT : grants
+    USER o|--o{ USER_SCOPE_GRANT : revokes
     ENFORCEMENT_SCOPE ||--o{ USER_SCOPE_GRANT : authorizes
     ENFORCEMENT_SCOPE ||--o{ POLICY_LEASE : scopes
     CLASSROOM_SESSION ||--o{ POLICY_LEASE : belongs_to
     POLICY_VERSION ||--o{ POLICY_LEASE : is_selected_by
     POLICY_LEASE ||--o{ POLICY_OPERATION : has
-    CLASSROOM_SESSION ||--o{ PARTICIPANT : contains
     CLASSROOM_SESSION ||--o{ CLASS_OPERATION : tracks
     PARTICIPANT o|--o{ CLASS_OPERATION : may_target
-    CLASS_OPERATION ||--o{ CLASS_OPERATION_STEP : has
+    BROADCAST_SESSION o|--o{ CLASS_OPERATION : may_target
     CLASSROOM_SESSION o|--o{ AUDIT_EVENT : may_record
     ENFORCEMENT_SCOPE o|--o{ AUDIT_EVENT : may_record
 ```
 
 ## Logical cardinalities
 
-- One `USER` may own zero or more `CLASSROOM_SESSION` records.
-- One `CLASSROOM_SESSION` may contain zero or more `PARTICIPANT` records.
-- A `POLICY_PROFILE` may have zero or more versions until the empty-profile workflow is decided.
-- A `POLICY_VERSION` belongs to one profile if versioned profile creation is used.
-- `USER` and `ENFORCEMENT_SCOPE` have a proposed many-to-many relationship through `USER_SCOPE_GRANT`.
+- One `USER` may have zero or more `USER_ROLE` assignments and `AUTH_SESSION` records. One `ROLE` may be assigned to zero or more users; each `USER_ROLE` identifies exactly one user/role pair.
+- Each `USER_ROLE` row has one recipient, one role, and one assigning user; a revoked row also has a revoking user and timestamp. Only an unrevoked row for an active account and active role grants authorization. Reassignment creates a new row.
+- One `USER` may own zero or more `CLASSROOM_SESSION` records; each classroom has exactly one owner.
+- One `CLASSROOM_SESSION` may contain zero or more `PARTICIPANT` records and zero or more `BROADCAST_SESSION` records over time. At most one broadcast may be active for one classroom.
+- `BROADCAST_SESSION` records one broadcasting period and belongs to exactly one classroom. A classroom may have zero or many broadcasts over time, with at most one active broadcast.
+- Media authorization is separate from admission but is not persisted as an MVP `MEDIA_GRANT`: the backend issues short-lived SFU credentials only after checking participant admission, classroom state, and broadcast state.
+- Access JWTs are not stored. Refresh-token rotation, expiry, reuse detection, hash-only history, and safe handling of simultaneous legitimate refreshes are confirmed. Exact lifetimes, cookie strategy, retention, and concurrency implementation remain unresolved.
+- A `POLICY_PROFILE` may have zero or more `POLICY_VERSION` records. Every version belongs to exactly one profile. Whether a profile may exist before its first version is a workflow/creation decision, not a relationship cardinality change.
+- `USER` and `ENFORCEMENT_SCOPE` have a confirmed many-to-many relationship through `USER_SCOPE_GRANT`; only one active grant per pair is allowed, and a `NET` role without an active grant does not authorize a scope.
 - An `ENFORCEMENT_SCOPE` may have many leases over time but only one active lease.
-- A `CLASSROOM_SESSION` may use leases for multiple scopes.
-- A `POLICY_LEASE` may have one or more operations for apply, verify, restore, and retry work.
-- `CLASS_OPERATION` and additional scope-grant relationships are proposed, not existing approved entities.
-- Every `CLASS_OPERATION` belongs to exactly one classroom; `PARTICIPANT` is an optional target, not a required foreign key.
-- Every `CLASS_OPERATION_STEP` belongs to exactly one `CLASS_OPERATION` through `classOperationId`.
+- A `CLASSROOM_SESSION` may have leases for multiple scopes. Each lease selects exactly one `POLICY_VERSION` and has zero or more `POLICY_OPERATION` records.
+- Every `CLASS_OPERATION` belongs to exactly one classroom and is either classroom-wide (neither target) or targets exactly one participant or broadcast (never both). Any target must belong to the same classroom.
+- `USER` may generate zero or many audit events as a human actor; the audit actor is optional and `actorKind = USER` is required for a human-user reference. `AUDIT_EVENT` may also reference zero or one classroom and zero or one scope. Typed actor/initiator references and operation correlation IDs are not necessarily unconditional foreign keys.
+- The MVP ERD contains no `MEDIA_GRANT`, `MEDIA_REVOCATION`, `ADMISSION_REQUEST`, `PARTICIPANT_SESSION`, `SYSTEM_SETTING`, `DIAGNOSTIC_EVENT`, `CLASS_OPERATION_STEP`, attendance/expected-roster, or learning-management entities.
+- The ERD shows logical relations, not physical `ON DELETE` syntax. The detailed design recommends restricting parent deletion for retained records and using lifecycle changes; no historical relationship should use ordinary cascade deletion.
+- Retention is configurable by category, with no durations selected. Legal holds and unresolved policy operations/leases block ordinary archival/deletion. No retention-management entity is introduced.
+
+## Authorization and cross-entity integrity
+
+- `USER_ROLE` records assignments; role membership does not imply class ownership or network-scope authority.
+- `CLASSROOM_SESSION.teacherId` is the resource-owner relationship. The authenticated server identity—not client input—must be used to set and check it.
+- `USER_SCOPE_GRANT` is checked for the exact `ENFORCEMENT_SCOPE`; no global NET grant is implied.
+- Admission and media authorization are distinct. After checking that the participant is admitted and the classroom and broadcast are active, the backend issues short-lived, narrowly scoped SFU credentials. Student credentials are subscribe-only; teacher publishing requires TCH authorization and classroom ownership. These checks are enforced by the backend/SFU credential issuer, not by a persistent media-grant row.
+- Removing/blocking a participant or ending a class prevents future media credential issuance or renewal and requires immediate SFU access revocation with verification. Failures remain unresolved and recoverable; provider-specific evidence and retry behavior remain integration details.
+- `CLASS_OPERATION` must have either neither target populated (classroom-wide) or exactly one of `participantId` and `broadcastSessionId` populated. Both targets must not be populated together. This logical invariant requires a database-level constraint where supported or transactional backend validation. Any target must belong to the operation's classroom.
 
 ## Participant state consistency
 
@@ -259,25 +376,25 @@ The one-active-lease rule applies until owned temporary changes no longer exist 
 
 ## Policy responsibility boundaries
 
-`POLICY_LEASE` stores the overall temporary-policy relationship and lifecycle: selected version, original configuration reference, owned changes, expiry, and overall lease state.
+`POLICY_LEASE` stores the overall temporary-policy relationship and lifecycle: selected version, JSONB original configuration, JSONB ClassroomCast-owned changes, expiry, and overall lease state.
 
 `POLICY_OPERATION` stores individual actions and evidence: requested state, adapter acceptance, read-back observation, verification, retries, and result. It must not duplicate the lease's overall state as an independent source of truth.
 
 ## Policy snapshot and restoration
 
-`originalConfigurationReference` identifies baseline information, while `ownedChangesReference` identifies changes attributable to ClassroomCast. These references do not promise that a complete snapshot is always safe. External drift and conflicting school IT configuration require reconciliation.
+`originalConfiguration` and `ownedChanges` use PostgreSQL JSONB as the accepted snapshot-storage direction. These snapshots do not by themselves prove safe ownership or restoration. Detect external drift and reconcile conflicts; never blindly overwrite unrelated administrator changes.
 
 There is no `CLASSROOM_SESSION.policyRestorationOutcome`; restoration status belongs to one or more related leases and is calculated for an overall view when necessary.
 
 ## User-to-scope grants
 
-The proposed `USER_SCOPE_GRANT` has normal foreign keys to `USER` and `ENFORCEMENT_SCOPE`. Revocation changes grant state rather than erasing historical access evidence.
+`USER_SCOPE_GRANT` has UUID relationships to `USER` and `ENFORCEMENT_SCOPE`. Only one grant for a `(userId, scopeId)` pair is active; revocation changes grant state rather than erasing history, and a later grant creates a new row. The physical uniqueness mechanism and assignment authority remain implementation-level details.
 
-The final grant name and fields remain proposed.
+The relationship is included in the confirmed MVP inventory.
 
 ## Audit polymorphism
 
-`AUDIT_EVENT.actorKind` and `initiatorKind` distinguish `USER`, `SYSTEM`, and `SERVICE`. `actorId` and `initiatorId` are typed identifiers:
+`AUDIT_EVENT.actorKind` and `initiatorKind` distinguish `USER`, `SYSTEM`, and `SERVICE`. `actorUserId` is the optional user FK for human actors; `actorReference` and `initiatorId` are typed identifiers:
 
 - For `USER`, an application user foreign-key relationship may be used if the retained design selects one.
 - For `SYSTEM` or `SERVICE`, fixed non-user identifiers are used.
@@ -286,7 +403,7 @@ This polymorphic representation prevents system/service identities from becoming
 
 ## Authentication uncertainty
 
-No `User` authentication or account-management attributes are finalized. Local credentials, external identity providers, roles, permissions, account lifecycle, and scope grant administration remain unresolved.
+Username-or-email login with unique identifiers, UUID keys, disabled-account lifecycle, one `AUTH_SESSION` per login/device, and hash-only `AUTH_SESSION_TOKEN` generation history are confirmed logical directions. Exact staff fields and normalization, credential mechanism, token lifetimes, cookie strategy, concurrency implementation, and role catalog remain unresolved. Authentication and authorization are not implemented.
 
 ## Participant identity uncertainty
 
