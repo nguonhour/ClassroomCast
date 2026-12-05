@@ -12,7 +12,8 @@ ClassroomCast is a local-network classroom broadcasting and network access manag
 
 ## Prerequisites
 
-- Node.js 22.12 or later and npm 10 or later.
+- Node.js 22.12 or later.
+- pnpm 10.34.9 (the repository pins this version in `package.json`).
 - Docker Engine and the Docker Compose plugin.
 
 ## Install and configure
@@ -20,7 +21,7 @@ ClassroomCast is a local-network classroom broadcasting and network access manag
 From the repository root:
 
 ```sh
-npm install
+pnpm install
 cp apps/web/.env.example apps/web/.env
 cp apps/api/.env.example apps/api/.env
 cp infrastructure/docker/.env.example infrastructure/docker/.env
@@ -43,11 +44,11 @@ docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/do
 Generate the Prisma client and start the frontend and API:
 
 ```sh
-npm run db:generate
-npm run dev
+pnpm db:generate
+pnpm dev
 ```
 
-Open <http://localhost:5173>. Its health check calls the API at <http://localhost:4000/api/health>, which reports PostgreSQL, Redis, and LiveKit connectivity. Start a single app with `npm run dev --workspace=@classroomcast/web` or `npm run dev --workspace=@classroomcast/api`.
+Open <http://localhost:5173>. Its health check calls the API at <http://localhost:4000/api/health>, which reports PostgreSQL, Redis, and LiveKit connectivity. Start a single app with `pnpm --filter @classroomcast/web dev` or `pnpm --filter @classroomcast/api dev`.
 
 Inspect containers and logs with:
 
@@ -82,25 +83,25 @@ For a new image, run `docker compose --env-file infrastructure/docker/.env -f in
 The API has a minimal Prisma connection setup and no business models or migrations yet. After defining and reviewing the first data model, create a migration with:
 
 ```sh
-npm run db:migrate --workspace=@classroomcast/api -- --name init
+pnpm --filter @classroomcast/api db:migrate -- --name init
 ```
 
-Other useful commands are `npm run db:generate` and `npm run db:studio --workspace=@classroomcast/api`.
+Other useful commands are `pnpm db:generate` and `pnpm --filter @classroomcast/api db:studio`.
 
 ## Quality checks
 
 ```sh
-npm run build
-npm run lint
-npm run typecheck
-npm run format:check
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm format:check
 ```
 
 ## Troubleshooting
 
 - If `/api/health` reports a dependency down, verify the containers with `docker compose ... ps` and inspect their logs.
-- If ports 5432, 5433, 6380, 7880, 7881, 5173, or 4000 are occupied, stop the conflicting service or change the corresponding local configuration. If a system PostgreSQL already uses 5432, set `POSTGRES_HOST_PORT=5433` in `infrastructure/docker/.env` and use port 5433 in `DATABASE_URL` in `apps/api/.env`.
-- If Prisma reports that its client is not generated, run `npm run db:generate`.
+- If ports 5432, 6380, 7880, 7881, 5173, or 4000 are occupied, stop the conflicting service or change the corresponding local configuration.
+- If Prisma reports that its client is not generated, run `pnpm db:generate`.
 - For multi-device media tests, use the Ubuntu LAN address in `LIVEKIT_NODE_IP` and `VITE_LIVEKIT_URL`; allow TCP 7880/7881 and UDP 50000–51000 from the trusted LAN. An HTTP health check does not verify the WebRTC media path.
 - Local development credentials are not production credentials. Production deployment, TLS, secret management, network policy integration, and operational hardening remain future work.
 

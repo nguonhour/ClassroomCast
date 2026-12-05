@@ -12,6 +12,10 @@
 
 The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home, Nginx, and the future enforcement adapter are intentionally not part of this initial runtime.
 
+## Workspace setup
+
+Use Node.js 22.12 or later and pnpm 10.34.9, pinned by the root `package.json`. From the repository root, install workspace dependencies with `pnpm install`; start the local web and API development servers with `pnpm dev`. The root `README.md` contains the complete first-time setup, individual workspace commands, and infrastructure workflow.
+
 ## Service communication
 
 ```mermaid
