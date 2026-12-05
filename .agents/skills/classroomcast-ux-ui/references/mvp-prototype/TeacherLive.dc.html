@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live class</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.dan{background:#fff;color:#B42318;border-color:#B42318}.dan:hover{background:#FBE0DC;color:#B42318}
+.dsol{background:#B42318;color:#fff}.dsol:hover{background:#912018;color:#fff}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.neu{background:#EFE8DA;color:#4A4F66}.liv{background:#D92D3A;color:#fff}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.ln{display:flex;gap:24px;white-space:pre}.ln>span:first-child{color:#6E7681;width:20px;text-align:right}
+.k{color:#FF7B72}.f{color:#D2A8FF}.s{color:#A5D6FF}.n{color:#79C0FF}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#4A4F66;cursor:pointer}.sw input{width:36px;height:20px;accent-color:#1F2A5C;margin:0}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:14px 0 12px;font:500 14px 'Kantumruy Pro',sans-serif;color:#4A4F66;cursor:pointer}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Teacher" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span class="mono" style="font-size: 11px; color: #5E6275">cast.lab3.local</span></span>
+</div>
+<a class="nav" href="TeacherHome.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>My classes</a>
+<a class="nav on" href="TeacherLive.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg>Live class</a>
+<a class="nav" href="TeacherHistory.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>Class history</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #EFE8DA; font-size: 12px; font-weight: 500; color: #4A4F66"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1C7A45"></span>Local services healthy</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1F2A5C; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">SC</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Sokha Chea</span><span style="font-size: 12px; color: #5E6275">Teacher</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center"><h1 style="margin: 0; font-size: 24px">Web Programming — Group A</h1><span class="chip {{shareTone}}">{{shareLabel}}</span><span class="chip ok">Class open</span><span class="chip ok">Restrictions verified</span></div>
+<p style="margin: 0; font-size: 14px; color: #4A4F66">Code <span class="mono">K7Q-42M</span> · cast.lab3.local/join · {{seatText}}</p>
+</div>
+<div style="display: flex; gap: 12px"><a class="btn sec" href="TeacherMaterials.dc.html">Materials</a><a class="btn sec" href="TeacherReady.dc.html">Join info</a><button class="btn dan" onClick="{{openEnd}}">End class</button></div>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; flex: 1">
+<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<section aria-label="Your shared screen" style="flex: 1; min-height: 460px; background: #0D1117; border-radius: 14px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+<sc-if value="{{isOff}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center">
+<span style="display: inline-flex; padding: 18px; border-radius: 50%; background: rgba(255,255,255,0.08); color: #C9D1D9"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+<h2 style="margin: 0; font-size: 24px; color: #fff">You’re not sharing yet</h2>
+<p style="margin: 0; font-size: 15px; color: #C9D1D9">{{offText}}</p>
+<button class="btn acc" onClick="{{share}}">Share screen</button>
+<p style="margin: 0; font-size: 13px; color: #8B949E">Your browser will ask which screen, window or tab to share.</p>
+</div>
+</sc-if>
+<sc-if value="{{isSharing}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #161B22"><span style="width: 11px; height: 11px; border-radius: 50%; background: #FF5F57"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #28C840"></span><span style="font-size: 12px; color: #8B949E; padding-left: 8px">grades.py — Visual Studio Code</span><span style="margin-left: auto; font-size: 12px; font-weight: 500; color: #fff; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 6px">Preview — what students see</span></div>
+<div class="mono" style="flex: 1; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; font-size: 20px; color: #C9D1D9">
+<div class="ln"><span>1</span><span><span class="k">def</span> <span class="f">average</span>(scores):</span></div>
+<div class="ln"><span>2</span><span>    <span class="s">"""Return the mean of a list of scores."""</span></span></div>
+<div class="ln"><span>3</span><span>    <span class="k">if not</span> scores:</span></div>
+<div class="ln"><span>4</span><span>        <span class="k">return</span> <span class="n">0</span></span></div>
+<div class="ln"><span>5</span><span>    <span class="k">return</span> <span class="f">sum</span>(scores) / <span class="f">len</span>(scores)</span></div>
+<div class="ln"><span>6</span><span> </span></div>
+<div class="ln"><span>7</span><span>grades = [<span class="n">78</span>, <span class="n">92</span>, <span class="n">85</span>, <span class="n">64</span>, <span class="n">99</span>]</span></div>
+<div class="ln"><span>8</span><span><span class="f">print</span>(<span class="s">f"Class average: {average(grades):.1f}"</span>)</span></div>
+</div>
+<sc-if value="{{isPaused}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 41px 0 0 0; background: rgba(13,17,23,0.78); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center">
+<span class="chip warn">Paused</span>
+<p style="margin: 0; font-size: 18px; font-weight: 600; color: #fff">Students see “Your teacher paused the screen”</p>
+<p style="margin: 0; font-size: 14px; color: #C9D1D9">Sound is paused too. Students stay in class.</p>
+</div>
+</sc-if>
+</sc-if>
+</section>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center">
+<span class="chip {{shareTone}}">{{shareLabel}}</span>
+<sc-if value="{{isOff}}" hint-placeholder-val="{{ true }}"><button class="btn sm pri" onClick="{{share}}">Share screen</button></sc-if>
+<sc-if value="{{isLive}}" hint-placeholder-val="{{ false }}"><button class="btn sm sec" onClick="{{pause}}">Pause</button></sc-if>
+<sc-if value="{{isPaused}}" hint-placeholder-val="{{ false }}"><button class="btn sm pri" onClick="{{resume}}">Resume</button></sc-if>
+<sc-if value="{{isSharing}}" hint-placeholder-val="{{ false }}"><button class="btn sm sec" onClick="{{stop}}">Stop sharing</button></sc-if>
+<label class="sw"><input type="checkbox" role="switch" checked="{{sound}}" onChange="{{toggleSound}}">Computer sound</label>
+<label class="sw"><input type="checkbox" role="switch" checked="{{mic}}" onChange="{{toggleMic}}">Microphone</label>
+<span style="flex: 1"></span>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #4A4F66">Quality <select style="height: 36px; border: 1px solid #E2D9C6; border-radius: 8px; padding: 0 8px; font: 500 13px 'Kantumruy Pro',sans-serif"><option>720p · 15 fps</option><option>1080p · 10 fps (sharper text)</option><option>480p · 15 fps (weak Wi-Fi)</option></select></label>
+</div>
+</div>
+<aside aria-label="Students" style="flex: 1 1 300px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; display: flex; flex-direction: column; min-height: 0">
+<div role="tablist" style="display: flex; gap: 20px; padding: 0 16px; border-bottom: 1px solid #E2D9C6">
+<button class="tab" role="tab" aria-selected="{{tabWaiting}}" onClick="{{showWaiting}}" style="color: {{waitingColor}}; border-bottom-color: {{waitingLine}}; font-weight: {{waitingWeight}}">Waiting · {{waitingCount}}</button>
+<button class="tab" role="tab" aria-selected="{{tabIn}}" onClick="{{showIn}}" style="color: {{inColor}}; border-bottom-color: {{inLine}}; font-weight: {{inWeight}}">In class · {{inCount}}</button>
+</div>
+<sc-if value="{{tabWaiting}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="eyebrow">Asking to join</span><sc-if value="{{hasWaiting}}" hint-placeholder-val="{{ true }}"><button class="btn sm sec" onClick="{{admitAll}}">Admit all</button></sc-if></div>
+<sc-for list="{{waiting}}" as="w" hint-placeholder-count="3">
+<div style="background: #F7F3EA; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">{{w.name}}</strong><span style="font-size: 12px; color: #5E6275">{{w.detail}}</span></div>
+<div style="display: flex; gap: 8px"><button class="btn sm pri" onClick="{{w.admit}}">Admit</button><button class="btn sm gho" onClick="{{w.reject}}">Reject</button></div>
+</div>
+</sc-for>
+<sc-if value="{{noWaiting}}" hint-placeholder-val="{{ false }}"><div style="background: #F7F3EA; border-radius: 10px; padding: 16px; text-align: center"><strong style="font-size: 14px">No one waiting</strong><p style="margin: 4px 0 0; font-size: 12px; color: #5E6275">New join requests appear here.</p></div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{tabIn}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{inClass}}" as="p" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #EFE8DA">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.dot}}"></span>
+<span style="flex: 1; font-size: 14px; font-weight: 500">{{p.name}}</span>
+<span style="font-size: 12px; color: {{p.color}}">{{p.status}}</span>
+<button class="btn sm gho" onClick="{{p.remove}}" aria-label="Remove {{p.name}}" style="min-height: 32px; color: #B42318">Remove</button>
+</div>
+</sc-for>
+<p style="margin: 6px 0 0; font-size: 13px; color: #5E6275">+ {{moreCount}} more connected</p>
+</div>
+</sc-if>
+<sc-if value="{{hasNotice}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: auto 16px 16px; background: #EFE8DA; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #4A4F66">{{notice}}</p></sc-if>
+</aside>
+</div>
+</main>
+</div>
+
+<sc-if value="{{endOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(27,31,51,0.6); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="endTitle" style="width: 100%; max-width: 560px; background: #fff; border-radius: 14px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 16px 40px rgba(0,0,0,0.18)">
+<span style="align-self: flex-start; display: inline-flex; padding: 10px; border-radius: 50%; background: #FBE0DC; color: #B42318"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+<h2 id="endTitle" style="margin: 0; font-size: 24px">End class for everyone?</h2>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45">
+<li>All {{inCount}} students are disconnected and the join code stops working.</li>
+<li>Your screen sharing stops.</li>
+<li>Lab 3’s network rules go back to how they were before class.</li>
+</ul>
+<p style="margin: 0; background: #EFE8DA; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 500; color: #4A4F66; line-height: 1.5">Only want to stop showing your screen? Use <strong>Stop sharing</strong> instead — students stay in class.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px"><button class="btn sec" onClick="{{closeEnd}}">Keep class open</button><a class="btn dsol" href="TeacherEnded.dc.html">End class</a></div>
+</div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+componentDidMount() {
+this.setState({
+share: 'off', sound: true, mic: false, tab: 'waiting', endOpen: false, notice: '', extra: 0,
+waiting: [{ id: 'w1', name: 'Dara Chan', detail: 'Asked 08:03 · LAB3-17' }, { id: 'w2', name: 'Srey Pich', detail: 'Asked 08:03 · LAB3-22' }, { id: 'w3', name: 'Visal Ouk', detail: 'Asked 08:04 · own laptop' }],
+inClass: [{ id: 'p1', name: 'Bopha Keo', st: 'ok' }, { id: 'p2', name: 'Rithy Sam', st: 'ok' }, { id: 'p3', name: 'Nita Long', st: 're' }, { id: 'p4', name: 'Pisey Heng', st: 'ok' }]
+});
+}
+renderVals() {
+const s = this.state || {};
+const share = s.share || 'off';
+const waiting = s.waiting || [];
+const inClass = s.inClass || [];
+const base = 34;
+const inCount = base + inClass.length;
+const tab = s.tab || 'waiting';
+const set = (p) => this.setState(p);
+const toneMap = { off: ['neu', 'Not sharing'], live: ['liv', 'Live'], paused: ['warn', 'Paused'] };
+return {
+shareTone: toneMap[share][0], shareLabel: toneMap[share][1],
+isOff: share === 'off', isSharing: share !== 'off', isLive: share === 'live', isPaused: share === 'paused',
+offText: inCount + ' students in class see “Waiting for your teacher to share”.',
+share: () => set({ share: 'live', notice: '' }), pause: () => set({ share: 'paused' }), resume: () => set({ share: 'live' }),
+stop: () => set({ share: 'off', notice: 'Sharing stopped. The class is still open and students stay in.' }),
+sound: !!s.sound, mic: !!s.mic,
+toggleSound: () => set({ sound: !s.sound }), toggleMic: () => set({ mic: !s.mic }),
+seatText: inCount + ' of 45 seats',
+tabWaiting: tab === 'waiting', tabIn: tab === 'in',
+showWaiting: () => set({ tab: 'waiting' }), showIn: () => set({ tab: 'in' }),
+waitingColor: tab === 'waiting' ? '#1F2A5C' : '#4A4F66', waitingLine: tab === 'waiting' ? '#1F2A5C' : 'transparent', waitingWeight: tab === 'waiting' ? 600 : 500,
+inColor: tab === 'in' ? '#1F2A5C' : '#4A4F66', inLine: tab === 'in' ? '#1F2A5C' : 'transparent', inWeight: tab === 'in' ? 600 : 500,
+waitingCount: waiting.length, inCount,
+hasWaiting: waiting.length > 0, noWaiting: waiting.length === 0,
+admitAll: () => set({ waiting: [], inClass: inClass.concat(waiting.map(w => ({ id: w.id, name: w.name, st: 'ok' }))), notice: waiting.length + ' students admitted.' }),
+waiting: waiting.map(w => ({ ...w,
+admit: () => set({ waiting: waiting.filter(x => x.id !== w.id), inClass: inClass.concat([{ id: w.id, name: w.name, st: 'ok' }]), notice: w.name + ' admitted.' }),
+reject: () => set({ waiting: waiting.filter(x => x.id !== w.id), notice: w.name + '’s request was declined.' }) })),
+inClass: inClass.map(p => ({ name: p.name, status: p.st === 're' ? 'Reconnecting…' : 'Connected', color: p.st === 're' ? '#8A5200' : '#5E6275', dot: p.st === 're' ? '#8A5200' : '#1C7A45',
+remove: () => set({ inClass: inClass.filter(x => x.id !== p.id), notice: p.name + ' was removed and can’t rejoin this class.' }) })),
+moreCount: base,
+hasNotice: !!s.notice, notice: s.notice || '',
+endOpen: !!s.endOpen, openEnd: () => set({ endOpen: true }), closeEnd: () => set({ endOpen: false })
+};
+}
+}
+</script>
+</body>
+</html>

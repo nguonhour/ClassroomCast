@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Network setup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.neu{background:#EFE8DA;color:#4A4F66}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.mode{flex:1 1 260px;text-align:left;padding:16px;border-radius:12px;cursor:pointer;font:inherit;color:inherit;display:flex;flex-direction:column;gap:4px}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement</a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav on" href="AdminSetup.dc.html" aria-current="page">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">Network setup</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Check a room is ready before the first class. Checks run from the server and from one test device on the classroom Wi-Fi.</p></div>
+<button class="btn pri" onClick="{{run}}">{{runLabel}}</button>
+</header>
+<div role="radiogroup" aria-label="Setup type" style="display: flex; flex-wrap: wrap; gap: 12px">
+<button class="mode" role="radio" aria-checked="{{isCampus}}" onClick="{{pickCampus}}" style="border: {{campusBorder}}; background: {{campusBg}}"><strong style="font-size: 15px">School network</strong><span style="font-size: 13px; color: #4A4F66">Uses Lab 3’s existing Wi-Fi and the campus DNS filter. Needs campus IT approval.</span></button>
+<button class="mode" role="radio" aria-checked="{{isPortable}}" onClick="{{pickPortable}}" style="border: {{portBorder}}; background: {{portBg}}"><strong style="font-size: 15px">Portable kit</strong><span style="font-size: 13px; color: #4A4F66">The teacher’s own router and mini-PC. Works anywhere, no school network needed.</span></button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; color: #4A4F66"><span class="chip ok">{{passCount}} passed</span><span class="chip warn">{{warnCount}} need a look</span><span class="chip neu">{{todoCount}} not checked</span></div>
+<section aria-label="Checks" style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow: hidden">
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="10">
+<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid #EFE8DA">
+<span class="mono" style="width: 44px; font-size: 12px; color: #5E6275">{{c.id}}</span>
+<span style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{c.title}}</span><span style="font-size: 12px; color: #5E6275">{{c.detail}}</span></span>
+<span class="chip {{c.tone}}">{{c.state}}</span>
+</div>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const mode = s.mode || 'campus'; const ran = !!s.ran; const running = !!s.running;
+const campus = [
+['CN01', 'Server name works', 'cast.lab3.local → 10.30.0.5', 'p'], ['CN02', 'Students can reach the app', 'Test device opened the join page in 1.2 s', 'p'],
+['CN03', 'Video traffic is allowed', 'Media ports open from Lab 3 Wi-Fi', 'p'], ['CN04', 'Wi-Fi device isolation', 'Guest isolation is on — server is reachable, but ask IT to confirm the exception', 'w'],
+['CN05', 'Campus IT approval', 'Recorded · ref IT-0412 · Mr. Dara', 'p'], ['CN06', 'Capacity for 150 students', 'Needs a load test with real laptops', 't'],
+['CN07', 'QR code and typed address', 'Both open the join page', 'p'], ['CN08', 'No address conflicts', 'No other device uses 10.30.0.5', 'p'],
+['CN09', 'Everything runs locally', 'App, video, database and filter on this server', 'p'], ['CN10', 'Filter connection approved', 'AdGuard Home · Lab 3 scope only', 'p']
+];
+const portable = [
+['OR01', 'Wi-Fi 6 access point', 'TP-Link EAP670 detected', 'p'], ['OR02', 'Class Wi-Fi name and password', 'Lab3-Portable · set', 'p'],
+['OR03', 'Wi-Fi security', 'WPA2-AES / WPA3', 'p'], ['OR04', 'Enough addresses for devices', 'DHCP pool 200 for up to 150 students', 'p'],
+['OR05', 'Fixed server address', '192.168.50.2', 'p'], ['OR06', 'Server plugged in by cable', '1 Gbit/s', 'p'],
+['OR07', 'Device isolation allows the server', 'Students can reach the server but not each other', 'p'], ['OR08', 'Access points for class size', '1 AP · fine for about 60 students — add one for 150', 'w'],
+['OR11', 'Works without internet', 'Tested with WAN unplugged', 'p'], ['OR12', 'Restrictions without manual router changes', 'Local filter controlled by ClassroomCast', 'p']
+];
+const list = mode === 'campus' ? campus : portable;
+const st = (k) => !ran ? ['Not checked', 'neu'] : ({ p: ['Passed', 'ok'], w: ['Needs a look', 'warn'], t: ['Not tested yet', 'neu'] })[k];
+const checks = list.map(c => { const [state, tone] = running ? ['Checking…', 'inf'] : st(c[3]); return { id: c[0], title: c[1], detail: ran ? c[2] : '—', state, tone }; });
+const on = '2px solid #1F2A5C', off = '1px solid #E2D9C6';
+return {
+isCampus: mode === 'campus', isPortable: mode === 'portable',
+pickCampus: () => this.setState({ mode: 'campus', ran: false }), pickPortable: () => this.setState({ mode: 'portable', ran: false }),
+campusBorder: mode === 'campus' ? on : off, campusBg: mode === 'campus' ? '#E3E6F4' : '#fff', portBorder: mode === 'portable' ? on : off, portBg: mode === 'portable' ? '#E3E6F4' : '#fff',
+checks,
+passCount: ran ? list.filter(c => c[3] === 'p').length : 0, warnCount: ran ? list.filter(c => c[3] === 'w').length : 0, todoCount: ran ? list.filter(c => c[3] === 't').length : list.length,
+runLabel: running ? 'Checking…' : (ran ? 'Check again' : 'Run all checks'),
+run: () => { this.setState({ running: true }); setTimeout(() => this.setState({ running: false, ran: true }), 1400); }
+};
+}
+}
+</script>
+</body>
+</html>

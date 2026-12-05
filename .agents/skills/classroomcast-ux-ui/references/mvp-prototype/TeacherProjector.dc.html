@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projector — join this class</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#fff;background:#151D45}
+a{color:#F5C97A}a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,0.3);cursor:pointer;box-sizing:border-box;white-space:nowrap;background:transparent;color:#fff}
+.btn:hover{background:rgba(255,255,255,0.1);color:#fff}
+.mono{font-family:'JetBrains Mono',monospace}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<main style="min-height: calc(100vh - 6px); box-sizing: border-box; padding: 40px 56px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 500; color: #F5C97A">Lab 3 · Sokha Chea</span><h1 style="margin: 0; font-size: 36px">Web Programming — Group A</h1></div>
+<a class="btn" href="TeacherReady.dc.html">Exit projector view</a>
+</header>
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 64px; align-items: center; justify-content: center">
+<div style="background: #fff; border-radius: 20px; padding: 20px">
+<svg width="340" height="340" viewBox="0 0 27 27" role="img" aria-label="QR code for cast.lab3.local/join" shape-rendering="crispEdges"><rect width="27" height="27" fill="#fff"/><path d="{{qrPath}}" fill="#1B1F33"/></svg>
+</div>
+<div style="display: flex; flex-direction: column; gap: 22px">
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px">
+<li style="display: flex; gap: 18px; align-items: baseline"><span style="font-size: 28px; font-weight: 700; color: #F5C97A">1</span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 26px; font-weight: 500">Connect to Wi-Fi</span><span class="mono" style="font-size: 34px; font-weight: 700">Lab3-Class</span></span></li>
+<li style="display: flex; gap: 18px; align-items: baseline"><span style="font-size: 28px; font-weight: 700; color: #F5C97A">2</span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 26px; font-weight: 500">Open</span><span class="mono" style="font-size: 34px; font-weight: 700">cast.lab3.local</span></span></li>
+<li style="display: flex; gap: 18px; align-items: baseline"><span style="font-size: 28px; font-weight: 700; color: #F5C97A">3</span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 26px; font-weight: 500">Enter the class code</span><span class="mono" style="font-size: 96px; font-weight: 700; letter-spacing: 0.06em; line-height: 1">K7Q-42M</span></span></li>
+</ol>
+<p style="margin: 0; font-size: 20px; color: #F5C97A">Or scan the QR code with your phone camera.</p>
+</div>
+</div>
+<footer style="display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; font-size: 18px; color: #F5C97A">
+<span>{{joinedText}}</span>
+<span>No internet needed — this works on the classroom network only.</span>
+</footer>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+componentDidMount() { this.t = setInterval(() => this.setState({ n: Math.min(45, ((this.state && this.state.n) || 12) + 1) }), 1500); }
+componentWillUnmount() { clearInterval(this.t); }
+renderVals() {
+const s = this.state || {};
+const n = 25; let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const finder = (x, y) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+let d = '';
+for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (!finder(x, y) && rnd() > 0.52) d += 'M' + (x + 1) + ' ' + (y + 1) + 'h1v1h-1z'; }
+for (const [ox, oy] of [[0, 0], [n - 7, 0], [0, n - 7]]) { for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) { const edge = x === 0 || y === 0 || x === 6 || y === 6; const core = x >= 2 && x <= 4 && y >= 2 && y <= 4; if (edge || core) d += 'M' + (ox + x + 1) + ' ' + (oy + y + 1) + 'h1v1h-1z'; } }
+return { qrPath: d, joinedText: (s.n || 12) + ' students have opened the join page' };
+}
+}
+</script>
+</body>
+</html>

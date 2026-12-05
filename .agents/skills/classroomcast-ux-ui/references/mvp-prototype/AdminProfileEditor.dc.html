@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit profile — Programming Lab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.inf{background:#DDF0F1;color:#0F6E7A}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#fff;border:1px solid #E2D9C6;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.dom{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:8px;background:#F7F3EA;font:400 13px 'JetBrains Mono',monospace}
+.x{background:none;border:0;cursor:pointer;color:#5E6275;width:32px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}.x:hover{background:#EFE8DA;color:#1B1F33}
+.inp{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid #E2D9C6;border-radius:8px;font:400 13px 'JetBrains Mono',monospace}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav on" href="AdminProfiles.dc.html" aria-current="page">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement<span style="margin-left: 8px; min-width: 20px; height: 20px; border-radius: 10px; background: #B42318; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center" aria-label="1 needs attention">1</span></a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 24px 36px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="AdminProfiles.dc.html" style="font-size: 13px; font-weight: 500">← All profiles</a>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center"><h1 style="margin: 0; font-size: 26px">Programming Lab</h1><span class="chip {{statusTone}}">{{statusLabel}}</span></div>
+<p style="margin: 0; font-size: 14px; color: #4A4F66">{{versionText}}</p>
+</div>
+<div style="display: flex; gap: 12px"><a class="btn gho" href="AdminProfiles.dc.html">Discard</a><button class="btn pri" onClick="{{save}}">{{saveLabel}}</button></div>
+</header>
+<sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; background: #DDF0F1; color: #0F6E7A; border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 500">Saved as version 4. Nothing changed on any network — Lab 3 and Lab 4 keep v3 until the next class starts with it or IT applies it.</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<fieldset class="card" style="margin: 0">
+<legend style="float: left; padding: 0; font-size: 15px; font-weight: 600">When a site isn’t listed below</legend>
+<div role="radiogroup" style="clear: both; display: flex; flex-wrap: wrap; gap: 4px; background: #EFE8DA; border-radius: 10px; padding: 4px">
+<button role="radio" aria-checked="{{isAllow}}" onClick="{{setAllow}}" style="flex: 1 1 220px; min-height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: {{allowFont}} 13px 'Kantumruy Pro',sans-serif; background: {{allowBg}}; color: #1B1F33">Allow it — block only what’s listed</button>
+<button role="radio" aria-checked="{{isBlock}}" onClick="{{setBlock}}" style="flex: 1 1 220px; min-height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: {{blockFont}} 13px 'Kantumruy Pro',sans-serif; background: {{blockBg}}; color: #1B1F33">Block it — allow only what’s listed</button>
+</div>
+</fieldset>
+<fieldset class="card" style="margin: 0">
+<legend style="float: left; padding: 0; font-size: 15px; font-weight: 600">Blocked categories</legend>
+<div style="clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
+<label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; border: 1px solid {{c.border}}; background: {{c.bg}}">
+<input type="checkbox" checked="{{c.on}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: #1F2A5C">
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">{{c.name}}</span><span style="font-size: 11px; color: #5E6275">{{c.count}}</span></span>
+</label>
+</sc-for>
+</div>
+</fieldset>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="card" aria-labelledby="bl" style="flex: 1 1 260px">
+<div><h2 id="bl" style="margin: 0; font-size: 15px">Also block these sites</h2><p style="margin: 2px 0 0; font-size: 12px; color: #5E6275">Includes their subdomains</p></div>
+<sc-for list="{{blocked}}" as="d" hint-placeholder-count="4"><div class="dom"><span style="flex: 1">{{d.name}}</span><button class="x" onClick="{{d.remove}}" aria-label="Remove {{d.name}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></sc-for>
+<div style="display: flex; gap: 8px"><label for="addB" style="position: absolute; left: -9999px">Site to block</label><input id="addB" class="inp" placeholder="example.com" value="{{draftB}}" onChange="{{typeB}}"><button class="btn sm sec" onClick="{{addB}}">Add</button></div>
+<sc-if value="{{hasErrB}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 12px; font-weight: 500; color: #B42318">{{errB}}</p></sc-if>
+</section>
+<section class="card" aria-labelledby="ex" style="flex: 1 1 260px">
+<div><h2 id="ex" style="margin: 0; font-size: 15px">Always allow (exceptions)</h2><p style="margin: 2px 0 0; font-size: 12px; color: #5E6275">Win over the categories above</p></div>
+<sc-for list="{{allowed}}" as="d" hint-placeholder-count="4"><div class="dom"><span style="flex: 1">{{d.name}}</span><button class="x" onClick="{{d.remove}}" aria-label="Remove {{d.name}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></sc-for>
+<div style="display: flex; gap: 8px"><label for="addA" style="position: absolute; left: -9999px">Site to allow</label><input id="addA" class="inp" placeholder="docs.example.org" value="{{draftA}}" onChange="{{typeA}}"><button class="btn sm sec" onClick="{{addA}}">Add</button></div>
+</section>
+</div>
+</div>
+<aside style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 14px">
+<section class="card" aria-labelledby="prot">
+<h2 id="prot" style="margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Always reachable</h2>
+<p style="margin: 0; font-size: 12px; color: #5E6275; line-height: 1.45">ClassroomCast needs these to keep working. They can’t be blocked.</p>
+<span class="mono" style="font-size: 13px; color: #4A4F66">cast.lab3.local</span><span class="mono" style="font-size: 13px; color: #4A4F66">media.lab3.local</span><span class="mono" style="font-size: 13px; color: #4A4F66">signal.lab3.local</span>
+</section>
+<section style="background: #DDF0F1; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 14px; color: #0F6E7A">Saving doesn’t apply anything</h2><p style="margin: 0; font-size: 13px; color: #4A4F66; line-height: 1.5">It creates a new version. Rooms keep the current one until a class starts with the new version or IT applies it.</p></section>
+<section style="background: #FBEACC; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 14px; color: #8A5200">Known limits</h2><p style="margin: 0; font-size: 13px; color: #4A4F66; line-height: 1.5">Blocking works through the room’s DNS filter. A VPN, a custom DNS setting or a direct IP address can get around it.</p></section>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+componentDidMount() {
+this.setState({ mode: 'allow', saved: false, draftB: '', draftA: '', errB: '',
+cats: [['AI chat assistants', '38 sites', true], ['Coding agents', '14 sites', true], ['Social media', '61 sites', true], ['Games', '120 sites', true], ['Video streaming', '44 sites', false], ['File sharing', '27 sites', false]],
+blocked: ['chatgpt.com', 'gemini.google.com', 'copilot.microsoft.com', 'tiktok.com'],
+allowed: ['docs.python.org', 'developer.mozilla.org', 'w3schools.com', 'github.com'] });
+}
+renderVals() {
+const s = this.state || {};
+const cats = s.cats || [], blocked = s.blocked || [], allowed = s.allowed || [];
+const mode = s.mode || 'allow';
+const set = (p) => this.setState(Object.assign({ saved: false }, p));
+const protectedHosts = ['cast.lab3.local', 'media.lab3.local', 'signal.lab3.local', 'lab3.local'];
+const clean = (v) => (v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+return {
+isAllow: mode === 'allow', isBlock: mode === 'block',
+setAllow: () => set({ mode: 'allow' }), setBlock: () => set({ mode: 'block' }),
+allowBg: mode === 'allow' ? '#fff' : 'transparent', blockBg: mode === 'block' ? '#fff' : 'transparent',
+allowFont: mode === 'allow' ? '600' : '500', blockFont: mode === 'block' ? '600' : '500',
+cats: cats.map((c, i) => ({ name: c[0], count: c[1], on: c[2], border: c[2] ? '#1F2A5C' : '#E2D9C6', bg: c[2] ? '#E3E6F4' : '#fff',
+toggle: () => set({ cats: cats.map((x, j) => j === i ? [x[0], x[1], !x[2]] : x) }) })),
+blocked: blocked.map(d => ({ name: d, remove: () => set({ blocked: blocked.filter(x => x !== d) }) })),
+allowed: allowed.map(d => ({ name: d, remove: () => set({ allowed: allowed.filter(x => x !== d) }) })),
+draftB: s.draftB || '', draftA: s.draftA || '',
+typeB: (e) => this.setState({ draftB: e.target.value, errB: '' }), typeA: (e) => this.setState({ draftA: e.target.value }),
+addB: () => { const d = clean(s.draftB); if (!d) return; if (protectedHosts.some(p => d === p || d.endsWith('.' + p) || p.endsWith('.' + d))) { this.setState({ errB: d + ' can’t be blocked — ClassroomCast needs it to keep working.' }); return; } if (!blocked.includes(d)) set({ blocked: blocked.concat([d]), draftB: '' }); },
+addA: () => { const d = clean(s.draftA); if (d && !allowed.includes(d)) set({ allowed: allowed.concat([d]), draftA: '' }); },
+hasErrB: !!s.errB, errB: s.errB || '',
+saved: !!s.saved, save: () => this.setState({ saved: true }),
+saveLabel: s.saved ? 'Saved' : 'Save as v4',
+statusTone: s.saved ? 'inf' : 'ok', statusLabel: s.saved ? 'v4 saved — not applied' : 'v3 approved',
+versionText: s.saved ? 'Version 4 · saved just now · Lab 3 and Lab 4 still use v3' : 'Version 3 · approved for Lab 3 and Lab 4'
+};
+}
+}
+</script>
+</body>
+</html>

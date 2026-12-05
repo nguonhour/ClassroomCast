@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Restriction profiles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.neu{background:#EFE8DA;color:#4A4F66}.inf{background:#DDF0F1;color:#0F6E7A}.prim{background:#E3E6F4;color:#1F2A5C}.prim:before{display:none}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275;padding:12px 20px;background:#EFE8DA}
+.td{padding:14px 20px;border-top:1px solid #E2D9C6;font-size:14px;color:#4A4F66;vertical-align:middle}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav on" href="AdminProfiles.dc.html" aria-current="page">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement<span style="margin-left: 8px; min-width: 20px; height: 20px; border-radius: 10px; background: #B42318; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center" aria-label="1 needs attention">1</span></a>
+<a class="nav" href="AdminSchedules.dc.html">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column; flex: 1"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Lab 3, Lab 4, Portable)</span></span>
+<a href="TeacherSignIn.dc.html" style="font-size: 12px">Sign out</a>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">Restriction profiles</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Reusable sets of website rules. Saving a profile never changes the network — a class start or IT applies it to an approved room.</p></div>
+<a class="btn pri" href="AdminProfileEditor.dc.html">New profile</a>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; font-weight: 600; color: #4A4F66">Profile status: <span class="chip neu">Draft</span><span class="chip inf">Saved — new version</span><span class="chip ok">Approved for a room</span></div>
+<div style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; min-width: 820px">
+<thead><tr><th class="th">Profile</th><th class="th">When a site isn’t listed</th><th class="th">Rules</th><th class="th">Approved for</th><th class="th">Status</th><th class="th"><span style="position: absolute; left: -9999px">Action</span></th></tr></thead>
+<tbody>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">Programming Lab</div><div style="font-size: 12px; color: #5E6275">v3 · edited 25 Nov by Vannak Lim</div></td><td class="td">Allow it</td><td class="td">4 blocked categories<br>4 sites · 4 exceptions</td><td class="td"><span class="chip prim">Lab 3</span> <span class="chip prim">Lab 4</span></td><td class="td"><span class="chip ok">Approved</span></td><td class="td" style="text-align: right"><a class="btn sm sec" href="AdminProfileEditor.dc.html">Edit</a></td></tr>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">Exam Mode</div><div style="font-size: 12px; color: #5E6275">v1 · edited 20 Nov</div></td><td class="td">Block it</td><td class="td">Only 5 sites allowed</td><td class="td"><span class="chip prim">Lab 3</span></td><td class="td"><span class="chip ok">Approved</span></td><td class="td" style="text-align: right"><a class="btn sm sec" href="AdminProfileEditor.dc.html">Edit</a></td></tr>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">General Lesson</div><div style="font-size: 12px; color: #5E6275">v2 · edited 18 Nov</div></td><td class="td">Allow it</td><td class="td">2 blocked categories</td><td class="td"><span class="chip prim">Lab 3</span> <span class="chip prim">Lab 4</span></td><td class="td"><span class="chip ok">Approved</span></td><td class="td" style="text-align: right"><a class="btn sm sec" href="AdminProfileEditor.dc.html">Edit</a></td></tr>
+<tr><td class="td"><div style="font-size: 15px; font-weight: 600; color: #1B1F33">Networking Lab</div><div style="font-size: 12px; color: #5E6275">v1 · draft</div></td><td class="td">Allow it</td><td class="td">1 blocked category</td><td class="td" style="color: #5E6275">Not approved yet</td><td class="td"><span class="chip neu">Draft</span></td><td class="td" style="text-align: right"><a class="btn sm sec" href="AdminProfileEditor.dc.html">Edit</a></td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; display: flex; gap: 10px; align-items: center; background: #EFE8DA; border-radius: 10px; padding: 14px; font-size: 13px; color: #4A4F66"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Teachers only see approved profiles for the rooms they teach in. They can pick one, but never edit its rules.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
