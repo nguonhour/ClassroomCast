@@ -201,6 +201,7 @@ erDiagram
 
     ENFORCEMENT_SCOPE {
         uuid id PK
+        string name
         string adapterType
         string networkSelector
         string secretReference
