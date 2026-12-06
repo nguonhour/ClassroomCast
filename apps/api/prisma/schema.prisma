@@ -330,8 +330,7 @@ model ClassOperation {
   broadcastSessionId         String?   @map("broadcast_session_id") @db.Uuid
   operationId                String    @map("operation_id") @db.Text
   action                     String    @db.VarChar(64)
-  // TODO(D27): progress/result vocabularies are candidate sets (and differ
-  // between documents); no CHECK yet.
+  // TODO(D27): progress/result vocabularies are candidate sets; no CHECK yet.
   progressState              String    @map("progress_state") @db.Text
   resultState                String    @map("result_state") @db.Text
   requestedVersion           Int?      @map("requested_version")
