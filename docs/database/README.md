@@ -2,7 +2,7 @@
 
 **Version:** 0.3
 **Updated:** 4 December 2026
-**Status:** Maintained logical design; proposals and unresolved decisions are identified below. Not implemented.
+**Status:** Maintained logical design; proposals and unresolved decisions are identified below. The 16-entity physical schema is implemented as a Prisma schema and initial migration (D28); application workflows that use it are not implemented.
 
 ## Purpose and scope
 
@@ -22,7 +22,7 @@ The confirmed MVP logical inventory contains **16 entities**:
 
 Live media remains in the SFU. Application credentials and network secrets remain outside ordinary database records or are stored only as protected references.
 
-The repository scaffolding declares PostgreSQL and Prisma, but the canonical entity and relationship documentation remains a logical model. The linked PostgreSQL physical design is a proposed mapping only. UUID identifiers and JSONB policy snapshots are confirmed logical directions; no physical types, indexes, constraints, or migration behavior are implemented. The Prisma file currently has no business models or migrations.
+The repository scaffolding declares PostgreSQL and Prisma, but the canonical entity and relationship documentation remains a logical model. The linked PostgreSQL physical design was approved on 6 December 2026 (D28). [`apps/api/prisma/schema.prisma`](../../apps/api/prisma/schema.prisma) and the initial migration `20261206090000_init_mvp_schema` implement all 16 tables, with the confirmed checks, partial unique indexes, same-classroom composite FKs and `RESTRICT` foreign keys. Constraints that depend on unresolved decisions are deliberately absent and marked `TODO(Dxx)` in the schema (see D28). [`apps/api/prisma/tests/constraints.test.sql`](../../apps/api/prisma/tests/constraints.test.sql) verifies the implemented constraints (`pnpm db:test`).
 
 ## Read the design in this order
 

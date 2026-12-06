@@ -3,6 +3,8 @@
 **Review date:** 1 December 2026  
 **Status:** Maintained review; documentation and repository inspection only. No schema, migration, database, or runtime changes were made.
 
+> **Update, 6 December 2026:** the repository evidence in §D is superseded. The physical design was approved and the Prisma schema and initial migration now exist (see [D28](../project-management/decision-log.md)). The remaining findings and unresolved decisions in this review still apply.
+
 ## A. Executive verdict
 
 # READY FOR PHYSICAL SCHEMA DESIGN

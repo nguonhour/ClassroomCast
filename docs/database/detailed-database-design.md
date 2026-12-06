@@ -2,7 +2,7 @@
 
 **Document status:** Maintained logical design; entity statuses are distinguished below. No implementation claim.
 **Scope:** Database and ERD documentation only.
-**Physical database:** PostgreSQL and Prisma are the repository direction. UUID keys and JSONB lease snapshots are accepted choices; this document does not define a physical schema. There are no business Prisma models or migrations.
+**Physical database:** PostgreSQL and Prisma are the repository direction. UUID keys and JSONB lease snapshots are accepted choices; this document does not define a physical schema. The approved physical mapping is implemented by the Prisma schema and initial migration (D28); this logical design remains authoritative for entities and fields.
 
 **Attribute status legend:** Existing attribute, Confirmed decision, Proposed attribute, or Implementation-level unresolved detail. Confirmed logical choices are not implemented physical columns.
 
