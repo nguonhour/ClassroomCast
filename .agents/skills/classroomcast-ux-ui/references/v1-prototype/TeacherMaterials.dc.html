@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Class materials</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.neu{background:#EFE8DA;color:#4A4F66}.liv{background:#D92D3A;color:#fff}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#4A4F66;cursor:pointer}.sw input{width:36px;height:20px;accent-color:#1F2A5C;margin:0}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div role="note" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #EFE8DA; border-bottom: 1px solid #E2D9C6; font: 600 13px 'Kantumruy Pro', sans-serif; color: #4A4F66"><span style="padding: 3px 10px; border-radius: 999px; background: #1B1F33; color: #fff">Future Version — Not in MVP</span>Kept for reference only. Not part of V1.0 navigation or requirements. <a href="Main.dc.html" style="color: #1F2A5C">Back to Start here</a></div>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Teacher" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1F2A5C; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span class="mono" style="font-size: 11px; color: #5E6275">cast.kit-a.local</span></span>
+</div>
+<a class="nav" href="TeacherHome.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>My classes</a>
+<a class="nav on" href="TeacherLive.dc.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg>Live class</a>
+<a class="nav" href="TeacherHistory.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>Class history</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1F2A5C; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">SC</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Sokha Chea</span><span style="font-size: 12px; color: #5E6275">Teacher</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="TeacherLive.dc.html" style="font-size: 13px; font-weight: 500">← Back to live class</a>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center"><h1 style="margin: 0; font-size: 26px">Class materials</h1><span class="chip liv">Class live</span></div>
+<p style="margin: 0; font-size: 14px; color: #4A4F66">Files stay on the Kit A server. You choose what students can open or download.</p>
+</div>
+<button class="btn pri" onClick="{{upload}}">Add a file</button>
+</header>
+<section aria-label="Upload" style="border: 2px dashed #CFC3AA; border-radius: 12px; padding: 22px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; text-align: center; background: #fff">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A4F66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+<span style="font-size: 14px; font-weight: 500">Drop files here</span>
+<span style="font-size: 13px; color: #5E6275">PDF, slides, images or video · up to 200 MB each (limits pending decision D16)</span>
+</section>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; background: #DCF1E3; color: #1C7A45; border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 500">{{note}}</p></sc-if>
+<section aria-label="Files" style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow: hidden">
+<sc-for list="{{files}}" as="f" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 16px 20px; border-bottom: 1px solid #EFE8DA">
+<span class="mono" style="width: 46px; height: 46px; border-radius: 10px; background: #EFE8DA; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #4A4F66">{{f.ext}}</span>
+<span style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">{{f.name}}</span><span style="font-size: 12px; color: #5E6275">{{f.meta}}</span></span>
+<label class="sw"><input type="checkbox" role="switch" checked="{{f.view}}" onChange="{{f.toggleView}}">Students can open</label>
+<label class="sw"><input type="checkbox" role="switch" checked="{{f.dl}}" onChange="{{f.toggleDl}}">Allow download</label>
+<span class="chip {{f.tone}}">{{f.state}}</span>
+<button class="btn sm sec" onClick="{{f.present}}">Show on screen</button>
+</div>
+</sc-for>
+</section>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Only admitted students in this class see shared files. Files are removed from students’ list when the class ends.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+componentDidMount() {
+this.setState({ note: '', files: [
+{ id: 1, ext: 'PDF', name: 'Week 6 — Functions.pdf', meta: '2.4 MB · added 07:55', view: true, dl: true },
+{ id: 2, ext: 'PY', name: 'grades_starter.py', meta: '3 KB · added 07:56', view: true, dl: true },
+{ id: 3, ext: 'PPTX', name: 'Week 6 slides.pptx', meta: '8.1 MB · added 07:58', view: true, dl: false },
+{ id: 4, ext: 'MP4', name: 'Debugging demo.mp4', meta: '64 MB · added yesterday', view: false, dl: false }
+] });
+}
+renderVals() {
+const s = this.state || {};
+const files = s.files || [];
+const upd = (id, p, note) => this.setState({ files: files.map(f => f.id === id ? Object.assign({}, f, p) : f), note: note || '' });
+return {
+hasNote: !!s.note, note: s.note || '',
+upload: () => this.setState({ files: files.concat([{ id: Date.now(), ext: 'PDF', name: 'Exercise sheet 6.pdf', meta: '640 KB · added just now', view: false, dl: false }]), note: 'Exercise sheet 6.pdf added. Students can’t see it until you turn on “Students can open”.' }),
+files: files.map(f => ({ ...f,
+state: !f.view ? 'Hidden from students' : (f.dl ? 'Open + download' : 'Open only'),
+tone: f.view ? 'ok' : 'neu',
+toggleView: () => upd(f.id, { view: !f.view, dl: f.view ? false : f.dl }),
+toggleDl: () => upd(f.id, { dl: !f.dl, view: !f.dl ? true : f.view }),
+present: () => this.setState({ note: f.name + ' is now on your shared screen.' }) }))
+};
+}
+}
+</script>
+</body>
+</html>

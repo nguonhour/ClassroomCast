@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI02 · Staff sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #E89B2D;outline-offset:2px}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.dan{background:#fff;color:#B42318;border-color:#B42318}.dan:hover{background:#FBE0DC;color:#B42318}
+.dsol{background:#B42318;color:#fff}.dsol:hover{background:#912018;color:#fff}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.btn[disabled]{background:#EFE8DA;color:#5E6275;border-color:#E2D9C6;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.inf{background:#E1ECF8;color:#1D5FA8}.neu{background:#EFE8DA;color:#4A4F66}.liv{background:#D92D3A;color:#fff}
+.card{background:#fff;border:1px solid #E2D9C6;border-radius:12px}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+.proto{border:2px dashed #E89B2D;background:#FFF8EC;border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{text-align:left;font-size:12px;font-weight:600;color:#5E6275;padding:10px 12px;border-bottom:1px solid #E2D9C6;background:#F7F3EA}.tbl td{padding:10px 12px;border-bottom:1px solid #EFE8DA;vertical-align:top}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}.nav.off{color:#5E6275;cursor:default}.nav.off:hover{background:none;color:#5E6275}
+.lbl{display:block;font-size:14px;font-weight:600;margin-bottom:6px}.opt{font-weight:400;color:#5E6275}
+.inp{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid #E2D9C6;border-radius:8px;background:#fff;color:#1B1F33;font:400 15px 'Kantumruy Pro',sans-serif}
+textarea.inp{padding:10px 12px;min-height:88px;resize:vertical}
+.inp[aria-invalid=true]{border-color:#B42318}
+.hint{margin:6px 0 0;font-size:13px;color:#5E6275;line-height:1.45}.errt{margin:6px 0 0;font-size:13px;color:#B42318;font-weight:600;line-height:1.45}
+.panel{background:#fff;border:1px solid #E2D9C6;border-radius:12px}
+.quiet{background:#EFE8DA;border-radius:12px}
+.alertc{background:#FBE0DC;border:1px solid #F0B8AF;border-radius:12px}
+.warnc{background:#FBEACC;border:1px solid #F0D39A;border-radius:12px}
+.okc{background:#DCF1E3;border:1px solid #B6DEC3;border-radius:12px}
+.infc{background:#E1ECF8;border:1px solid #BCD2EE;border-radius:12px}
+.scrim{position:fixed;inset:0;background:rgba(27,31,51,.6);display:flex;align-items:center;justify-content:center;padding:24px;z-index:40}
+.dlg{background:#fff;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.18);max-width:520px;width:100%;padding:24px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.protobox{position:fixed;right:16px;bottom:16px;z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:320px}
+.stat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:10px;background:#F7F3EA}
+.stat b{font-size:22px}.stat span{font-size:12px;color:#4A4F66}
+@media (max-width: 900px){nav.side{max-width:none !important;flex:1 1 100% !important;flex-direction:row !important;flex-wrap:wrap;align-items:center;border-right:0 !important;border-bottom:1px solid #E2D9C6;padding:10px 12px !important}
+nav.side .spacer,nav.side .who{display:none !important}main.mainc{padding:20px 16px 96px !important}}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<section aria-label="About ClassroomCast" style="flex: 1 1 420px; background: #1F2A5C; color: #fff; padding: 56px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="display: inline-flex; padding: 8px; border-radius: 10px; background: rgba(255,255,255,0.14)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span><span style="font-weight: 700; font-size: 20px">ClassroomCast</span></div>
+<div style="display: flex; flex-direction: column; gap: 20px; max-width: 520px">
+<h1 style="margin: 0; font-size: 44px; line-height: 1.15">Teach to the back row.<br>No internet required.</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #E3E6F4">Share your screen and sound with your whole class over your portable classroom network — and keep the lesson focused with restrictions your IT team has approved.</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px; font-weight: 500">
+<li style="display: flex; gap: 10px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C97A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Runs on your portable network — no internet needed</li>
+<li style="display: flex; gap: 10px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C97A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Students join in the browser as guests. No accounts.</li>
+<li style="display: flex; gap: 10px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C97A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Restrictions are checked before they count, and restored after</li>
+</ul></div>
+<p class="mono" style="margin: 0; font-size: 12px; color: #F5C97A">Kit A local server · cast.kit-a.local</p>
+</section>
+<main style="flex: 999 1 480px; display: flex; align-items: center; justify-content: center; padding: 40px 24px 96px; box-sizing: border-box">
+<div style="width: 100%; max-width: 440px; background: #fff; border: 1px solid #E2D9C6; border-radius: 14px; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 26px">Staff sign in</h2><p style="margin: 0; font-size: 14px; color: #4A4F66">For teachers, system administrators and network administrators.</p></div>
+<sc-if value="{{isExpired}}" hint-placeholder-val="{{ false }}"><div role="status" class="infc" style="padding: 12px 14px; font-size: 14px; line-height: 1.5"><strong>Your session ended.</strong> Sign in again to carry on. Nothing in your class was changed.</div></sc-if>
+<sc-if value="{{isInvalid}}" hint-placeholder-val="{{ false }}"><div role="alert" class="alertc" style="padding: 12px 14px; font-size: 14px; line-height: 1.5"><strong>Username or password is wrong.</strong> Check both and try again. If you’ve forgotten your password, ask your system administrator to reset it.</div></sc-if>
+<sc-if value="{{isUnavailable}}" hint-placeholder-val="{{ false }}"><div role="alert" class="alertc" style="padding: 12px 14px; font-size: 14px; line-height: 1.5"><strong>Can’t reach the ClassroomCast server.</strong> Check you’re on the <span class="mono">KitA-Class</span> Wi-Fi and the kit’s server is switched on, then try again.</div></sc-if>
+<sc-if value="{{showForm}}" hint-placeholder-val="{{ true }}">
+<div><label class="lbl" for="u">Username or email</label><input id="u" class="inp" value="{{u}}" onChange="{{setU}}" autocomplete="username" aria-invalid="{{uInvalid}}" aria-describedby="uErr"><sc-if value="{{uErr}}" hint-placeholder-val="{{ false }}"><p id="uErr" class="errt">Enter your username or email.</p></sc-if></div>
+<div><label class="lbl" for="p">Password</label><div style="display: flex; gap: 8px"><input id="p" class="inp" type="{{pType}}" value="{{p}}" onChange="{{setP}}" autocomplete="current-password" aria-invalid="{{pInvalid}}" aria-describedby="pErr"><button class="btn sec" type="button" aria-pressed="{{showStr}}" onClick="{{toggleShow}}">{{showLabel}}</button></div><sc-if value="{{pErr}}" hint-placeholder-val="{{ false }}"><p id="pErr" class="errt">Enter your password.</p></sc-if></div>
+<button class="btn acc" type="button" style="width: 100%" onClick="{{submit}}" disabled="{{loading}}" aria-busy="{{loadingStr}}">{{submitLabel}}</button>
+</sc-if>
+<sc-if value="{{okTeacher}}" hint-placeholder-val="{{ false }}"><div role="status" class="okc" style="padding: 16px; display: flex; flex-direction: column; gap: 10px"><strong style="font-size: 15px">Signed in as Sokha Chea · Teacher</strong><span style="font-size: 14px; color: #4A4F66">You have one role, so you go straight to your classes.</span><a class="btn pri" href="TeacherHome.dc.html">Go to My classes</a></div></sc-if>
+<sc-if value="{{okMulti}}" hint-placeholder-val="{{ false }}"><div role="status" class="okc" style="padding: 16px; display: flex; flex-direction: column; gap: 10px"><strong style="font-size: 15px">Signed in as Vannak Lim</strong><span style="font-size: 14px; color: #4A4F66">You have more than one role. Choose where to start.</span><a class="btn pri" href="PortalSelect.dc.html">Choose a portal</a></div></sc-if>
+<div style="display: flex; gap: 10px; align-items: flex-start; background: #EFE8DA; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.45; color: #4A4F66"><span>Students don’t sign in. They join as guests at <a class="mono" href="StudentJoin.dc.html">cast.kit-a.local/join</a> with the class code.</span></div>
+</div>
+</main>
+</div>
+<div class="protobox">
+<sc-if value="{{protoOpen}}" hint-placeholder-val="{{ false }}"><div class="proto" role="region" aria-label="Prototype scenarios" style="padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #FFF8EC"><span class="eyebrow" style="color: #8A5200">Prototype scenarios · not in the product</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><button class="btn sec sm" onClick="{{fillTeacher}}">Fill: teacher (sokha.chea)</button><button class="btn sec sm" onClick="{{fillMulti}}">Fill: SYS + NET (vannak.lim)</button><button class="btn sec sm" onClick="{{expire}}">Session expired</button><button class="btn sec sm" onClick="{{toggleDown}}">Server unavailable</button><button class="btn sec sm" onClick="{{reset}}">Reset</button></div></div></sc-if>
+<button class="btn sm" style="background: #FFF8EC; border: 2px dashed #E89B2D; color: #8A5200" aria-expanded="{{protoOpenStr}}" onClick="{{protoToggle}}">{{protoLabel}}</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const protoOpen = !!s.protoOpen;
+const protoVals = { protoOpen, protoOpenStr: String(protoOpen), protoLabel: protoOpen ? 'Hide prototype scenarios' : 'Prototype scenarios', protoToggle: () => this.setState({ protoOpen: !protoOpen }) };
+const u = s.u ?? '', p = s.p ?? '', st = s.status || 'idle', tried = !!s.tried;
+const set = (x) => this.setState(x);
+const uErr = tried && !u.trim(), pErr = tried && !p;
+const submit = () => {
+  if (!u.trim() || !p) { set({ tried: true }); return; }
+  set({ tried: true, status: 'loading' });
+  setTimeout(() => {
+    const s2 = this.state || {}; const name = (s2.u || '').trim().toLowerCase();
+    if (s2.down) this.setState({ status: 'unavailable' });
+    else if (name === 'sokha' || name === 'sokha.chea') this.setState({ status: 'okTeacher' });
+    else if (name === 'vannak' || name === 'vannak.lim') this.setState({ status: 'okMulti' });
+    else this.setState({ status: 'invalid', p: '' });
+  }, 900);
+};
+const loading = st === 'loading';
+return Object.assign({}, protoVals, {
+u, p, setU: (e) => set({ u: e.target.value }), setP: (e) => set({ p: e.target.value }),
+pType: s.show ? 'text' : 'password', showStr: String(!!s.show), showLabel: s.show ? 'Hide' : 'Show', toggleShow: () => set({ show: !s.show }),
+uErr, pErr, uInvalid: String(uErr), pInvalid: String(pErr),
+submit, loading, loadingStr: String(loading), submitLabel: loading ? 'Signing in…' : 'Sign in',
+isExpired: st === 'expired', isInvalid: st === 'invalid', isUnavailable: st === 'unavailable',
+showForm: st !== 'okTeacher' && st !== 'okMulti', okTeacher: st === 'okTeacher', okMulti: st === 'okMulti',
+fillTeacher: () => set({ u: 'sokha.chea', p: 'demo-password', status: 'idle', tried: false }),
+fillMulti: () => set({ u: 'vannak.lim', p: 'demo-password', status: 'idle', tried: false }),
+expire: () => set({ status: 'expired', p: '' }), toggleDown: () => set({ down: !s.down, status: s.down ? 'idle' : st }),
+reset: () => set({ u: '', p: '', status: 'idle', tried: false, down: false, show: false })
+});
+}
+}
+</script>
+</body>
+</html>
