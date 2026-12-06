@@ -1,6 +1,6 @@
 # ClassroomCast PostgreSQL physical design proposal
 
-**Status:** Proposed physical mapping for owner review; not approved or implemented.  
+**Status:** Approved physical mapping (project owner instruction, 6 December 2026; see [D28](../project-management/decision-log.md)). Implemented in part by the initial migration `apps/api/prisma/migrations/20261206090000_init_mvp_schema`; items still unresolved below are not implemented.  
 **Scope:** PostgreSQL design for the confirmed 16-entity MVP logical model. This document does not define Prisma models or executable SQL.
 
 ## 1. Purpose and authority

@@ -1,6 +1,6 @@
 # ClassroomCast database ERD
 
-**Status:** Maintained logical design; not implemented. The confirmed MVP ERD contains exactly 16 entities. UUID keys and JSONB lease snapshots are confirmed design directions, not implemented schema.
+**Status:** Maintained logical design. The confirmed MVP ERD contains exactly 16 entities, implemented as PostgreSQL tables by the initial Prisma migration (D28). Physical names are snake_case (for example `CLASSROOM_SESSION.teacherId` is `classroom_sessions.teacher_id`).
 
 This document uses a domain overview and separate logical ERD diagrams to distinguish identity/admission, broadcast/media, network policy, and audit/operations. The [detailed database design](detailed-database-design.md) is canonical for entity definitions and decision status. The diagrams are Mermaid source; the repository does not maintain a separate rendered ERD image/export.
 
