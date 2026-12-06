@@ -45,9 +45,9 @@ Each category index describes its documents and reading order where useful. Do n
 
 The historical folders below are preserved in place. Their contents remain useful as source evidence and context, but historical status does not mean they are automatically wrong or irrelevant. They are not maintained copies and should not be edited during routine documentation updates:
 
-- [ClassroomCast v1](../classroomcast_v1/): original project sources and planning material.
-- [ClassroomCast v2 docs](../classroomCast_v2/docs/README.md): original v2 review documents and their original paths.
-- [Dated submission materials](../classroomCast_v2/docs/submission-2026-11-10/README.md) and [generated PDFs](../classroomCast_v2/docs/output/pdf/submission-2026-11-10/): frozen submission copies.
-- [Teacher submission](../classroomCast_v2/teacher_submission/ClassroomCast_Project_Scope_and_Teacher_Summary.pdf): preserved teacher-review deliverables, not evidence of approval.
+- [ClassroomCast v1](classroomcast_v1/): original project sources and planning material.
+- [ClassroomCast v2 docs](classroomCast_v2/docs/README.md): original v2 review documents and their original paths.
+- [Dated submission materials](classroomCast_v2/docs/submission-2026-11-10/README.md) and [generated PDFs](classroomCast_v2/docs/output/pdf/submission-2026-11-10/): frozen submission copies.
+- [Teacher submission](classroomCast_v2/teacher_submission/ClassroomCast_Project_Scope_and_Teacher_Summary.pdf): preserved teacher-review deliverables, not evidence of approval.
 
 The v2 snapshot contains references to a meeting package and validation report that are not present in the repository. These remain unresolved historical references and have not been redirected to unrelated material.

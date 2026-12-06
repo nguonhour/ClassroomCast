@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedules and import/export</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.neu{background:#EFE8DA;color:#4A4F66}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#4A4F66;cursor:pointer}.sw input{width:36px;height:20px;accent-color:#1F2A5C;margin:0}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+</style>
+</helmet>
+<div role="note" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #EFE8DA; border-bottom: 1px solid #E2D9C6; font: 600 13px 'Kantumruy Pro', sans-serif; color: #4A4F66"><span style="padding: 3px 10px; border-radius: 999px; background: #1B1F33; color: #fff">Future Version — Not in MVP</span>Kept for reference only. Not part of V1.0 navigation or requirements. <a href="Main.dc.html" style="color: #1F2A5C">Back to Start here</a></div>
+<div class="silk" aria-hidden="true"></div>
+<div style="min-height: calc(100vh - 6px); display: flex; flex-wrap: wrap">
+<nav aria-label="Administration" style="flex: 1 1 248px; background: #fff; border-right: 1px solid #E2D9C6; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+<span style="display: inline-flex; padding: 6px; border-radius: 8px; background: #1B1F33; color: #fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">ClassroomCast</span><span style="font-size: 11px; font-weight: 500; color: #5E6275">Administration</span></span>
+</div>
+<a class="nav" href="AdminProfiles.dc.html">Restriction profiles</a>
+<a class="nav" href="AdminApply.dc.html">Apply restrictions</a>
+<a class="nav" href="AdminEnforcement.dc.html">Enforcement</a>
+<a class="nav on" href="AdminSchedules.dc.html" aria-current="page">Schedules</a>
+<a class="nav" href="AdminUsers.dc.html">Users &amp; roles</a>
+<a class="nav" href="AdminAudit.dc.html">Audit log</a>
+<a class="nav" href="AdminHealth.dc.html">System health</a>
+<a class="nav" href="AdminSetup.dc.html">Network setup</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B1F33; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">VL</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Vannak Lim</span><span style="font-size: 12px; color: #5E6275">SYS · NET (Kit A, Kit B)</span></span>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><h1 style="margin: 0; font-size: 26px">Schedules</h1><p style="margin: 0; font-size: 14px; color: #4A4F66; line-height: 1.5">Turn a profile on and off at set times. Schedules run on the local server, so they still work if the internet is down.</p></div>
+<button class="btn pri">New schedule</button>
+</header>
+<section aria-label="Schedules" style="background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; overflow: hidden">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 16px 20px; border-bottom: 1px solid #EFE8DA">
+<span style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">{{r.name}}</span><span style="font-size: 12px; color: #5E6275">{{r.when}}</span></span>
+<span style="flex: 0 1 200px; font-size: 13px; color: #4A4F66">{{r.scope}}</span>
+<span style="flex: 0 1 180px; font-size: 13px; color: #4A4F66">Next: <span class="mono">{{r.next}}</span></span>
+<span class="chip {{r.tone}}">{{r.state}}</span>
+<label class="sw"><input type="checkbox" role="switch" checked="{{r.on}}" onChange="{{r.toggle}}">On</label>
+</div>
+</sc-for>
+</section>
+<p style="margin: 0; font-size: 13px; color: #5E6275">If the server was off when a schedule should have started, it does not start late — it shows as “Missed” here (rule pending decision D11).</p>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<section aria-labelledby="exp" style="flex: 1 1 320px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="exp" style="margin: 0; font-size: 17px">Export profiles</h2>
+<p style="margin: 0; font-size: 13px; color: #4A4F66; line-height: 1.5">Download profiles and schedules as a file to copy them to another server. Router passwords and API keys are never included.</p>
+<button class="btn sec" onClick="{{exportIt}}" style="align-self: flex-start">{{exportLabel}}</button>
+</section>
+<section aria-labelledby="imp" style="flex: 1 1 320px; background: #fff; border: 1px solid #E2D9C6; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="imp" style="margin: 0; font-size: 17px">Import profiles</h2>
+<p style="margin: 0; font-size: 13px; color: #4A4F66; line-height: 1.5">Imported profiles arrive as drafts. They need approval before any room can use them.</p>
+<button class="btn sec" onClick="{{importIt}}" style="align-self: flex-start">Choose file…</button>
+<sc-if value="{{imported}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="background: #F7F3EA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+<strong class="mono" style="font-size: 13px">campus-profiles-2026-11.json</strong>
+<span style="display: flex; gap: 8px; align-items: center"><span class="chip ok">Ready</span>3 profiles will be added as drafts</span>
+<span style="display: flex; gap: 8px; align-items: center"><span class="chip warn">Skipped</span>1 rule blocks cast.kit-a.local — removed, ClassroomCast needs it</span>
+<span style="display: flex; gap: 8px; align-items: center"><span class="chip bad">Rejected</span>“Lab 9” is not a network you manage</span>
+<button class="btn sm pri" style="align-self: flex-start">Import 3 drafts</button>
+</div>
+</sc-if>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+componentDidMount() {
+this.setState({ rows: [
+{ id: 1, name: 'Midterm week — Exam Mode v1', when: 'Mon–Fri 08:00–10:00 · 1–5 Dec', scope: 'Kit A', next: 'Mon 08:00', on: true },
+{ id: 2, name: 'After-school club — General Lesson v2', when: 'Tue, Thu 15:00–17:00', scope: 'Kit B', next: 'Tue 15:00', on: true },
+{ id: 3, name: 'Saturday workshop — Programming Lab v3', when: 'Sat 09:00–12:00', scope: 'Kit A', next: '—', on: false, missed: true }
+] });
+}
+renderVals() {
+const s = this.state || {};
+const rows = s.rows || [];
+return {
+rows: rows.map(r => ({ ...r, state: r.missed && !r.on ? 'Missed 22 Nov' : (r.on ? 'Scheduled' : 'Off'), tone: r.missed && !r.on ? 'warn' : (r.on ? 'ok' : 'neu'), toggle: () => this.setState({ rows: rows.map(x => x.id === r.id ? Object.assign({}, x, { on: !x.on, missed: false, next: !x.on ? 'Sat 09:00' : '—' }) : x) }) })),
+exportLabel: s.exported ? 'Downloaded profiles.json' : 'Export 4 profiles + 3 schedules', exportIt: () => this.setState({ exported: true }),
+imported: !!s.imported, importIt: () => this.setState({ imported: true })
+};
+}
+}
+</script>
+</body>
+</html>

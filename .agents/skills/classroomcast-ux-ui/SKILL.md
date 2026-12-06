@@ -15,12 +15,13 @@ Read the matching reference file before you design or review a screen. If it dis
 
 | What                       | File (relative to this skill)                                                                          | Use it for                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| MVP prototype (25 screens) | `references/mvp-prototype/` — start at `Main.dc.html`; file names in §1a                               | The answer to "what should this screen look like and say": layout, copy, states. |
+| V1.0 prototype (48 boards) | `references/v1-prototype/` — start at `Main.dc.html`; UI01–UI36 map in §1b                             | The answer to "what should this screen look like and say": layout, copy, states. |
+| MVP prototype (25 screens) | `references/mvp-prototype/` — file names in §1a                                                        | The earlier MVP version, kept for history. V1.0 wins where they differ.          |
 | Design tokens              | `references/tokens.json`                                                                               | Exact colours, type scale, spacing, radius, sizes, each with its intended use.   |
 | Landing page               | `references/landing/Landing.dc.html`                                                                   | The only place the landing look is used.                                         |
-| Workflows F01–F18          | `classroomCast_v2/docs/03-system-analysis-and-design/02-system-workflows.md` (repo root)               | Every action's normal path and failure path.                                     |
-| Data model v0.2            | `classroomCast_v2/docs/03-system-analysis-and-design/database/detailed-database-design.md` (repo root) | Which data and states exist (§7).                                                |
-| Business rules             | `classroomCast_v2/docs/01-requirements/07-business-rules.md` (repo root)                               | BR05, BR06, BR09, BR11, BR12 and BR14 shape the UI.                              |
+| Workflows F01–F18          | `docs/architecture/02-system-workflows.md` (repo root)                                                 | Every action's normal path and failure path.                                     |
+| Data model v0.2            | `docs/database/detailed-database-design.md` (repo root)                                                 | Which data and states exist (§7).                                                |
+| Business rules             | `docs/requirements/business-rules.md` (repo root)                                                      | BR05, BR06, BR09, BR11, BR12 and BR14 shape the UI.                              |
 
 How to read the `.dc.html` files:
 
@@ -28,6 +29,7 @@ How to read the `.dc.html` files:
 - `{{name}}` holes and `<sc-if>` / `<sc-for>` blocks show where content changes with state.
 - To see a screen, open it in a browser. `support.js` is a small preview runtime, and the fonts load from Google Fonts, so you need internet for this preview only.
 - Online versions (sign-in needed):
+  - V1.0 prototype: https://claude.ai/artifact/BpCm4P45ejr1fAV2tVet58
   - MVP prototype: https://claude.ai/artifact/Bcp69MqH8oYR9KG8zMwFPz
   - Landing page: https://claude.ai/artifact/JX1Z78gbSGrZXcUQM1vTSR
   - Workflows board: https://claude.ai/artifact/UXNc3CdMt1eQUC6UMRfc5Z
@@ -55,6 +57,28 @@ Screen codes (files in §1a):
 - A1–A9 admin: profiles, edit profile, enforcement, users & roles, apply wizard, schedules, health, audit log, setup checks.
 
 Open decisions (D02, D03, D04, D05, D08, D11, D13, D15, D16, D18, Finding 6) are not settled. Design the default the prototype shows and flag the decision by its ID. Don't decide it yourself.
+
+### 1b. V1.0 screen files (UI01–UI36)
+
+| ID | File | ID | File | ID | File |
+| --- | --- | --- | --- | --- | --- |
+| UI01 | `GuestLanding` | UI12 | `StudentJoin` | UI24 | `AdminUsers` |
+| UI02 | `TeacherSignIn` | UI12m | `StudentMobile` | UI25 | `StaffCreate` |
+| UI02b | `PortalSelect` | UI13 (+UI32–34) | `StudentViewer` | UI26/27 | `StaffEdit` |
+| UI03 | `TeacherHome` | UI14 | `TeacherEnded` | UI28 | `AppSettings` |
+| UI04 | `TeacherCreate` | UI15 | `SysHome` | UI29 | `AdminAudit` |
+| UI05 | `TeacherReady` | UI16 | `AdminEnforcement` | UI30 | `AdminSetup` |
+| UI05b | `TeacherProjector` | UI16b | `AdminApply` | UI31 | `StudentWaiting` |
+| UI06 | `TeacherLive` | UI17 | `AdminHealth` | UI35/36 | `StudentEnded` |
+| UI07 | `ScreenShare` | UI18 | `TeacherHistory` | | |
+| UI08 | `ParticipantManage` | UI19 | `ClassDetails` | | |
+| UI09 | `AttendanceDash` | UI20 | `RosterEditor` | | |
+| UI10 | `TeacherRestrictions` | UI21 | `RosterImport` | | |
+| UI11 | `AdminProfiles`, `AdminProfileEditor` | UI22 | `AttendanceCorrect` | | |
+| | | UI23 | `AttendanceReport` | | |
+
+Responsive previews: `TeacherHome-Laptop`, `TeacherHome-Tablet`, `AdminUsers-Tablet`, `StudentWaiting-Phone`, `StudentViewer-Phone`, `StudentViewer-Landscape`, `TeacherProjector-1080`.
+V1.0 rules on screen: SYS and NET are separate portals; students are guests with a required display name; attendance time is the first valid join request and exactly 15:00 is Present; a failed restriction check stops the class start (override only with permission, a reason and a lasting warning). Attendance and roster screens are marked "Needs schema change · CR-01".
 
 ## 2. How to do a UX/UI task
 
@@ -144,7 +168,7 @@ Rules the UI must show:
 | success + soft                       | #1C7A45 / #DCF1E3           | verified, in class, healthy, restored                          |
 | warning + soft                       | #8A5200 / #FBEACC           | waiting, degraded, reconnecting                                |
 | danger + soft                        | #B42318 / #FBE0DC           | failed, unresolved, removed, destructive actions               |
-| info + soft                          | #0F6E7A / #DDF0F1           | applying, in progress                                          |
+| info + soft                          | #1D5FA8 / #E1ECF8           | applying, in progress (blue since V1.0; was teal)              |
 | live                                 | #D92D3A                     | the Live chip only, with white text                            |
 | stage / stage-ink                    | #0D1117 / #C9D1D9           | the area that holds the shared screen                          |
 
@@ -202,14 +226,15 @@ Rules the UI must show:
 
 The model stores: User, ClassroomSession (class state, sharing state, media closure), Participant (admission and connection state, last seen), PolicyProfile (name), PolicyVersion (version number), EnforcementScope, PolicyLease (lease state, expiry), PolicyOperation (result, retries, verified at) and AuditEvent.
 
-**Known gaps** — the prototype shows these, but the model has no field yet. Keep them in designs, flag them, and don't add new ones:
+**Known gaps** — the V1.0 prototype shows these, but the model has no field yet. They are collected in change request CR-01 (`docs/database/cr-01-roster-and-attendance.md`). Keep them in designs, label roster and attendance screens "Needs schema change · CR-01", and don't add new gaps:
 
-- class name (no `ClassroomSession.title`)
-- the room of a class without restrictions
-- room name (no `EnforcementScope.name`)
-- teacher name and roles (User has only `id`)
-- student name (decision D03)
-- materials, schedules, history and raise hand (optional scope, Finding 6)
+- class title, description, seat count and kit (no `ClassroomSession.title`, `capacity` or scope link)
+- expected roster and attendance records (excluded by D25), including corrections and finalisation
+- the per-teacher permission to start a class without restrictions after a failed check (MVP-D08)
+- approval of a profile version per kit
+- materials, schedules and raise hand (Future Version only)
+
+Already in the model since v0.2: staff full name (`User.fullName`), kit name (`EnforcementScope.name`), guest display name and first request time (`Participant.displayName`, `Participant.requestedAt`).
 
 **Never design** chat, recording, monitoring of student screens, or anything showing browsing history.
 
