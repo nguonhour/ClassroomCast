@@ -74,14 +74,18 @@ async function seedRoles(prisma: PrismaClient): Promise<Map<RoleCode, string>> {
 
 async function seed(prisma: PrismaClient, password: string): Promise<void> {
   const roleIds = await seedRoles(prisma);
-  const passwordHash = await hash(password);
   let assignedBy: string | undefined;
 
   for (const { username, fullName, role } of SEED_USERS) {
     const user = await prisma.user.upsert({
       where: { username },
       update: {},
-      create: { username, fullName, passwordHash, accountStatus: 'ACTIVE' },
+      create: {
+        username,
+        fullName,
+        passwordHash: await hash(password),
+        accountStatus: 'ACTIVE',
+      },
     });
 
     // TODO(D14): how the first SYS account is created is unresolved.

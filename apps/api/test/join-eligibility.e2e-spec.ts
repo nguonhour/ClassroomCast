@@ -56,8 +56,11 @@ describe('JoinEligibilityService (database)', () => {
   });
 
   afterAll(async () => {
-    await fixtures.cleanup();
-    await moduleRef.close();
+    try {
+      await fixtures?.cleanup();
+    } finally {
+      await moduleRef?.close();
+    }
   });
 
   describe('T94: join code', () => {

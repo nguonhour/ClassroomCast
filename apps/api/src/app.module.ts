@@ -2,12 +2,15 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
 import { AppController } from './app.controller';
+import { StaffCredentialsService } from './auth/staff-credentials.service';
 import { ClassroomCodeService } from './classroom/classroom-code.service';
 import { JoinCodeService } from './classroom/join-code.service';
 import { JoinEligibilityService } from './classroom/join-eligibility.service';
 import { HealthService } from './health.service';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
+
+import { StaffAuthController } from './auth/staff-auth.controller';
 
 @Module({
   imports: [
@@ -36,8 +39,9 @@ import { RedisService } from './redis.service';
       }),
     }),
   ],
-  controllers: [AppController],
+  controllers: [AppController, StaffAuthController],
   providers: [
+    StaffCredentialsService,
     ClassroomCodeService,
     HealthService,
     JoinCodeService,
