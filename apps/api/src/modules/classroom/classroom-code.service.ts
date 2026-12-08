@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { IssuedJoinCode, JoinCodeService } from './join-code.service';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 
 // Classroom states in which the join code works and can be replaced.
 // TODO(D27): the classroom state vocabulary (candidate CREATED/OPEN/ENDING/
