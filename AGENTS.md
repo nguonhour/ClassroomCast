@@ -9,7 +9,7 @@ Most features are not built yet; the repo is the development foundation.
 - Start with the root [documentation index](docs/README.md).
 - `docs/` is the canonical location for actively maintained project documentation. Create new project docs there and update the canonical copy when implementation changes make it inaccurate.
 - Read the relevant canonical requirements, design, database, development, and testing documents before changing a feature.
-- Treat `classroomcast_v1/` and `classroomCast_v2/` as preserved historical sources. Consult them for context, but do not use them for routine documentation updates or create competing copies there.
+- Treat `docs/classroomcast_v1/` and `docs/classroomCast_v2/` as preserved historical sources. Consult them for context, but do not use them for routine documentation updates or create competing copies there.
 - A document marked Maintained is not necessarily Approved or Implemented. Do not treat proposals, plans, historical material, or unresolved decisions as approval or implementation evidence.
 - Check the maintained [decision log](docs/project-management/decision-log.md), [open questions](docs/project-management/open-questions.md), and [database design](docs/database/README.md) before making a decision. Do not resolve an item marked unresolved without approval.
 
@@ -20,7 +20,7 @@ Most features are not built yet; the repo is the development foundation.
 - `packages/shared` — TypeScript contracts shared by web and api.
 - `infrastructure/docker` — PostgreSQL, Redis and LiveKit for local development.
 - `docs` — canonical maintained project, requirements, architecture, database, development, testing, project-management, and source documentation.
-- `classroomcast_v1` and `classroomCast_v2` — preserved historical source and review materials.
+- `docs/classroomcast_v1` and `docs/classroomCast_v2` — preserved historical source and review materials.
 
 ## Setup and commands
 - Node 22.12+ and pnpm 10.34.9 (pinned). Use pnpm, never npm or yarn.
@@ -44,12 +44,15 @@ Most features are not built yet; the repo is the development foundation.
 Before you design, build, write copy for, or review any user-facing screen, read and follow
 `.agents/skills/classroomcast-ux-ui/SKILL.md` and the files in
 `.agents/skills/classroomcast-ux-ui/references/`.
-- The MVP screens in `.agents/skills/classroomcast-ux-ui/references/mvp-prototype/` are the
-  source of truth for the app. Match their layout, copy and states, including every failure state.
+- The V1.0 screens in `.agents/skills/classroomcast-ux-ui/references/v1-prototype/` (UI01–UI36,
+  map in SKILL.md §1b) are the source of truth for the app. Match their layout, copy and states,
+  including every failure state. `references/mvp-prototype/` is the earlier MVP, kept for history.
+- Roster and attendance screens need schema change request CR-01
+  (`docs/database/cr-01-roster-and-attendance.md`). Don't add those tables until CR-01 is approved.
 - The landing page look (`.agents/skills/classroomcast-ux-ui/references/landing/`) is only for
   the landing page. Never use it in the app.
 - Use the status labels in SKILL.md §4 exactly. Show class, sharing and network results separately.
-- Use only the tokens in `.agents/skills/classroomcast-ux-ui/references/tokens.json`.
+- Use only the tokens in `.agents/skills/classroomcast-ux-ui/references/tokens.json` (info is blue `#1D5FA8` since V1.0).
 - English only for now. Every UI string goes in a translation file.
 - Before you finish, run the review checklist in SKILL.md §9 and report anything that fails.
 

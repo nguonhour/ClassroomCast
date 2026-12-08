@@ -131,17 +131,18 @@ One usable token generation per session and atomic consume/create-successor beha
 
 #### `ClassroomSession`
 
-| Field            | PostgreSQL type | Nullability / default                     | Constraints, index, and notes                                                                                           |
-| ---------------- | --------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `id`             | `uuid`          | `NOT NULL`; application-generated UUID v4 | `PK`.                                                                                                                   |
-| `teacherId`      | `uuid`          | `NOT NULL`; no default                    | `FK User(id)`; owner comes from authenticated server identity, never client input.                                      |
-| `joinCodeHash`   | `text`          | `NOT NULL`; no default                    | Protected verifier/hash only; never persist the plaintext join code. Active-code uniqueness/rotation policy unresolved. |
-| `classroomState` | `text`          | `NOT NULL`; no default                    | Candidate `CK`: `CREATED`, `OPEN`, `ENDING`, `ENDED`; confirm exact persisted vocabulary.                               |
-| `admissionMode`  | `text`          | `NOT NULL`; no default                    | `CK`: `AUTO`, `MANUAL`; selected at creation.                                                                           |
-| `openedAt`       | `timestamptz`   | `NULL`; no default                        | Set only at actual open transition.                                                                                     |
-| `endedAt`        | `timestamptz`   | `NULL`; no default                        | Set only at actual end transition; `ENDED` requires a value.                                                            |
-| `createdAt`      | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP`           | Creation instant.                                                                                                       |
-| `updatedAt`      | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP` on insert | Application/Prisma maintains on updates.                                                                                |
+| Field               | PostgreSQL type | Nullability / default                     | Constraints, index, and notes                                                                                                             |
+| ------------------- | --------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | `uuid`          | `NOT NULL`; application-generated UUID v4 | `PK`.                                                                                                                                     |
+| `teacherId`         | `uuid`          | `NOT NULL`; no default                    | `FK User(id)`; owner comes from authenticated server identity, never client input.                                                        |
+| `joinCodeHash`      | `text`          | `NOT NULL`; no default                    | Protected verifier/hash only; never persist the plaintext join code. Replaced on rotation (D29). Active-code uniqueness unresolved (D02). |
+| `joinCodeExpiresAt` | `timestamptz`   | `NOT NULL`; no default                    | Instant the current code stops working (D29). Set on issue and on rotation from the teacher's validity period (default 120 min).          |
+| `classroomState`    | `text`          | `NOT NULL`; no default                    | Candidate `CK`: `CREATED`, `OPEN`, `ENDING`, `ENDED`; confirm exact persisted vocabulary.                                                 |
+| `admissionMode`     | `text`          | `NOT NULL`; no default                    | `CK`: `AUTO`, `MANUAL`; selected at creation.                                                                                             |
+| `openedAt`          | `timestamptz`   | `NULL`; no default                        | Set only at actual open transition.                                                                                                       |
+| `endedAt`           | `timestamptz`   | `NULL`; no default                        | Set only at actual end transition; `ENDED` requires a value.                                                                              |
+| `createdAt`         | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP`           | Creation instant.                                                                                                                         |
+| `updatedAt`         | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP` on insert | Application/Prisma maintains on updates.                                                                                                  |
 
 Do not add broadcast/publication state or media closure outcome here. Ending must stop admission/publication and prevent further media credentials, but multi-row lifecycle and SFU effects require backend transactions/orchestration, not a simple `CHECK`.
 

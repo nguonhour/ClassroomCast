@@ -46,7 +46,7 @@ For multi-device tests, set `LIVEKIT_NODE_IP` to the host's LAN address and poin
 ## Environment responsibilities
 
 - `apps/web/.env`: public browser configuration only (`VITE_API_URL` and `VITE_LIVEKIT_URL`). Vite exposes `VITE_` variables to browser code, so never put credentials here.
-- `apps/api/.env`: server-only database, Redis, and LiveKit credentials and runtime configuration.
+- `apps/api/.env`: server-only database, Redis, and LiveKit credentials and runtime configuration, plus `JOIN_CODE_SECRET` (at least 32 characters; generate with `openssl rand -hex 32`), the key for the classroom join-code verifier stored in `ClassroomSession.joinCodeHash`. The API refuses to start without it, and changing it invalidates every active join code. `JOIN_CODE_VALIDITY_MINUTES` (1–1440, default 120) is the default period a join code works after it is issued or replaced; a teacher can choose another period for their class.
 - `infrastructure/docker/.env`: credentials and settings used to configure infrastructure containers.
 
 Copy each `.env.example` to `.env`. Real `.env` files are ignored by Git. Checked-in values are local-only examples and must be replaced with managed secrets and environment-specific URLs for production.

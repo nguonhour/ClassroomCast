@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI02b · Choose a portal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #E89B2D;outline-offset:2px}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.dan{background:#fff;color:#B42318;border-color:#B42318}.dan:hover{background:#FBE0DC;color:#B42318}
+.dsol{background:#B42318;color:#fff}.dsol:hover{background:#912018;color:#fff}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.btn[disabled]{background:#EFE8DA;color:#5E6275;border-color:#E2D9C6;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.inf{background:#E1ECF8;color:#1D5FA8}.neu{background:#EFE8DA;color:#4A4F66}.liv{background:#D92D3A;color:#fff}
+.card{background:#fff;border:1px solid #E2D9C6;border-radius:12px}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+.proto{border:2px dashed #E89B2D;background:#FFF8EC;border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{text-align:left;font-size:12px;font-weight:600;color:#5E6275;padding:10px 12px;border-bottom:1px solid #E2D9C6;background:#F7F3EA}.tbl td{padding:10px 12px;border-bottom:1px solid #EFE8DA;vertical-align:top}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#4A4F66;text-decoration:none}.nav:hover{background:#EFE8DA;color:#1B1F33}
+.on{background:#E3E6F4;color:#1F2A5C;font-weight:600}.nav.off{color:#5E6275;cursor:default}.nav.off:hover{background:none;color:#5E6275}
+.lbl{display:block;font-size:14px;font-weight:600;margin-bottom:6px}.opt{font-weight:400;color:#5E6275}
+.inp{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid #E2D9C6;border-radius:8px;background:#fff;color:#1B1F33;font:400 15px 'Kantumruy Pro',sans-serif}
+textarea.inp{padding:10px 12px;min-height:88px;resize:vertical}
+.inp[aria-invalid=true]{border-color:#B42318}
+.hint{margin:6px 0 0;font-size:13px;color:#5E6275;line-height:1.45}.errt{margin:6px 0 0;font-size:13px;color:#B42318;font-weight:600;line-height:1.45}
+.panel{background:#fff;border:1px solid #E2D9C6;border-radius:12px}
+.quiet{background:#EFE8DA;border-radius:12px}
+.alertc{background:#FBE0DC;border:1px solid #F0B8AF;border-radius:12px}
+.warnc{background:#FBEACC;border:1px solid #F0D39A;border-radius:12px}
+.okc{background:#DCF1E3;border:1px solid #B6DEC3;border-radius:12px}
+.infc{background:#E1ECF8;border:1px solid #BCD2EE;border-radius:12px}
+.scrim{position:fixed;inset:0;background:rgba(27,31,51,.6);display:flex;align-items:center;justify-content:center;padding:24px;z-index:40}
+.dlg{background:#fff;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.18);max-width:520px;width:100%;padding:24px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.protobox{position:fixed;right:16px;bottom:16px;z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:320px}
+.stat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:10px;background:#F7F3EA}
+.stat b{font-size:22px}.stat span{font-size:12px;color:#4A4F66}
+@media (max-width: 900px){nav.side{max-width:none !important;flex:1 1 100% !important;flex-direction:row !important;flex-wrap:wrap;align-items:center;border-right:0 !important;border-bottom:1px solid #E2D9C6;padding:10px 12px !important}
+nav.side .spacer,nav.side .who{display:none !important}main.mainc{padding:20px 16px 96px !important}}
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<main style="max-width: 1040px; margin: 0 auto; padding: 56px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="eyebrow">Signed in as Vannak Lim · vannak.lim</span><h1 style="margin: 0; font-size: 28px">Choose a portal</h1>
+<p style="margin: 0; font-size: 15px; color: #4A4F66; max-width: 640px; line-height: 1.55">You have more than one role. Each portal only shows what that role may do — being a system administrator doesn’t give you network authority, and the other way round.</p></div>
+<a class="btn sec" href="TeacherSignIn.dc.html">Sign out</a></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px"><article class="panel" style="opacity: .72; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #1F2A5C; border-radius: 6px; padding: 3px 8px">TCH</span><h2 style="margin: 0; font-size: 18px">Teacher</h2></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A4F66">Run your own classes: share your screen, admit students, take attendance.</p><div style="flex: 1"></div><p style="margin: 0; font-size: 13px; color: #5E6275">You don’t have the Teacher role. A system administrator can assign it.</p></article><article class="panel" style=" padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #8A5200; border-radius: 6px; padding: 3px 8px">SYS</span><h2 style="margin: 0; font-size: 18px">System administrator</h2></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A4F66">Staff accounts, roles, application settings, restriction profiles and the audit log.</p><div style="flex: 1"></div><a class="btn pri" href="AdminUsers.dc.html">Open system administrator portal</a></article><article class="panel" style=" padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #1D5FA8; border-radius: 6px; padding: 3px 8px">NET</span><h2 style="margin: 0; font-size: 18px">Network administrator</h2></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A4F66">Kit A and Kit B: readiness checks, applying and verifying restrictions, diagnostics and recovery.</p><div style="flex: 1"></div><a class="btn pri" href="AdminEnforcement.dc.html">Open network administrator portal</a></article></div>
+<p style="margin: 0; font-size: 13px; color: #5E6275; line-height: 1.5">Network authority covers only the kits your infrastructure owner approved for you (Kit A, Kit B). You can switch portals from your name in the sidebar.</p>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

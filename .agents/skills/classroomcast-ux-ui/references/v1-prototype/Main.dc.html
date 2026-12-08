@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start here — ClassroomCast V1.0 prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Kantumruy Pro',system-ui,sans-serif;color:#1B1F33;background:#F7F3EA}
+a{color:#1F2A5C}a:hover{color:#151D45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:600 14px 'Kantumruy Pro',sans-serif;text-decoration:none;border:1px solid transparent;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #E89B2D;outline-offset:2px}
+.sm{min-height:36px;padding:0 12px;font-size:13px}
+.pri{background:#1F2A5C;color:#fff}.pri:hover{background:#151D45;color:#fff}
+.acc{background:#E89B2D;color:#1B1F33}.acc:hover{background:#D4861A;color:#1B1F33}
+.sec{background:#fff;color:#1B1F33;border-color:#E2D9C6}.sec:hover{background:#EFE8DA;color:#1B1F33}
+.dan{background:#fff;color:#B42318;border-color:#B42318}.dan:hover{background:#FBE0DC;color:#B42318}
+.dsol{background:#B42318;color:#fff}.dsol:hover{background:#912018;color:#fff}
+.gho{background:transparent;color:#4A4F66}.gho:hover{background:#EFE8DA;color:#1B1F33}
+.btn[disabled]{background:#EFE8DA;color:#5E6275;border-color:#E2D9C6;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12px 'Kantumruy Pro',sans-serif;white-space:nowrap}
+.chip:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{background:#DCF1E3;color:#1C7A45}.warn{background:#FBEACC;color:#8A5200}.bad{background:#FBE0DC;color:#B42318}.inf{background:#E1ECF8;color:#1D5FA8}.neu{background:#EFE8DA;color:#4A4F66}.liv{background:#D92D3A;color:#fff}
+.card{background:#fff;border:1px solid #E2D9C6;border-radius:12px}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5E6275}
+.silk{height:6px;background:repeating-linear-gradient(135deg,#E89B2D 0 6px,#1F2A5C 6px 12px,#B5523B 12px 18px,#1F2A5C 18px 24px)}
+.proto{border:2px dashed #E89B2D;background:#FFF8EC;border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{text-align:left;font-size:12px;font-weight:600;color:#5E6275;padding:10px 12px;border-bottom:1px solid #E2D9C6;background:#F7F3EA}.tbl td{padding:10px 12px;border-bottom:1px solid #EFE8DA;vertical-align:top}
+
+</style>
+</helmet>
+<div class="silk" aria-hidden="true"></div>
+<div style="max-width: 1360px; margin: 0 auto; padding: 32px 40px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 40px">
+<header style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 820px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="chip warn">Prototype navigation — not a product screen</span><span class="chip ok">V1.0 MVP · all 10 phases done</span></div>
+<h1 style="margin: 0; font-size: 32px; line-height: 1.2">ClassroomCast — Start here</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A4F66">ClassroomCast — Local Network Screen Sharing and Access Control System. Teachers share their screen and sound with students on a teacher-owned portable network, admit who joins, take attendance and apply verified website restrictions. Everything here is simulated: no real media, network or database.</p>
+</div>
+<div class="proto" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; max-width: 320px">
+<span class="eyebrow" style="color: #8A5200">Prototype controls</span>
+<button class="btn sec sm" onClick="{{reset}}" aria-describedby="resetNote">Reset prototype data</button>
+<span id="resetNote" role="status" style="font-size: 12px; line-height: 1.45; color: #4A4F66">{{resetNote}}</span>
+</div>
+</header>
+<section aria-labelledby="portalsH" style="display: flex; flex-direction: column; gap: 16px">
+<div><div class="eyebrow">Four role workflows</div><h2 id="portalsH" style="margin: 4px 0 0; font-size: 22px">Choose a portal</h2></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px"><article class="card" style="display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 4px; background: #1F2A5C"></div>
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #1F2A5C; border-radius: 6px; padding: 3px 8px">TCH</span><h3 style="margin: 0; font-size: 18px">Teacher Portal</h3></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F66">Teachers who run a class on their portable network.</p>
+<div><div class="eyebrow">Available actions</div><ul style="margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.65"><li>Sign in and check the kit is ready</li><li>Create a class, choose admission and roster</li><li>Start class: restrictions applied and verified</li><li>Share screen, admit and manage students</li><li>Take attendance, end class, see restore result</li></ul></div>
+<div><div class="eyebrow">Expected outcome</div><p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5">A class that opens, runs and closes with separate class, sharing, network and attendance results.</p></div>
+<p style="margin: 0; font-size: 12px; color: #5E6275">Screens: <span class="mono">UI02–UI10 · UI14 · UI18–UI23</span></p>
+<div style="flex: 1"></div>
+<a class="btn pri" href="TeacherSignIn.dc.html">Start teacher workflow</a>
+</div>
+</article><article class="card" style="display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 4px; background: #1C7A45"></div>
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #1C7A45; border-radius: 6px; padding: 3px 8px">GST</span><h3 style="margin: 0; font-size: 18px">Guest Portal</h3></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F66">Students joining as temporary guests. No account, no password.</p>
+<div><div class="eyebrow">Available actions</div><ul style="margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.65"><li>Join with the class code or QR code</li><li>Enter a display name (and student reference if asked)</li><li>Wait for approval, or join straight in</li><li>Watch, mute, change volume, go fullscreen</li><li>Reconnect, or see why access ended</li></ul></div>
+<div><div class="eyebrow">Expected outcome</div><p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5">The student watches the lesson and always knows whether their access is still valid.</p></div>
+<p style="margin: 0; font-size: 12px; color: #5E6275">Screens: <span class="mono">UI01 · UI12 · UI13 · UI31–UI36</span></p>
+<div style="flex: 1"></div>
+<a class="btn pri" href="GuestLanding.dc.html">Start guest workflow</a>
+</div>
+</article><article class="card" style="display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 4px; background: #8A5200"></div>
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #8A5200; border-radius: 6px; padding: 3px 8px">SYS</span><h3 style="margin: 0; font-size: 18px">System Administrator Portal</h3></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F66">Staff who manage accounts, roles, settings and the audit log.</p>
+<div><div class="eyebrow">Available actions</div><ul style="margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.65"><li>Create, edit and disable staff accounts</li><li>Assign Teacher, SYS and NET roles</li><li>Change application settings</li><li>Maintain restriction profiles</li><li>Review the audit log</li></ul></div>
+<div><div class="eyebrow">Expected outcome</div><p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5">Staff can sign in with the right roles. SYS never gets network authority automatically.</p></div>
+<p style="margin: 0; font-size: 12px; color: #5E6275">Screens: <span class="mono">UI11 · UI15 · UI24–UI29</span></p>
+<div style="flex: 1"></div>
+<a class="btn pri" href="SysHome.dc.html">Start SYS workflow</a>
+</div>
+</article><article class="card" style="display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 4px; background: #1D5FA8"></div>
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<div style="display: flex; align-items: center; gap: 10px"><span class="mono" style="font-size: 12px; font-weight: 700; color: #fff; background: #1D5FA8; border-radius: 6px; padding: 3px 8px">NET</span><h3 style="margin: 0; font-size: 18px">Network Administrator Portal</h3></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F66">Staff authorised by the infrastructure owner for a portable network scope.</p>
+<div><div class="eyebrow">Available actions</div><ul style="margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.65"><li>Check portable network readiness</li><li>Edit network scopes</li><li>Apply and verify restrictions</li><li>Diagnose services and recover</li><li>Restore a scope in an emergency</li></ul></div>
+<div><div class="eyebrow">Expected outcome</div><p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5">Restrictions are verified with evidence, and every restore is confirmed or stays visible until resolved.</p></div>
+<p style="margin: 0; font-size: 12px; color: #5E6275">Screens: <span class="mono">UI10 · UI16 · UI17 · UI30</span></p>
+<div style="flex: 1"></div>
+<a class="btn pri" href="AdminEnforcement.dc.html">Start NET workflow</a>
+</div>
+</article></div>
+<p style="margin: 0; font-size: 13px; color: #5E6275">SYS and NET are separate portals with separate menus. Someone with both roles chooses one at sign-in (UI02b) and can switch from the menu.</p>
+</section>
+<section aria-labelledby="shH" class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<div class="eyebrow">How the prototype keeps data</div><h2 id="shH" style="margin: 0; font-size: 20px">One shared set of mock data</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #4A4F66">Every screen reads and writes the same mock class, students, attendance, staff, profiles and kit status, so actions carry across portals. Let Dara in on Participants and her Waiting screen moves on; resolve Kit B in Diagnostics and the teacher’s alert disappears; end the class and the guest viewer, network dashboard and attendance all follow. The data is kept in this browser only — other people see their own copy. Each screen’s dashed <strong>Prototype scenarios</strong> button triggers failures and edge cases.</p>
+<p style="margin: 0; font-size: 13px; color: #5E6275">Now: {{storeText}}</p></section>
+<section aria-labelledby="dsH" class="card" style="padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 640px"><div class="eyebrow">Design system</div><h2 id="dsH" style="margin: 0; font-size: 20px">Navy · Amber · Cream</h2><p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A4F66">Colours, type, spacing, buttons, fields, status labels, dialogs, toasts, loading, empty and error states, navigation and media controls — every screen uses these.</p></div>
+<div style="display: flex; gap: 8px; align-items: center" aria-hidden="true"><span style="width: 36px; height: 36px; border-radius: 8px; background: #1F2A5C"></span><span style="width: 36px; height: 36px; border-radius: 8px; background: #E89B2D"></span><span style="width: 36px; height: 36px; border-radius: 8px; background: #F7F3EA; border: 1px solid #E2D9C6"></span><span style="width: 36px; height: 36px; border-radius: 8px; background: #fff; border: 1px solid #E2D9C6"></span><span style="width: 36px; height: 36px; border-radius: 8px; background: #0D1117"></span></div>
+<a class="btn sec" href="Components.dc.html">Open the design system</a>
+</section>
+<section aria-labelledby="catH" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between"><div><div class="eyebrow">Screen catalogue</div><h2 id="catH" style="margin: 4px 0 0; font-size: 22px">UI01–UI36</h2></div><span style="font-size: 14px; color: #4A4F66">{{builtCount}} of {{totalCount}} built</span></div>
+<div class="card" style="overflow-x: auto"><table class="tbl"><thead><tr><th scope="col">ID</th><th scope="col">Screen</th><th scope="col">Role</th><th scope="col">Was</th><th scope="col">Status</th></tr></thead><tbody>
+<sc-for list="{{screens}}" as="r" hint-placeholder-count="12"><tr><td class="mono" style="font-weight: 700">{{r.id}}</td><td><sc-if value="{{r.has}}" hint-placeholder-val="{{ true }}"><a href="{{r.href}}">{{r.name}}</a></sc-if><sc-if value="{{r.none}}" hint-placeholder-val="{{ false }}">{{r.name}}</sc-if></td><td>{{r.role}}</td><td class="mono" style="font-size: 13px">{{r.was}}</td><td><span class="chip {{r.tone}}">{{r.status}}</span></td></tr></sc-for>
+</tbody></table></div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px">
+<section aria-labelledby="respH" style="display: flex; flex-direction: column; gap: 12px"><div><div class="eyebrow">Responsive layouts</div><h2 id="respH" style="margin: 4px 0 0; font-size: 20px">Layout catalogue</h2></div>
+<div class="card" style="overflow-x: auto"><table class="tbl"><thead><tr><th scope="col">Layout</th><th scope="col">Reference size</th><th scope="col">Status</th></tr></thead><tbody>
+<sc-for list="{{responsive}}" as="r" hint-placeholder-count="9"><tr><td><sc-if value="{{r.has}}" hint-placeholder-val="{{ true }}"><a href="{{r.href}}">{{r.name}}</a></sc-if><sc-if value="{{r.none}}" hint-placeholder-val="{{ false }}">{{r.name}}</sc-if></td><td class="mono" style="font-size: 13px">{{r.size}}</td><td style="font-size: 13px">{{r.status}}</td></tr></sc-for>
+</tbody></table></div></section>
+<section aria-labelledby="errH" style="display: flex; flex-direction: column; gap: 12px"><div><div class="eyebrow">Errors and recovery</div><h2 id="errH" style="margin: 4px 0 0; font-size: 20px">State catalogue</h2></div>
+<div class="card" style="overflow-x: auto"><table class="tbl"><thead><tr><th scope="col">Area</th><th scope="col">States</th><th scope="col">Status</th></tr></thead><tbody>
+<sc-for list="{{errors}}" as="r" hint-placeholder-count="6"><tr><td style="font-weight: 600">{{r.area}}</td><td style="font-size: 13px; line-height: 1.5">{{r.states}}</td><td style="font-size: 13px">{{r.status}}</td></tr></sc-for>
+</tbody></table></div></section>
+</div>
+<section aria-labelledby="mvpH" style="display: flex; flex-direction: column; gap: 12px">
+<div><div class="eyebrow">MVP decision reference</div><h2 id="mvpH" style="margin: 4px 0 0; font-size: 22px">MVP-D01 to MVP-D09</h2></div>
+<div class="card" style="overflow-x: auto"><table class="tbl"><thead><tr><th scope="col">ID</th><th scope="col">Decision</th><th scope="col">What it means in the prototype</th><th scope="col">Compliance</th></tr></thead><tbody>
+<sc-for list="{{decisions}}" as="d" hint-placeholder-count="9"><tr><td class="mono" style="font-weight: 700; white-space: nowrap">{{d.id}}</td><td style="font-weight: 600">{{d.name}}</td><td style="font-size: 13px; line-height: 1.5; color: #4A4F66">{{d.note}}</td><td><span class="chip {{d.tone}}">{{d.status}}</span></td></tr></sc-for>
+</tbody></table></div>
+</section>
+<section aria-labelledby="futH" style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 12px; background: #EFE8DA">
+<div><span class="chip neu">Future Version — Not in MVP</span><h2 id="futH" style="margin: 8px 0 0; font-size: 20px">Design archive</h2></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A4F66">Kept for later. Not part of V1.0 navigation or implementation requirements.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><a class="btn sec sm" href="TeacherMaterials.dc.html"><span class="mono">T8</span> Classroom materials</a><a class="btn sec sm" href="StudentMaterials.dc.html"><span class="mono">S5</span> Materials and raise hand</a><a class="btn sec sm" href="AdminSchedules.dc.html"><span class="mono">A6</span> Schedules and import/export</a></div>
+<p style="margin: 0; font-size: 13px; line-height: 1.55; color: #4A4F66"><strong>Also future:</strong> Questions and answers · polls and quizzes · scheduling · profile transfer and advanced import/export · permanent student accounts · examination system · campus network deployment · multi-school management · public internet deployment. An “Exam Mode” restriction profile may stay as a website-rule preset only; it is not an examination system.</p>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5400}}'>
+class Component extends DCLogic {
+
+componentDidMount() {
+  this._ccOn = (e) => { if (!e || e.key === null || e.key === 'classroomcast-v1-prototype') this.forceUpdate(); };
+  try { window.addEventListener('storage', this._ccOn); } catch (e) {}
+  try { this._ccBc = new BroadcastChannel('classroomcast-v1-prototype'); this._ccBc.onmessage = () => this.forceUpdate(); } catch (e) {}
+}
+componentWillUnmount() {
+  try { window.removeEventListener('storage', this._ccOn); } catch (e) {}
+  try { if (this._ccBc) this._ccBc.close(); } catch (e) {}
+  (this._t || []).forEach(clearTimeout);
+}
+later(ms, fn) { this._t = this._t || []; this._t.push(setTimeout(fn, ms)); }
+ccDef() { return {"v": 3, "cls": {"status": "open", "restriction": "verified", "share": "live", "joining": "open", "override": false, "reason": "", "ended": false}, "people": [{"id": "p01", "rid": "r01", "name": "Bopha Heng", "adm": "admitted", "con": "connected", "req": "08:02:31", "adt": "08:02:40", "access": ""}, {"id": "p02", "rid": "r02", "name": "Chanthy Mao", "adm": "admitted", "con": "connected", "req": "08:03:05", "adt": "08:03:30", "access": ""}, {"id": "p03", "rid": "r03", "name": "Rithy Sok", "adm": "admitted", "con": "reconnecting", "req": "08:05:48", "adt": "08:06:02", "access": ""}, {"id": "p04", "rid": "r04", "name": "Kanha Prak", "adm": "admitted", "con": "connected", "req": "08:18:22", "adt": "08:18:51", "access": ""}, {"id": "p05", "rid": "r05", "name": "Piseth Ly", "adm": "admitted", "con": "disconnected", "req": "08:04:10", "adt": "08:04:15", "access": ""}, {"id": "p06", "rid": "r06", "name": "Sophea Nhem", "adm": "admitted", "con": "connected", "req": "08:16:59", "adt": "08:21:03", "access": ""}, {"id": "p07", "rid": "r07", "name": "Mony Roth", "adm": "removed", "con": "disconnected", "req": "08:02:58", "adt": "08:03:10", "access": "confirmed"}, {"id": "p08", "rid": "r08", "name": "Dara Kim", "adm": "waiting", "con": "", "req": "08:09:14", "adt": "", "access": ""}, {"id": "p09", "rid": "r09", "name": "Sreyneang Ouk", "adm": "waiting", "con": "", "req": "08:10:02", "adt": "", "access": ""}, {"id": "p10", "rid": "r10", "name": "Visal Chan", "adm": "waiting", "con": "", "req": "08:19:40", "adt": "", "access": ""}, {"id": "p11", "rid": "r11", "name": "Vuthy Seng", "adm": "admitted", "con": "connected", "req": "08:17:00", "adt": "08:17:20", "access": ""}, {"id": "p17", "rid": "r17", "name": "Sambath Keo", "adm": "admitted", "con": "connected", "req": "08:22:47", "adt": "08:23:01", "access": ""}, {"id": "p18", "rid": "r18", "name": "Sreypov Nuon", "adm": "admitted", "con": "connected", "req": "08:25:10", "adt": "08:25:12", "access": ""}, {"id": "p19", "rid": "r19", "name": "Kosal Chhay", "adm": "admitted", "con": "connected", "req": "08:31:05", "adt": "08:31:40", "access": ""}, {"id": "p20", "rid": "r20", "name": "Leakhena Sar", "adm": "admitted", "con": "connected", "req": "08:02:37", "adt": "08:02:46", "access": ""}, {"id": "p21", "rid": "r21", "name": "Phalla Meas", "adm": "admitted", "con": "connected", "req": "08:02:54", "adt": "08:03:03", "access": ""}, {"id": "p22", "rid": "r22", "name": "Vannda Chea", "adm": "admitted", "con": "connected", "req": "08:03:11", "adt": "08:03:20", "access": ""}, {"id": "p23", "rid": "r23", "name": "Sothea Kong", "adm": "admitted", "con": "connected", "req": "08:03:28", "adt": "08:03:37", "access": ""}, {"id": "p24", "rid": "r24", "name": "Bunthoeun Ros", "adm": "admitted", "con": "connected", "req": "08:03:45", "adt": "08:03:54", "access": ""}, {"id": "p25", "rid": "r25", "name": "Davy Hem", "adm": "admitted", "con": "connected", "req": "08:04:02", "adt": "08:04:11", "access": ""}, {"id": "p26", "rid": "r26", "name": "Kimleng Tan", "adm": "admitted", "con": "connected", "req": "08:04:19", "adt": "08:04:28", "access": ""}, {"id": "p27", "rid": "r27", "name": "Rachana Pich", "adm": "admitted", "con": "connected", "req": "08:04:36", "adt": "08:04:45", "access": ""}, {"id": "p28", "rid": "r28", "name": "Sovann Lay", "adm": "admitted", "con": "connected", "req": "08:04:53", "adt": "08:05:02", "access": ""}, {"id": "p29", "rid": "r29", "name": "Theara Chum", "adm": "admitted", "con": "connected", "req": "08:05:10", "adt": "08:05:19", "access": ""}, {"id": "p30", "rid": "r30", "name": "Malis Eng", "adm": "admitted", "con": "connected", "req": "08:05:27", "adt": "08:05:36", "access": ""}, {"id": "p31", "rid": "r31", "name": "Pheakdey Sim", "adm": "admitted", "con": "connected", "req": "08:05:44", "adt": "08:05:53", "access": ""}, {"id": "p32", "rid": "r32", "name": "Chakriya Ung", "adm": "admitted", "con": "connected", "req": "08:06:01", "adt": "08:06:10", "access": ""}, {"id": "p33", "rid": "r33", "name": "Seyha Phan", "adm": "admitted", "con": "connected", "req": "08:06:18", "adt": "08:06:27", "access": ""}, {"id": "p34", "rid": "r34", "name": "Sreymom Chin", "adm": "admitted", "con": "connected", "req": "08:06:35", "adt": "08:06:44", "access": ""}, {"id": "p35", "rid": "r35", "name": "Vibol Ouch", "adm": "admitted", "con": "connected", "req": "08:06:52", "adt": "08:07:01", "access": ""}, {"id": "p36", "rid": "r36", "name": "Nimol Sun", "adm": "admitted", "con": "connected", "req": "08:07:09", "adt": "08:07:18", "access": ""}, {"id": "p37", "rid": "r37", "name": "Rotha Kem", "adm": "admitted", "con": "connected", "req": "08:07:26", "adt": "08:07:35", "access": ""}, {"id": "p38", "rid": "r38", "name": "Sopheak Vong", "adm": "admitted", "con": "connected", "req": "08:07:43", "adt": "08:07:52", "access": ""}, {"id": "p39", "rid": "r39", "name": "Channary Lim", "adm": "admitted", "con": "connected", "req": "08:08:00", "adt": "08:08:09", "access": ""}, {"id": "p40", "rid": "r40", "name": "Panha Touch", "adm": "admitted", "con": "connected", "req": "08:08:17", "adt": "08:08:26", "access": ""}, {"id": "p41", "rid": "r41", "name": "Kunthea Sorn", "adm": "admitted", "con": "connected", "req": "08:08:34", "adt": "08:08:43", "access": ""}, {"id": "p42", "rid": "r42", "name": "Samnang Ny", "adm": "admitted", "con": "connected", "req": "08:08:51", "adt": "08:09:00", "access": ""}, {"id": "p43", "rid": "r43", "name": "Sreyleak Hok", "adm": "admitted", "con": "connected", "req": "08:09:08", "adt": "08:09:17", "access": ""}, {"id": "p44", "rid": "r44", "name": "Borey Chan", "adm": "admitted", "con": "connected", "req": "08:09:25", "adt": "08:09:34", "access": ""}, {"id": "p45", "rid": "r45", "name": "Lyhour Mean", "adm": "admitted", "con": "connected", "req": "08:09:42", "adt": "08:09:51", "access": ""}, {"id": "p46", "rid": "r46", "name": "Solida Ry", "adm": "admitted", "con": "connected", "req": "08:09:59", "adt": "08:10:08", "access": ""}, {"id": "p47", "rid": "r47", "name": "Veasna Huot", "adm": "admitted", "con": "connected", "req": "08:10:16", "adt": "08:10:25", "access": ""}, {"id": "p48", "rid": "r48", "name": "Sokha Mey", "adm": "admitted", "con": "connected", "req": "08:10:33", "adt": "08:10:42", "access": ""}, {"id": "p49", "rid": "r49", "name": "Daravuth In", "adm": "admitted", "con": "connected", "req": "08:10:50", "adt": "08:10:59", "access": ""}, {"id": "p50", "rid": "r50", "name": "Sreyroth Ma", "adm": "admitted", "con": "connected", "req": "08:11:07", "adt": "08:11:16", "access": ""}, {"id": "x1", "rid": null, "name": "Lina", "adm": "admitted", "con": "connected", "req": "08:06:33", "adt": "08:06:50", "access": ""}, {"id": "x2", "rid": null, "name": "Guest 4471", "adm": "declined", "con": "", "req": "08:07:12", "adt": "", "access": ""}, {"id": "x3", "rid": null, "name": "Unknown device", "adm": "blocked", "con": "disconnected", "req": "08:12:44", "adt": "08:12:50", "access": "confirmed"}], "roster": [{"id": "r01", "name": "Bopha Heng", "ref": "WPA-001"}, {"id": "r02", "name": "Chanthy Mao", "ref": "WPA-002"}, {"id": "r03", "name": "Rithy Sok", "ref": "WPA-003"}, {"id": "r04", "name": "Kanha Prak", "ref": "WPA-004"}, {"id": "r05", "name": "Piseth Ly", "ref": "WPA-005"}, {"id": "r06", "name": "Sophea Nhem", "ref": "WPA-006"}, {"id": "r07", "name": "Mony Roth", "ref": "WPA-007"}, {"id": "r08", "name": "Dara Kim", "ref": "WPA-008"}, {"id": "r09", "name": "Sreyneang Ouk", "ref": "WPA-009"}, {"id": "r10", "name": "Visal Chan", "ref": "WPA-010"}, {"id": "r11", "name": "Vuthy Seng", "ref": "WPA-011"}, {"id": "r12", "name": "Sokunthea Pen", "ref": "WPA-012"}, {"id": "r13", "name": "Narin Hout", "ref": "WPA-013"}, {"id": "r14", "name": "Chenda Yim", "ref": "WPA-014"}, {"id": "r15", "name": "Makara Tep", "ref": "WPA-015"}, {"id": "r16", "name": "Ratana Long", "ref": "WPA-016"}, {"id": "r17", "name": "Sambath Keo", "ref": "WPA-017"}, {"id": "r18", "name": "Sreypov Nuon", "ref": "WPA-018"}, {"id": "r19", "name": "Kosal Chhay", "ref": "WPA-019"}, {"id": "r20", "name": "Leakhena Sar", "ref": "WPA-020"}, {"id": "r21", "name": "Phalla Meas", "ref": "WPA-021"}, {"id": "r22", "name": "Vannda Chea", "ref": "WPA-022"}, {"id": "r23", "name": "Sothea Kong", "ref": "WPA-023"}, {"id": "r24", "name": "Bunthoeun Ros", "ref": "WPA-024"}, {"id": "r25", "name": "Davy Hem", "ref": "WPA-025"}, {"id": "r26", "name": "Kimleng Tan", "ref": "WPA-026"}, {"id": "r27", "name": "Rachana Pich", "ref": "WPA-027"}, {"id": "r28", "name": "Sovann Lay", "ref": "WPA-028"}, {"id": "r29", "name": "Theara Chum", "ref": "WPA-029"}, {"id": "r30", "name": "Malis Eng", "ref": "WPA-030"}, {"id": "r31", "name": "Pheakdey Sim", "ref": "WPA-031"}, {"id": "r32", "name": "Chakriya Ung", "ref": "WPA-032"}, {"id": "r33", "name": "Seyha Phan", "ref": "WPA-033"}, {"id": "r34", "name": "Sreymom Chin", "ref": "WPA-034"}, {"id": "r35", "name": "Vibol Ouch", "ref": "WPA-035"}, {"id": "r36", "name": "Nimol Sun", "ref": "WPA-036"}, {"id": "r37", "name": "Rotha Kem", "ref": "WPA-037"}, {"id": "r38", "name": "Sopheak Vong", "ref": "WPA-038"}, {"id": "r39", "name": "Channary Lim", "ref": "WPA-039"}, {"id": "r40", "name": "Panha Touch", "ref": "WPA-040"}, {"id": "r41", "name": "Kunthea Sorn", "ref": "WPA-041"}, {"id": "r42", "name": "Samnang Ny", "ref": "WPA-042"}, {"id": "r43", "name": "Sreyleak Hok", "ref": "WPA-043"}, {"id": "r44", "name": "Borey Chan", "ref": "WPA-044"}, {"id": "r45", "name": "Lyhour Mean", "ref": "WPA-045"}, {"id": "r46", "name": "Solida Ry", "ref": "WPA-046"}, {"id": "r47", "name": "Veasna Huot", "ref": "WPA-047"}, {"id": "r48", "name": "Sokha Mey", "ref": "WPA-048"}, {"id": "r49", "name": "Daravuth In", "ref": "WPA-049"}, {"id": "r50", "name": "Sreyroth Ma", "ref": "WPA-050"}], "att": {"finalised": false, "finalisedAt": "", "corrections": [], "matches": {}}, "kitB": "recovery", "guest": "p08", "staff": [{"id": "u1", "name": "Vannak Lim", "user": "vannak.lim", "email": "vannak.lim@school.local", "roles": ["SYS", "NET"], "kits": ["Kit A", "Kit B"], "status": "active", "last": "Today 09:40", "override": true}, {"id": "u2", "name": "Sokha Chea", "user": "sokha.chea", "email": "sokha.chea@school.local", "roles": ["TCH"], "kits": ["Kit A"], "status": "active", "last": "Today 08:01", "override": false}, {"id": "u3", "name": "Ratanak Pov", "user": "ratanak.pov", "email": "ratanak.pov@school.local", "roles": ["NET"], "kits": ["Kit B"], "status": "active", "last": "Yesterday 17:12", "override": false}, {"id": "u4", "name": "Chantrea Ly", "user": "chantrea.ly", "email": "chantrea.ly@school.local", "roles": ["TCH"], "kits": ["Kit A", "Kit B"], "status": "active", "last": "Fri 5 Dec", "override": false}, {"id": "u5", "name": "Malis Keo", "user": "malis.keo", "email": "malis.keo@school.local", "roles": ["SYS"], "kits": [], "status": "active", "last": "Thu 4 Dec", "override": false}, {"id": "u6", "name": "Bunna Say", "user": "bunna.say", "email": "bunna.say@school.local", "roles": ["TCH"], "kits": ["Kit B"], "status": "disabled", "last": "12 Oct", "override": false}, {"id": "u7", "name": "Dina Ouk", "user": "dina.ouk", "email": "dina.ouk@school.local", "roles": ["TCH"], "kits": ["Kit A"], "status": "invited", "last": "Never", "override": false}], "audit": [], "profiles": [{"id": "lab", "name": "Programming Lab", "ver": 3, "mode": "allow", "status": "approved", "edited": "Fri 5 Dec · Vannak Lim", "approved": ["Kit A", "Kit B"], "cats": [["AI chat assistants", 38, true], ["Coding agents", 12, true], ["Social media", 54, true], ["Games", 120, true], ["Video streaming", 31, false], ["File sharing", 22, false]], "blocked": ["gemini.google.com", "copilot.microsoft.com"], "allowed": ["developer.mozilla.org", "w3schools.com", "github.com"]}, {"id": "gen", "name": "General Lesson", "ver": 2, "mode": "allow", "status": "approved", "edited": "Tue 18 Nov", "approved": ["Kit A", "Kit B"], "cats": [["AI chat assistants", 38, false], ["Coding agents", 12, false], ["Social media", 54, true], ["Games", 120, true], ["Video streaming", 31, false], ["File sharing", 22, false]], "blocked": [], "allowed": []}, {"id": "exam", "name": "Exam Mode", "ver": 1, "mode": "block", "status": "approved", "edited": "Thu 20 Nov", "approved": ["Kit A"], "cats": [], "blocked": [], "allowed": ["developer.mozilla.org", "docs.python.org", "w3schools.com", "php.net", "cast.kit-a.local"]}, {"id": "net", "name": "Networking Lab", "ver": 0, "mode": "allow", "status": "draft", "edited": "Today · Malis Keo", "approved": [], "cats": [["AI chat assistants", 38, false], ["Coding agents", 12, false], ["Social media", 54, true], ["Games", 120, false], ["Video streaming", 31, false], ["File sharing", 22, false]], "blocked": [], "allowed": []}]}; }
+cc() {
+  let d = null;
+  try { const r = window.localStorage.getItem('classroomcast-v1-prototype'); if (r) { d = JSON.parse(r); if (!d || d.v !== 3) d = null; } } catch (e) { d = null; }
+  return d || this._ccMem || this.ccDef();
+}
+ccSet(fn) {
+  const cur = JSON.parse(JSON.stringify(this.cc()));
+  const next = fn(cur) || cur;
+  this._ccMem = next;
+  try { window.localStorage.setItem('classroomcast-v1-prototype', JSON.stringify(next)); } catch (e) {}
+  try { if (this._ccBc) this._ccBc.postMessage(1); } catch (e) {}
+  this.forceUpdate();
+}
+ccReset() {
+  this._ccMem = null;
+  try { window.localStorage.removeItem('classroomcast-v1-prototype'); } catch (e) {}
+  try { if (this._ccBc) this._ccBc.postMessage(1); } catch (e) {}
+  this.forceUpdate();
+}
+ccLog(x, who, what, where, res) { x.audit = x.audit || []; const n = x.audit.length; x.audit.unshift({ t: 'Today 09:' + String(40 + (n % 19)).padStart(2, '0'), who, what, where, res }); }
+ccAtt(d) {
+  const ON = '08:17:00', corr = {}, best = {};
+  (d.att.corrections || []).forEach(c => { corr[c.rid] = c; });
+  const counts = (p) => p.adm === 'admitted' || p.adm === 'removed' || (p.adm === 'blocked' && !!p.adt);
+  const take = (rid, p) => { if (!best[rid] || p.req < best[rid].req) best[rid] = p; };
+  d.people.forEach(p => { if (p.rid && counts(p)) take(p.rid, p); });
+  Object.keys(d.att.matches || {}).forEach(pid => { const p = d.people.find(x => x.id === pid), rid = d.att.matches[pid]; if (p && rid && counts(p)) take(rid, p); });
+  const rows = d.roster.map(r => {
+    const p = best[r.id];
+    const auto = p ? (p.req <= ON ? 'Present' : 'Late') : (d.att.finalised ? 'Absent' : 'Pending');
+    const c = corr[r.id];
+    const waiting = !p && d.people.some(x => (x.rid === r.id || (d.att.matches || {})[x.id] === r.id) && x.adm === 'waiting');
+    return { rid: r.id, name: r.name, ref: r.ref, req: p ? p.req : '', via: p && p.name !== r.name ? p.name : '', st: c ? c.to : auto, auto, corrected: !!c, reason: c ? c.reason : '', waiting };
+  });
+  const n = (k) => rows.filter(x => x.st === k).length;
+  const unmatched = d.people.filter(p => !p.rid && !(d.att.matches || {})[p.id] && (p.adm === 'admitted' || p.adm === 'removed'));
+  const exp = rows.length;
+  return { rows, present: n('Present'), late: n('Late'), pending: n('Pending'), absent: n('Absent'), expected: exp,
+    rate: exp ? Math.round((n('Present') + n('Late')) * 100 / exp) : 0, unmatched, corrections: (d.att.corrections || []).length,
+    inClass: d.people.filter(p => p.adm === 'admitted').length, waiting: d.people.filter(p => p.adm === 'waiting').length };
+}
+
+renderVals() {
+const s = this.state || {};
+const d = this.cc();
+const set = (x) => this.setState(x);
+const protoOpen = !!s.protoOpen;
+const protoVals = { protoOpen, protoOpenStr: String(protoOpen), protoLabel: protoOpen ? 'Hide prototype scenarios' : 'Prototype scenarios', protoToggle: () => this.setState({ protoOpen: !protoOpen }) };
+const D = {"screens": [["UI01", "Local landing page", "Public", "—", "GuestLanding", 4], ["UI02", "Staff login", "Staff", "T1", "TeacherSignIn", 2], ["UI02b", "Portal selection", "Staff", "—", "PortalSelect", 2], ["UI03", "Teacher dashboard", "Teacher", "T2", "TeacherHome", 2], ["UI04", "Create classroom", "Teacher", "T3", "TeacherCreate", 2], ["UI05", "Joining information and start", "Teacher", "T4", "TeacherReady", 2], ["UI05b", "Projector mode", "Teacher", "T7", "TeacherProjector", 2], ["UI06", "Live teacher classroom", "Teacher", "T5", "TeacherLive", 2], ["UI07", "Screen-sharing setup", "Teacher", "—", "ScreenShare", 2], ["UI08", "Participant management", "Teacher", "—", "ParticipantManage", 2], ["UI09", "Attendance dashboard", "Teacher", "—", "AttendanceDash", 3], ["UI10", "Website restriction dashboard", "Teacher", "—", "TeacherRestrictions", 6], ["UI11", "Restriction profiles and editor", "SYS", "A1 · A2", "AdminProfiles", 5], ["UI12", "Guest join", "Guest", "S1", "StudentJoin", 4], ["UI12m", "Guest join, phone", "Guest", "S6", "StudentMobile", 4], ["UI13", "Guest broadcast viewer", "Guest", "S3", "StudentViewer", 4], ["UI14", "End classroom and closure summary", "Teacher", "T6", "TeacherEnded", 7], ["UI15", "System administrator dashboard", "SYS", "—", "SysHome", 5], ["UI16", "Network administrator dashboard", "NET", "A3", "AdminEnforcement", 6], ["UI16b", "Apply and verify", "NET", "A5", "AdminApply", 6], ["UI17", "Diagnostics and recovery", "NET", "A7", "AdminHealth", 6], ["UI18", "Classroom history", "Teacher", "T9", "TeacherHistory", 3], ["UI19", "Classroom details", "Teacher", "—", "ClassDetails", 3], ["UI20", "Expected roster editor", "Teacher", "—", "RosterEditor", 3], ["UI21", "CSV roster import", "Teacher", "—", "RosterImport", 3], ["UI22", "Attendance correction", "Teacher", "—", "AttendanceCorrect", 3], ["UI23", "Attendance report", "Teacher", "—", "AttendanceReport", 3], ["UI24", "Staff account list", "SYS", "A4", "AdminUsers", 5], ["UI25", "Create staff account", "SYS", "—", "StaffCreate", 5], ["UI26", "Edit staff account", "SYS", "A4", "StaffEdit", 5], ["UI27", "Role assignment", "SYS", "A4", "StaffEdit", 5], ["UI28", "Application settings", "SYS", "—", "AppSettings", 5], ["UI29", "Audit log viewer", "SYS", "A8", "AdminAudit", 5], ["UI30", "Network scope editor and readiness", "NET", "A9", "AdminSetup", 6], ["UI31", "Waiting for approval", "Guest", "S2", "StudentWaiting", 4], ["UI32", "Admitted — waiting for broadcast", "Guest", "S3 state", "StudentViewer", 4], ["UI33", "Broadcast paused", "Guest", "S3 state", "StudentViewer", 4], ["UI34", "Reconnecting", "Guest", "S3 state", "StudentViewer", 4], ["UI35", "Admission denied or access revoked", "Guest", "S4 part", "StudentEnded", 4], ["UI36", "Classroom ended", "Guest", "S4", "StudentEnded", 4]], "responsive": [["Desktop teacher dashboard", "1440 × 900", "TeacherHome", "Done"], ["Laptop teacher dashboard", "1280 × 800", "TeacherHome-Laptop", "Done"], ["Tablet teacher dashboard", "768 × 1024", "TeacherHome-Tablet", "Done · menu becomes a top bar"], ["Desktop staff administration", "1440 × 900", "AdminUsers", "Done"], ["Tablet staff administration", "768 × 1024", "AdminUsers-Tablet", "Done"], ["Mobile guest join", "390 × 844", "StudentMobile", "Done"], ["Mobile waiting states", "390 × 844", "StudentWaiting-Phone", "Done"], ["Mobile broadcast viewer", "390 × 844", "StudentViewer-Phone", "Done"], ["Landscape mobile broadcast viewer", "844 × 390", "StudentViewer-Landscape", "Done · bars shrink, video fits height"], ["Projector joining information", "1920 × 1080", "TeacherProjector-1080", "Done"]], "errors": [["Staff login", "Invalid credentials · expired session · service unavailable · loading", "Done · UI02"], ["Screen sharing", "Permission denied · capture cancelled · connecting · publication failed · broadcast confirmed · stopped", "Done · UI07, UI06"], ["Guest access", "Invalid code · expired code · not started · full · closed · waiting · declined · removed · blocked · session expired · server unreachable", "Done · UI12, UI31, UI35"], ["Guest connection and media", "Reconnecting · media unavailable · sound blocked · paused · not shared yet · ended", "Done · UI13"], ["Restriction failure", "Filter unavailable · rejected · partial · verification failed · timeout · unknown state · reconciling · start aborted · authorised continuation · recovery required · scope conflict · lost mid-class", "Done · UI05, UI16b, UI06, UI17"], ["Closure and restoration", "Confirm · closing · broadcast ending · access revocation · attendance finalising · restoring · verifying · closed and restored · restore pending · recovery required · closure pending (media unresolved)", "Done · UI14, UI09, UI17"], ["Attendance and roster", "Pending → Absent at finalisation · exactly 15:00 · unmatched joiner · CSV duplicates, bad rows, replace warning · correction with reason", "Done · UI09, UI20–UI23"], ["Accounts and settings", "Username taken · last SYS admin · own SYS role · disable self · invalid values · unsaved changes", "Done · UI25–UI28"]], "decisions": [["MVP-D01", "Portable network only", "Kits A and B only. Network scopes (UI30) are portable-only; campus networks are archived as future.", "Done", "ok"], ["MVP-D02", "Students are temporary guests", "No student accounts anywhere. Join asks for a required display name and, if the teacher wants it, a student number.", "Done", "ok"], ["MVP-D03", "Automatic or teacher-approved admission", "Both modes in Create class, settings and the guest join (automatic goes straight to the lesson).", "Done", "ok"], ["MVP-D04", "Expected roster: manual entry and CSV import", "UI20 editor and UI21 import with preview, duplicates, validation and replace warning.", "Done in prototype · needs schema change CR-01", "warn"], ["MVP-D05", "Attendance time = first valid join request", "Shown everywhere a time appears; approving later doesn’t change it (Sophea, Dara).", "Done in prototype · needs schema change CR-01", "warn"], ["MVP-D06", "Present within 15 min, then Late; Absent at finalisation", "Exactly 08:17:00 is Present (Vuthy). Pending becomes Absent only when the teacher finalises.", "Done in prototype · needs schema change CR-01", "warn"], ["MVP-D07", "One active classroom per portable scope", "Create class warns about an open class; start, apply and recovery hold a kit with an unfinished restore.", "Done", "ok"], ["MVP-D08", "Abort class start if restrictions can’t be verified", "UI05 stops the start and restores the kit; a start without restrictions needs SYS-granted permission, a reason and a persistent warning.", "Done", "ok"], ["MVP-D09", "React + TypeScript, NestJS, PostgreSQL, Prisma, Socket.IO, WebRTC + LiveKit, AdGuard Home, Caddy, Docker Compose", "Shown as the target architecture only. Nothing in this prototype is a real service.", "Labelled", "ok"]]};
+const DONE = 10;
+const a = this.ccAtt(d);
+const screens = D.screens.map(r => ({ id: r[0], name: r[1], role: r[2], was: r[3], has: !!r[4], none: !r[4], href: r[4] ? r[4] + '.dc.html' : '',
+  status: r[4] ? (r[5] <= DONE ? 'Done · Phase ' + r[5] : 'Exists · improve in Phase ' + r[5]) : 'Planned · Phase ' + r[5], tone: r[4] ? (r[5] <= DONE ? 'ok' : 'inf') : 'neu' }));
+return Object.assign({}, protoVals, {
+screens, builtCount: screens.filter(s => s.has).length, totalCount: screens.length,
+responsive: D.responsive.map(r => ({ name: r[0], size: r[1], has: !!r[2], none: !r[2], href: r[2] ? r[2] + '.dc.html' : '', status: r[3] })),
+errors: D.errors.map(r => ({ area: r[0], states: r[1], status: r[2] })),
+decisions: D.decisions.map(r => ({ id: r[0], name: r[1], note: r[2], status: r[3], tone: r[4] })),
+storeText: 'class ' + (d.cls.status === 'ended' ? 'ended' : (d.cls.status === 'created' ? 'created, not started' : 'open')) + ' · ' + a.inClass + ' in class, ' + a.waiting + ' waiting · attendance ' + (d.att.finalised ? 'final' : 'live') + ' · Kit B ' + (d.kitB === 'resolved' ? 'restored' : 'needs recovery'),
+resetNote: s.didReset ? 'Done — every screen is back to the starting data.' : 'Puts every screen back to the starting data (class open, 3 waiting, Kit B needing recovery).',
+reset: () => { this.ccReset(); set({ didReset: true }); }
+});
+}
+}
+</script>
+</body>
+</html>

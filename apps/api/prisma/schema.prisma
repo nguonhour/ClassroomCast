@@ -125,20 +125,24 @@ model AuthSessionToken {
 // ─── Classroom and media ────────────────────────────────────────────────────
 
 model ClassroomSession {
-  id             String    @id @default(uuid()) @db.Uuid
-  teacherId      String    @map("teacher_id") @db.Uuid
+  id                String    @id @default(uuid()) @db.Uuid
+  teacherId         String    @map("teacher_id") @db.Uuid
   // Protected verifier only; never the plaintext join code.
   // TODO(D02): active-code uniqueness/reuse policy is unresolved, so the
   // lookup index is non-unique.
-  joinCodeHash   String    @map("join_code_hash") @db.Text
+  joinCodeHash      String    @map("join_code_hash") @db.Text
+  // When the current join code stops working (D02, approved 2026-12-08).
+  // Set on issue and reset on rotation; rotation replaces joinCodeHash, so
+  // the previous code stops working at once.
+  joinCodeExpiresAt DateTime  @map("join_code_expires_at") @db.Timestamptz(6)
   // TODO(D27): classroom state vocabulary (candidate CREATED/OPEN/ENDING/
   // ENDED) is not finalized; no CHECK constraint yet.
-  classroomState String    @map("classroom_state") @db.Text
-  admissionMode  String    @map("admission_mode") @db.Text
-  openedAt       DateTime? @map("opened_at") @db.Timestamptz(6)
-  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  classroomState    String    @map("classroom_state") @db.Text
+  admissionMode     String    @map("admission_mode") @db.Text
+  openedAt          DateTime? @map("opened_at") @db.Timestamptz(6)
+  endedAt           DateTime? @map("ended_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   teacher         User               @relation(fields: [teacherId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_teacher_fk")
   participants    Participant[]
