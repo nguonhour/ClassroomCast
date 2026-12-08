@@ -6,6 +6,10 @@ import { ClassroomCodeService } from './classroom/classroom-code.service';
 import { JoinCodeService } from './classroom/join-code.service';
 import { JoinEligibilityService } from './classroom/join-eligibility.service';
 import { HealthService } from './health.service';
+import { LiveKitTokenService } from './media/livekit-token.service';
+import { MediaTokenController } from './media/media-token.controller';
+import { MediaTokenService } from './media/media-token.service';
+import { TeacherSessionGuard } from './media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 
@@ -25,6 +29,11 @@ import { RedisService } from './redis.service';
           .required(),
         LIVEKIT_API_KEY: Joi.string().required(),
         LIVEKIT_API_SECRET: Joi.string().required(),
+        LIVEKIT_PUBLISH_TOKEN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(600),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
@@ -36,14 +45,17 @@ import { RedisService } from './redis.service';
       }),
     }),
   ],
-  controllers: [AppController],
+  controllers: [AppController, MediaTokenController],
   providers: [
     ClassroomCodeService,
     HealthService,
     JoinCodeService,
     JoinEligibilityService,
+    LiveKitTokenService,
+    MediaTokenService,
     PrismaService,
     RedisService,
+    TeacherSessionGuard,
   ],
 })
 export class AppModule {}
