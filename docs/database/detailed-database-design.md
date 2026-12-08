@@ -196,7 +196,7 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 
 **Confirmed lifecycle and security:** Only unexpired, unrevoked sessions for an active account may renew access. Disabling a user revokes every active session and its active refresh tokens. Each successful refresh consumes the presented token and creates a successor atomically; consumed/replaced, expired, or revoked tokens cannot be used again. Reuse of a consumed token is detected and revokes the affected session and its remaining refresh credentials. Never store plaintext refresh tokens. Session expiration/revocation does not itself invalidate an already-issued access JWT unless request authorization also checks current account/session state or the JWT expires.
 
-**MVP status:** Included. Rotation, expiry, reuse detection, session/device granularity, non-persistence of access JWTs, and safely handling simultaneous legitimate refreshes are confirmed. Exact token lifetimes, cookie strategy, device metadata, immediate access-JWT invalidation, and concurrency implementation remain implementation-level details. A single mutable refresh-token hash on `AuthSession` is insufficient for detecting a previously consumed token after rotation.
+**MVP status:** Included. Rotation, expiry, reuse detection, session/device granularity, non-persistence of access JWTs, and safely handling simultaneous legitimate refreshes are confirmed. D22 sets a 15-minute access JWT and an eight-hour session and refresh token. Both cookies are host-only, Secure, HttpOnly and SameSite=Strict. Device metadata, immediate access-JWT invalidation and refresh concurrency remain open. A single mutable refresh-token hash on `AuthSession` is insufficient for detecting a previously consumed token after rotation.
 
 ### `AuthSessionToken`
 
@@ -845,7 +845,7 @@ No duration is assumed. The database design adds no generic retention-management
 - SFU integration details for immediate revocation, verification evidence, safe retries, and recovery after an unknown response.
 - Recovery retry ceilings and missed-schedule behavior.
 - Exact role codes for MVP and the conflict between the PDF's SYS/TCH/NET baseline and the requirements draft's STU role.
-- Exact `AuthSession` / `AuthSessionToken` fields, token lifetime, cookie strategy, hash-history retention and concurrent refresh implementation; exact `UserScopeGrant` fields and physical constraints.
+- Exact `AuthSession` / `AuthSessionToken` fields, hash-history retention and concurrent refresh implementation; exact `UserScopeGrant` fields and physical constraints.
 - Whether the fixed policy version belongs in immutable `PolicyVersion` records or follows the PDF's profile version number; the current recommendation retains separate immutable `PolicyVersion`.
 - External-drift representation and restoration-verification evidence by the selected adapter; JSONB lease snapshot storage is confirmed.
 - Database-specific enforcement of one-active-lease exclusivity.

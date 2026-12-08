@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import type { HealthResponse } from '@classroomcast/shared';
 
-const apiUrl = import.meta.env.VITE_API_URL;
+import { apiUrl } from '../shared/config/env';
+import { apiFetch } from '../shared/lib/api-client';
+
 
 function HomePage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -13,7 +15,7 @@ function HomePage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${apiUrl}/health`);
+      const response = await apiFetch('/health');
       const result = (await response.json()) as HealthResponse;
       setHealth(result);
       if (!response.ok) {

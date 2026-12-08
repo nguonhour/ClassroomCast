@@ -92,7 +92,7 @@ model AuthSession {
   id               String    @id @default(uuid()) @db.Uuid
   userId           String    @map("user_id") @db.Uuid
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  // TODO(D22): session and token lifetimes are unresolved; the application
+  // D22: staff sessions expire after eight hours; the application
   // supplies expiresAt.
   expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
   lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(6)

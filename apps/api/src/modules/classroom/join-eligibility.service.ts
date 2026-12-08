@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ClassroomCodeService } from './classroom-code.service';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 
 export type JoinEligibility =
   | {

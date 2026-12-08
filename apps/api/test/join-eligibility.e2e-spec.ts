@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ClassroomCodeService } from '../src/classroom/classroom-code.service';
-import { JoinCodeService } from '../src/classroom/join-code.service';
-import { JoinEligibilityService } from '../src/classroom/join-eligibility.service';
+import { ClassroomCodeService } from '../src/modules/classroom/classroom-code.service';
+import { JoinCodeService } from '../src/modules/classroom/join-code.service';
+import { JoinEligibilityService } from '../src/modules/classroom/join-eligibility.service';
 import { PrismaService } from '../src/prisma.service';
 import { ClassroomFixtures } from './classroom-fixtures';
 
@@ -56,8 +56,11 @@ describe('JoinEligibilityService (database)', () => {
   });
 
   afterAll(async () => {
-    await fixtures.cleanup();
-    await moduleRef.close();
+    try {
+      await fixtures?.cleanup();
+    } finally {
+      await moduleRef?.close();
+    }
   });
 
   describe('T94: join code', () => {

@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import Joi from 'joi';
 import { AppController } from './app.controller';
-import { ClassroomCodeService } from './classroom/classroom-code.service';
-import { JoinCodeService } from './classroom/join-code.service';
-import { JoinEligibilityService } from './classroom/join-eligibility.service';
+import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
+import { StaffSessionsService } from './modules/auth/staff-sessions.service';
+import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
+import { JoinCodeService } from './modules/classroom/join-code.service';
+import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { HealthService } from './health.service';
 import { LiveKitTokenService } from './media/livekit-token.service';
 import { MediaTokenController } from './media/media-token.controller';
@@ -12,6 +15,8 @@ import { MediaTokenService } from './media/media-token.service';
 import { TeacherSessionGuard } from './media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
+
+import { StaffAuthController } from './modules/auth/staff-auth.controller';
 
 @Module({
   imports: [
@@ -37,6 +42,7 @@ import { RedisService } from './redis.service';
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
+        STAFF_JWT_SECRET: Joi.string().min(32).required(),
         JOIN_CODE_VALIDITY_MINUTES: Joi.number()
           .integer()
           .min(1)
@@ -44,9 +50,17 @@ import { RedisService } from './redis.service';
           .default(120),
       }),
     }),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('STAFF_JWT_SECRET'),
+      }),
+    }),
   ],
-  controllers: [AppController, MediaTokenController],
+  controllers: [AppController, MediaTokenController, StaffAuthController],
   providers: [
+    StaffCredentialsService,
+    StaffSessionsService,
     ClassroomCodeService,
     HealthService,
     JoinCodeService,
