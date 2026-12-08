@@ -66,17 +66,21 @@ INSERT INTO users (id, username, full_name, account_status) VALUES
   ('00000000-0000-4000-8000-000000000002', 'constraint-test-teacher', 'Teacher', 'ACTIVE');
 INSERT INTO roles (id, code, name, status) VALUES
   ('00000000-0000-4000-8000-000000000101', 'CONSTRAINT_TEST', 'Test role', 'ACTIVE');
-INSERT INTO classroom_sessions (id, teacher_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode) VALUES
-  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000002', 'hash-a', now() + interval '2 hours', 'CREATED', 'MANUAL'),
-  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000002', 'hash-b', now() + interval '2 hours', 'CREATED', 'AUTO');
+INSERT INTO enforcement_scopes (id, name, adapter_type, network_selector, status) VALUES
+  ('00000000-0000-4000-8000-000000000501', 'Lab 1', 'TEST', 'lab-1', 'ACTIVE'),
+  ('00000000-0000-4000-8000-000000000502', 'Lab 2', 'TEST', 'lab-2', 'ACTIVE');
+INSERT INTO policy_profiles (id, name, status) VALUES
+  ('00000000-0000-4000-8000-000000000601', 'Exam', 'ACTIVE'),
+  ('00000000-0000-4000-8000-000000000602', 'Lesson', 'ACTIVE');
+INSERT INTO classroom_sessions (id, teacher_id, title, capacity, scope_id, policy_profile_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode) VALUES
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000002', 'Class A', 60,
+   '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000601', 'hash-a', now() + interval '2 hours', 'CREATED', 'MANUAL'),
+  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000002', 'Class B', 60,
+   '00000000-0000-4000-8000-000000000502', '00000000-0000-4000-8000-000000000602', 'hash-b', now() + interval '2 hours', 'CREATED', 'AUTO');
 INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
   ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000201', 'ref-1', 'PENDING', 'CONNECTED', now());
 INSERT INTO broadcast_sessions (id, classroom_session_id, sfu_room_reference, broadcast_state, publication_version) VALUES
   ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000201', 'room-1', 'STARTING', 1);
-INSERT INTO enforcement_scopes (id, name, adapter_type, network_selector, status) VALUES
-  ('00000000-0000-4000-8000-000000000501', 'Lab 1', 'TEST', 'lab-1', 'ACTIVE');
-INSERT INTO policy_profiles (id, name, status) VALUES
-  ('00000000-0000-4000-8000-000000000601', 'Exam', 'ACTIVE');
 INSERT INTO policy_versions (id, profile_id, version_number, content) VALUES
   ('00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000601', 1, '{"schemaVersion": 1, "rules": []}');
 INSERT INTO policy_leases (id, classroom_session_id, scope_id, policy_version_id, lease_state, expires_at) VALUES
@@ -129,9 +133,44 @@ SELECT pg_temp.expect_violation('refresh token hash unique',
 
 -- classroom and participants
 SELECT pg_temp.expect_violation('admission mode vocabulary',
-  $q$INSERT INTO classroom_sessions (teacher_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode)
-     VALUES ('00000000-0000-4000-8000-000000000002', 'h', now(), 'CREATED', 'OPEN')$q$,
+  $q$INSERT INTO classroom_sessions (teacher_id, title, capacity, scope_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode)
+     VALUES ('00000000-0000-4000-8000-000000000002', 'T', 60, '00000000-0000-4000-8000-000000000501', 'h', now(), 'ENDED', 'OPEN')$q$,
   'classroom_admission_mode_ck');
+SELECT pg_temp.expect_violation('classroom title not blank',
+  $q$UPDATE classroom_sessions SET title = '   ' WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
+  'classroom_title_not_blank_ck');
+SELECT pg_temp.expect_violation('classroom capacity at least 1',
+  $q$UPDATE classroom_sessions SET capacity = 0 WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
+  'classroom_capacity_ck');
+SELECT pg_temp.expect_violation('classroom capacity at most 150',
+  $q$UPDATE classroom_sessions SET capacity = 151 WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
+  'classroom_capacity_ck');
+SELECT pg_temp.expect_ok('classroom capacity limits 1 and 150',
+  $q$UPDATE classroom_sessions SET capacity = 1 WHERE id = '00000000-0000-4000-8000-000000000201';
+     UPDATE classroom_sessions SET capacity = 150 WHERE id = '00000000-0000-4000-8000-000000000201'$q$);
+SELECT pg_temp.expect_violation('classroom scope must exist',
+  $q$UPDATE classroom_sessions SET scope_id = '00000000-0000-4000-8000-000000000599' WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
+  'classroom_session_scope_fk');
+SELECT pg_temp.expect_violation('classroom profile must exist',
+  $q$UPDATE classroom_sessions SET policy_profile_id = '00000000-0000-4000-8000-000000000699' WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
+  'classroom_session_policy_profile_fk');
+SELECT pg_temp.expect_ok('classroom without restriction profile',
+  $q$UPDATE classroom_sessions SET policy_profile_id = NULL WHERE id = '00000000-0000-4000-8000-000000000202';
+     UPDATE classroom_sessions SET policy_profile_id = '00000000-0000-4000-8000-000000000602' WHERE id = '00000000-0000-4000-8000-000000000202'$q$);
+SELECT pg_temp.expect_violation('one active class per scope (OPEN)',
+  $q$INSERT INTO classroom_sessions (teacher_id, title, capacity, scope_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode)
+     VALUES ('00000000-0000-4000-8000-000000000002', 'T', 60, '00000000-0000-4000-8000-000000000501', 'h', now(), 'OPEN', 'AUTO')$q$,
+  'classroom_session_one_active_per_scope_uq');
+SELECT pg_temp.expect_violation('one active class per scope (ENDING)',
+  $q$INSERT INTO classroom_sessions (teacher_id, title, capacity, scope_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode)
+     VALUES ('00000000-0000-4000-8000-000000000002', 'T', 60, '00000000-0000-4000-8000-000000000501', 'h', now(), 'ENDING', 'AUTO')$q$,
+  'classroom_session_one_active_per_scope_uq');
+SELECT pg_temp.expect_ok('ended classes do not hold the scope',
+  $q$INSERT INTO classroom_sessions (id, teacher_id, title, capacity, scope_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode)
+     VALUES ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000002', 'Old class', 60, '00000000-0000-4000-8000-000000000501', 'h', now(), 'ENDED', 'AUTO')$q$);
+SELECT pg_temp.expect_violation('ended class cannot reopen on a busy scope',
+  $q$UPDATE classroom_sessions SET classroom_state = 'OPEN' WHERE id = '00000000-0000-4000-8000-000000000203'$q$,
+  'classroom_session_one_active_per_scope_uq');
 SELECT pg_temp.expect_violation('participant admission state vocabulary',
   $q$UPDATE participants SET admission_state = 'KICKED'$q$,
   'participant_admission_state_ck');
@@ -239,11 +278,17 @@ SELECT pg_temp.expect_violation('cannot delete classroom with participants',
   'participant_classroom_fk');
 INSERT INTO users (id, username, full_name, account_status) VALUES
   ('00000000-0000-4000-8000-000000000003', 'constraint-test-owner', 'Owner only', 'DISABLED');
-INSERT INTO classroom_sessions (teacher_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode) VALUES
-  ('00000000-0000-4000-8000-000000000003', 'hash-c', now(), 'ENDED', 'AUTO');
+INSERT INTO classroom_sessions (teacher_id, title, capacity, scope_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode) VALUES
+  ('00000000-0000-4000-8000-000000000003', 'Class C', 60, '00000000-0000-4000-8000-000000000502', 'hash-c', now(), 'ENDED', 'AUTO');
 SELECT pg_temp.expect_violation('cannot delete user who owns classrooms',
   $q$DELETE FROM users WHERE id = '00000000-0000-4000-8000-000000000003'$q$,
   'classroom_session_teacher_fk');
+SELECT pg_temp.expect_violation('cannot delete scope used by classrooms',
+  $q$DELETE FROM enforcement_scopes WHERE id = '00000000-0000-4000-8000-000000000502'$q$,
+  'classroom_session_scope_fk');
+SELECT pg_temp.expect_violation('cannot delete profile chosen by classrooms',
+  $q$DELETE FROM policy_profiles WHERE id = '00000000-0000-4000-8000-000000000602'$q$,
+  'classroom_session_policy_profile_fk');
 SELECT pg_temp.expect_violation('cannot delete lease with operations',
   $q$DELETE FROM policy_leases WHERE id = '00000000-0000-4000-8000-000000000801'$q$,
   'policy_operation_lease_fk');

@@ -127,6 +127,20 @@ model AuthSessionToken {
 model ClassroomSession {
   id                String    @id @default(uuid()) @db.Uuid
   teacherId         String    @map("teacher_id") @db.Uuid
+  // Class details from the create-class screen (UI04); D30, approved
+  // 2026-12-08 from CR-01 item 6. CHECKs classroom_title_not_blank_ck and
+  // classroom_capacity_ck (1-150) are in migration SQL.
+  title             String    @db.VarChar(200)
+  description       String?   @db.Text
+  capacity          Int
+  // The portable network (enforcement scope) the class runs on, chosen at
+  // creation (D30). One active (CREATED/OPEN/ENDING) class per scope: partial
+  // unique index classroom_session_one_active_per_scope_uq in migration SQL.
+  // PolicyLease still records what was actually applied to the scope.
+  scopeId           String    @map("scope_id") @db.Uuid
+  // Restriction profile chosen at creation (D30); NULL = no restrictions. The
+  // approved version is resolved and pinned on the PolicyLease at Start.
+  policyProfileId   String?   @map("policy_profile_id") @db.Uuid
   // Protected verifier only; never the plaintext join code.
   // TODO(D02): active-code uniqueness/reuse policy is unresolved, so the
   // lookup index is non-unique.
@@ -145,6 +159,8 @@ model ClassroomSession {
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   teacher         User               @relation(fields: [teacherId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_teacher_fk")
+  scope           EnforcementScope   @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_scope_fk")
+  policyProfile   PolicyProfile?     @relation(fields: [policyProfileId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_policy_profile_fk")
   participants    Participant[]
   broadcasts      BroadcastSession[]
   policyLeases    PolicyLease[]
@@ -216,7 +232,8 @@ model PolicyProfile {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  versions PolicyVersion[]
+  versions   PolicyVersion[]
+  classrooms ClassroomSession[]
 
   @@map("policy_profiles")
 }
@@ -251,6 +268,7 @@ model EnforcementScope {
 
   grants      UserScopeGrant[]
   leases      PolicyLease[]
+  classrooms  ClassroomSession[]
   auditEvents AuditEvent[]
 
   @@map("enforcement_scopes")

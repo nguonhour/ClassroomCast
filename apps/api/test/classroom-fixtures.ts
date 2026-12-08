@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { JoinCodeService } from '../src/classroom/join-code.service';
 import { PrismaService } from '../src/prisma.service';
 
-// Rows for database tests. Every row hangs off throwaway teachers, so
-// cleanup() removes everything a test file created.
+// Rows for database tests. Every row hangs off throwaway teachers and
+// scopes, so cleanup() removes everything a test file created.
 export class ClassroomFixtures {
   private readonly teacherIds: string[] = [];
+  private readonly scopeIds: string[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -24,9 +25,28 @@ export class ClassroomFixtures {
     return user.id;
   }
 
+  async createScope(): Promise<string> {
+    const scope = await this.prisma.enforcementScope.create({
+      data: {
+        name: `e2e-scope-${randomUUID()}`,
+        adapterType: 'TEST',
+        networkSelector: 'e2e',
+        status: 'ACTIVE',
+      },
+    });
+    this.scopeIds.push(scope.id);
+    return scope.id;
+  }
+
+  /**
+   * A classroom on its own new scope unless `scopeId` is given: a scope
+   * holds only one active class.
+   */
   async createClassroom(options: {
     teacherId: string;
     issuedAt: Date;
+    scopeId?: string;
+    capacity?: number;
     state?: string;
     admissionMode?: string;
     validityMinutes?: number;
@@ -38,6 +58,9 @@ export class ClassroomFixtures {
     const classroom = await this.prisma.classroomSession.create({
       data: {
         teacherId: options.teacherId,
+        title: 'Test class',
+        capacity: options.capacity ?? 60,
+        scopeId: options.scopeId ?? (await this.createScope()),
         joinCodeHash: issued.hash,
         joinCodeExpiresAt: issued.expiresAt,
         classroomState: options.state ?? 'OPEN',
@@ -64,6 +87,9 @@ export class ClassroomFixtures {
       where: { classroomSession: { teacherId } },
     });
     await this.prisma.classroomSession.deleteMany({ where: { teacherId } });
+    await this.prisma.enforcementScope.deleteMany({
+      where: { id: { in: this.scopeIds } },
+    });
     await this.prisma.user.deleteMany({ where: { id: teacherId } });
   }
 }

@@ -162,6 +162,42 @@ describe('JoinEligibilityService (database)', () => {
       },
     );
 
+    it('reports class_full when admitted students fill every seat', async () => {
+      const classroom = await createClassroom({ capacity: 2 });
+      await createParticipant(classroom.id, randomUUID(), 'ADMITTED');
+      await createParticipant(classroom.id, randomUUID(), 'ADMITTED');
+
+      await expect(
+        service.check({ code: classroom.code, now }),
+      ).resolves.toEqual({ status: 'class_full' });
+    });
+
+    it('counts only admitted students against the seat limit', async () => {
+      const classroom = await createClassroom({ capacity: 1 });
+      for (const state of ['PENDING', 'REJECTED', 'REMOVED', 'BLOCKED']) {
+        await createParticipant(classroom.id, randomUUID(), state);
+      }
+
+      await expect(
+        service.check({ code: classroom.code, now }),
+      ).resolves.toMatchObject({ status: 'eligible' });
+    });
+
+    it('reports blocked before class_full', async () => {
+      const classroom = await createClassroom({ capacity: 1 });
+      const reference = randomUUID();
+      await createParticipant(classroom.id, randomUUID(), 'ADMITTED');
+      await createParticipant(classroom.id, reference, 'BLOCKED');
+
+      await expect(
+        service.check({
+          code: classroom.code,
+          identityReference: reference,
+          now,
+        }),
+      ).resolves.toEqual({ status: 'blocked' });
+    });
+
     it('reports class_ended before blocked once the class has ended', async () => {
       const classroom = await createClassroom({ state: 'ENDED' });
       const reference = randomUUID();

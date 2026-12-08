@@ -19,7 +19,9 @@ export type JoinEligibility =
   /** The class is ending or has ended ("Class ended"). */
   | { status: 'class_ended' }
   /** The teacher blocked this browser in this class ("Blocked"). */
-  | { status: 'blocked' };
+  | { status: 'blocked' }
+  /** Admitted students fill every seat ("Class is full"). */
+  | { status: 'class_full' };
 
 /**
  * Checks whether a student may ask to join a class: steps 1–2 of the
@@ -52,8 +54,8 @@ export class JoinEligibilityService {
         return { status: 'class_ended' };
     }
 
-    // TODO(CR-01): "Joining is closed" (UI35) needs a flag the teacher sets
-    // to stop new students joining; no field stores it yet.
+    // TODO: "Joining is closed" (UI35) needs a flag the teacher sets to stop
+    // new students joining; no field stores it and CR-01 does not list it.
 
     // TODO(D03): how the identity reference is issued, and whether a block
     // survives the student clearing browser data, is unresolved. A block
@@ -71,9 +73,22 @@ export class JoinEligibilityService {
       }
     }
 
-    // TODO(CR-01): "Class is full" (UI35) needs ClassroomSession.capacity;
-    // no capacity is stored yet. The final capacity check must also run
-    // again, atomically, when the teacher admits the student.
+    // Seat limit (D30). Only admitted students hold a seat.
+    // TODO(D02): seat reservation for pending requests is unresolved. This
+    // is an early answer for the student; admission must check capacity
+    // again, atomically, before it admits anyone.
+    const classroom = await this.prisma.classroomSession.findUniqueOrThrow({
+      where: { id: found.classroomSessionId },
+      select: {
+        capacity: true,
+        _count: {
+          select: { participants: { where: { admissionState: 'ADMITTED' } } },
+        },
+      },
+    });
+    if (classroom._count.participants >= classroom.capacity) {
+      return { status: 'class_full' };
+    }
 
     return {
       status: 'eligible',
