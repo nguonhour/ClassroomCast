@@ -12,7 +12,12 @@ const ACTIVE_STATES = ['CREATED', 'OPEN'];
 const MAX_ISSUE_ATTEMPTS = 5;
 
 export type FindByCodeResult =
-  | { status: 'found'; classroomSessionId: string; admissionMode: string }
+  | {
+      status: 'found';
+      classroomSessionId: string;
+      classroomState: string;
+      admissionMode: string;
+    }
   /** Not a code, or no classroom uses it (including a replaced code). */
   | { status: 'invalid' }
   /** The classroom is active but its code's validity period has passed. */
@@ -71,6 +76,7 @@ export class ClassroomCodeService {
       return {
         status: 'found',
         classroomSessionId: usable.id,
+        classroomState: usable.classroomState,
         admissionMode: usable.admissionMode,
       };
     }

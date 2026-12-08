@@ -4,6 +4,7 @@ import Joi from 'joi';
 import { AppController } from './app.controller';
 import { ClassroomCodeService } from './classroom/classroom-code.service';
 import { JoinCodeService } from './classroom/join-code.service';
+import { JoinEligibilityService } from './classroom/join-eligibility.service';
 import { HealthService } from './health.service';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
@@ -40,6 +41,7 @@ import { RedisService } from './redis.service';
     ClassroomCodeService,
     HealthService,
     JoinCodeService,
+    JoinEligibilityService,
     PrismaService,
     RedisService,
   ],

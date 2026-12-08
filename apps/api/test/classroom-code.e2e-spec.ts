@@ -4,52 +4,33 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ClassroomCodeService } from '../src/classroom/classroom-code.service';
 import { JoinCodeService } from '../src/classroom/join-code.service';
 import { PrismaService } from '../src/prisma.service';
+import { ClassroomFixtures } from './classroom-fixtures';
 
 // Runs against the development database (docker compose up, migrations
-// applied). Every row it creates belongs to two throwaway teachers and is
-// deleted in afterAll.
+// applied). Rows are removed in afterAll.
 describe('ClassroomCodeService (database)', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let joinCodes: JoinCodeService;
   let service: ClassroomCodeService;
+  let fixtures: ClassroomFixtures;
   let teacherId: string;
   let otherTeacherId: string;
 
   const now = new Date('2026-12-08T08:00:00.000Z');
   const minutes = (n: number) => new Date(now.getTime() + n * 60_000);
 
-  async function createTeacher(): Promise<string> {
-    const user = await prisma.user.create({
-      data: {
-        username: `e2e-join-code-${randomUUID()}`,
-        fullName: 'Join code test teacher',
-        accountStatus: 'ACTIVE',
-      },
-    });
-    return user.id;
-  }
-
-  async function createClassroom(options: {
+  const createClassroom = (options: {
     state?: string;
     issuedAt?: Date;
     validityMinutes?: number;
-  }): Promise<{ id: string; code: string }> {
-    const issued = joinCodes.issue(
-      options.issuedAt ?? now,
-      options.validityMinutes,
-    );
-    const classroom = await prisma.classroomSession.create({
-      data: {
-        teacherId,
-        joinCodeHash: issued.hash,
-        joinCodeExpiresAt: issued.expiresAt,
-        classroomState: options.state ?? 'OPEN',
-        admissionMode: 'MANUAL',
-      },
+  }) =>
+    fixtures.createClassroom({
+      teacherId,
+      issuedAt: options.issuedAt ?? now,
+      state: options.state,
+      validityMinutes: options.validityMinutes,
     });
-    return { id: classroom.id, code: issued.code };
-  }
 
   async function storedCode(id: string) {
     return prisma.classroomSession.findUniqueOrThrow({
@@ -67,16 +48,13 @@ describe('ClassroomCodeService (database)', () => {
     prisma = moduleRef.get(PrismaService);
     joinCodes = moduleRef.get(JoinCodeService);
     service = moduleRef.get(ClassroomCodeService);
-    teacherId = await createTeacher();
-    otherTeacherId = await createTeacher();
+    fixtures = new ClassroomFixtures(prisma, joinCodes);
+    teacherId = await fixtures.createTeacher();
+    otherTeacherId = await fixtures.createTeacher();
   });
 
   afterAll(async () => {
-    const teachers = [teacherId, otherTeacherId].filter(Boolean);
-    await prisma.classroomSession.deleteMany({
-      where: { teacherId: { in: teachers } },
-    });
-    await prisma.user.deleteMany({ where: { id: { in: teachers } } });
+    await fixtures.cleanup();
     await moduleRef.close();
   });
 
@@ -87,6 +65,7 @@ describe('ClassroomCodeService (database)', () => {
       await expect(service.findByCode(classroom.code, now)).resolves.toEqual({
         status: 'found',
         classroomSessionId: classroom.id,
+        classroomState: 'OPEN',
         admissionMode: 'MANUAL',
       });
     });
