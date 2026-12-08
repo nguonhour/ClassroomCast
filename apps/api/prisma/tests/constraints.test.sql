@@ -66,9 +66,9 @@ INSERT INTO users (id, username, full_name, account_status) VALUES
   ('00000000-0000-4000-8000-000000000002', 'constraint-test-teacher', 'Teacher', 'ACTIVE');
 INSERT INTO roles (id, code, name, status) VALUES
   ('00000000-0000-4000-8000-000000000101', 'CONSTRAINT_TEST', 'Test role', 'ACTIVE');
-INSERT INTO classroom_sessions (id, teacher_id, join_code_hash, classroom_state, admission_mode) VALUES
-  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000002', 'hash-a', 'CREATED', 'MANUAL'),
-  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000002', 'hash-b', 'CREATED', 'AUTO');
+INSERT INTO classroom_sessions (id, teacher_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode) VALUES
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000002', 'hash-a', now() + interval '2 hours', 'CREATED', 'MANUAL'),
+  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000002', 'hash-b', now() + interval '2 hours', 'CREATED', 'AUTO');
 INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
   ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000201', 'ref-1', 'PENDING', 'CONNECTED', now());
 INSERT INTO broadcast_sessions (id, classroom_session_id, sfu_room_reference, broadcast_state, publication_version) VALUES
@@ -129,8 +129,8 @@ SELECT pg_temp.expect_violation('refresh token hash unique',
 
 -- classroom and participants
 SELECT pg_temp.expect_violation('admission mode vocabulary',
-  $q$INSERT INTO classroom_sessions (teacher_id, join_code_hash, classroom_state, admission_mode)
-     VALUES ('00000000-0000-4000-8000-000000000002', 'h', 'CREATED', 'OPEN')$q$,
+  $q$INSERT INTO classroom_sessions (teacher_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode)
+     VALUES ('00000000-0000-4000-8000-000000000002', 'h', now(), 'CREATED', 'OPEN')$q$,
   'classroom_admission_mode_ck');
 SELECT pg_temp.expect_violation('participant admission state vocabulary',
   $q$UPDATE participants SET admission_state = 'KICKED'$q$,
@@ -239,8 +239,8 @@ SELECT pg_temp.expect_violation('cannot delete classroom with participants',
   'participant_classroom_fk');
 INSERT INTO users (id, username, full_name, account_status) VALUES
   ('00000000-0000-4000-8000-000000000003', 'constraint-test-owner', 'Owner only', 'DISABLED');
-INSERT INTO classroom_sessions (teacher_id, join_code_hash, classroom_state, admission_mode) VALUES
-  ('00000000-0000-4000-8000-000000000003', 'hash-c', 'ENDED', 'AUTO');
+INSERT INTO classroom_sessions (teacher_id, join_code_hash, join_code_expires_at, classroom_state, admission_mode) VALUES
+  ('00000000-0000-4000-8000-000000000003', 'hash-c', now(), 'ENDED', 'AUTO');
 SELECT pg_temp.expect_violation('cannot delete user who owns classrooms',
   $q$DELETE FROM users WHERE id = '00000000-0000-4000-8000-000000000003'$q$,
   'classroom_session_teacher_fk');

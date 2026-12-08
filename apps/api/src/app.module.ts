@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
 import { AppController } from './app.controller';
+import { ClassroomCodeService } from './classroom/classroom-code.service';
+import { JoinCodeService } from './classroom/join-code.service';
 import { HealthService } from './health.service';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
@@ -24,10 +26,22 @@ import { RedisService } from './redis.service';
         LIVEKIT_API_SECRET: Joi.string().required(),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
+        JOIN_CODE_SECRET: Joi.string().min(32).required(),
+        JOIN_CODE_VALIDITY_MINUTES: Joi.number()
+          .integer()
+          .min(1)
+          .max(1440)
+          .default(120),
       }),
     }),
   ],
   controllers: [AppController],
-  providers: [HealthService, PrismaService, RedisService],
+  providers: [
+    ClassroomCodeService,
+    HealthService,
+    JoinCodeService,
+    PrismaService,
+    RedisService,
+  ],
 })
 export class AppModule {}

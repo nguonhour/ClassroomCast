@@ -7,7 +7,7 @@
 1. **D12:** How will we demonstrate the specified 50–150 students, including CN06 capacity for 150? What physical-device evidence, media profile, duration and quality thresholds are required?
 2. **D18:** Must both campus and portable deployment be delivered? What school server/AP/router equipment, permissions and actual resources exist?
 3. **D05/D15:** Who can authorize apply/restore and decide whether class continues without verified restrictions? Does exam mode differ?
-4. **D02/D03:** What is the default admission mode and what are timeout/code-expiry rules? What identifies a blocked student and for how long?
+4. **D02/D03:** What is the default admission mode and what are the timeout rules? (Code expiry and rotation are settled by D29.) What identifies a blocked student and for how long?
 5. **D20:** What work is already complete, what evidence exists, and how many hours can each member actually provide before the deadline?
 
 ## 2. Resolve before relevant implementation

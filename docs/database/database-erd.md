@@ -145,6 +145,7 @@ erDiagram
         uuid id PK
         uuid teacherId FK
         string joinCodeHash
+        datetime joinCodeExpiresAt
         string classroomState
         string admissionMode "AUTO or MANUAL"
         datetime openedAt
