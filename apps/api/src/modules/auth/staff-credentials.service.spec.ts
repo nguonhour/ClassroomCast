@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 import { StaffCredentialsService } from './staff-credentials.service';
 
 describe('StaffCredentialsService', () => {

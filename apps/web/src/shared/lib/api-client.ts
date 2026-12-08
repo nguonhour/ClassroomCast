@@ -5,5 +5,8 @@ export function apiFetch(path: string, options: RequestInit = {}) {
     throw new Error('VITE_API_URL is missing from the web environment.');
   }
 
-  return fetch(`${apiUrl}/${path.replace(/^\/+/, '')}`, options);
+  return fetch(`${apiUrl}/${path.replace(/^\/+/, '')}`, {
+    credentials: 'include',
+    ...options,
+  });
 }

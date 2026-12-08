@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { verify } from '@node-rs/argon2';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 
 // Keep the password verification cost for unknown and passwordless accounts.
 const DUMMY_HASH =
