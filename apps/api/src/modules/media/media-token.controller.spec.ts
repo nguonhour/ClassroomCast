@@ -3,7 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { TokenVerifier } from 'livekit-server-sdk';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 import { LiveKitTokenService } from './livekit-token.service';
 import { MediaTokenController } from './media-token.controller';
 import { MediaTokenService } from './media-token.service';

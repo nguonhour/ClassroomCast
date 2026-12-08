@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TokenVerifier } from 'livekit-server-sdk';
-import type { PrismaService } from '../prisma.service';
+import type { PrismaService } from '../../prisma.service';
 import { LiveKitTokenService } from './livekit-token.service';
 import { MediaTokenService } from './media-token.service';
 

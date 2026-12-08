@@ -3,7 +3,7 @@ import {
   ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { PrismaService } from '../prisma.service';
+import type { PrismaService } from '../../prisma.service';
 import {
   TeacherSessionGuard,
   type RequestWithTeacher,

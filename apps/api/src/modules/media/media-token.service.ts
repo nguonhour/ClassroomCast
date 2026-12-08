@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { PublishMediaTokenResponse } from '@classroomcast/shared';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 import { LiveKitTokenService } from './livekit-token.service';
 import type { AuthenticatedTeacher } from './teacher-session.guard';
 

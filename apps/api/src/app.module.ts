@@ -9,10 +9,10 @@ import { ClassroomCodeService } from './modules/classroom/classroom-code.service
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { HealthService } from './health.service';
-import { LiveKitTokenService } from './media/livekit-token.service';
-import { MediaTokenController } from './media/media-token.controller';
-import { MediaTokenService } from './media/media-token.service';
-import { TeacherSessionGuard } from './media/teacher-session.guard';
+import { LiveKitTokenService } from './modules/media/livekit-token.service';
+import { MediaTokenController } from './modules/media/media-token.controller';
+import { MediaTokenService } from './modules/media/media-token.service';
+import { TeacherSessionGuard } from './modules/media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 

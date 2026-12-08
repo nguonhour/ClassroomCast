@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { PrismaService } from '../prisma.service';
+import { PrismaService } from '../../prisma.service';
 
 const TEACHER_ROLE_CODE = 'TCH';
 
