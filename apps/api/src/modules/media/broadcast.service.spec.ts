@@ -1,0 +1,487 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { PrismaService } from '../../prisma.service';
+import { BroadcastService } from './broadcast.service';
+
+const CLASSROOM_ID = '22222222-2222-4222-8222-222222222222';
+const BROADCAST_ID = '44444444-4444-4444-8444-444444444444';
+const OPERATION_ROW_ID = '77777777-7777-4777-8777-777777777777';
+const TEACHER_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_TEACHER_ID = '33333333-3333-4333-8333-333333333333';
+
+const TEACHER = { userId: TEACHER_ID, fullName: 'Dev Teacher' };
+const NOW = new Date('2026-12-09T08:00:00.000Z');
+
+describe('BroadcastService', () => {
+  let tx: {
+    broadcastSession: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    classOperation: { create: jest.Mock };
+    auditEvent: { create: jest.Mock };
+  };
+  let prisma: {
+    classroomSession: { findUnique: jest.Mock };
+    classOperation: { findUnique: jest.Mock };
+    broadcastSession: { findUnique: jest.Mock };
+    $transaction: jest.Mock;
+  };
+  let service: BroadcastService;
+
+  beforeEach(() => {
+    tx = {
+      broadcastSession: {
+        findFirst: jest.fn(),
+        create: jest.fn(),
+        updateMany: jest.fn(),
+      },
+      classOperation: { create: jest.fn() },
+      auditEvent: { create: jest.fn() },
+    };
+    prisma = {
+      classroomSession: { findUnique: jest.fn() },
+      classOperation: { findUnique: jest.fn() },
+      broadcastSession: { findUnique: jest.fn() },
+      $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
+    };
+    service = new BroadcastService(prisma as unknown as PrismaService);
+  });
+
+  describe('getBroadcastStatus', () => {
+    it('returns the active broadcast for the owning teacher', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        broadcasts: [
+          {
+            id: BROADCAST_ID,
+            classroomSessionId: CLASSROOM_ID,
+            sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+            publicationReference: 'track-1',
+            broadcastState: 'BROADCASTING',
+            publicationVersion: 1,
+            startedAt: NOW,
+            endedAt: null,
+          },
+        ],
+      });
+
+      const result = await service.getBroadcastStatus({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+      });
+
+      expect(result).toEqual({
+        classroomSessionId: CLASSROOM_ID,
+        broadcast: {
+          id: BROADCAST_ID,
+          classroomSessionId: CLASSROOM_ID,
+          sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+          publicationReference: 'track-1',
+          broadcastState: 'BROADCASTING',
+          publicationVersion: 1,
+          startedAt: NOW.toISOString(),
+          endedAt: null,
+        },
+      });
+    });
+
+    it('returns null broadcast when none is active', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        broadcasts: [],
+      });
+
+      await expect(
+        service.getBroadcastStatus({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+        }),
+      ).resolves.toEqual({
+        classroomSessionId: CLASSROOM_ID,
+        broadcast: null,
+      });
+    });
+
+    it('throws 404 when classroom does not exist', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.getBroadcastStatus({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws 403 when another teacher requests broadcast status', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: OTHER_TEACHER_ID,
+        broadcasts: [],
+      });
+
+      await expect(
+        service.getBroadcastStatus({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('applyAction', () => {
+    beforeEach(() => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        classroomState: 'OPEN',
+      });
+      prisma.classOperation.findUnique.mockResolvedValue(null);
+    });
+
+    it('starts a new broadcast, records ClassOperation and AuditEvent', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValue(null);
+      tx.broadcastSession.create.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: 'pub-1',
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.classOperation.create.mockResolvedValue({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-start-1',
+        action: 'START_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: null,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+      tx.auditEvent.create.mockResolvedValue({});
+
+      const result = await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-start-1',
+        action: 'START_BROADCAST',
+        publicationReference: 'pub-1',
+        now: NOW,
+      });
+
+      expect(result.idempotentReplay).toBe(false);
+      expect(result.broadcast).toMatchObject({
+        id: BROADCAST_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        endedAt: null,
+      });
+      expect(result.operation).toMatchObject({
+        operationId: 'op-start-1',
+        action: 'START_BROADCAST',
+        resultState: 'CONFIRMED',
+      });
+      const operationCreateCall = tx.classOperation.create.mock.calls[0] as [
+        { data: Record<string, unknown> },
+      ];
+      expect(operationCreateCall[0].data).toMatchObject({
+        classroomSessionId: CLASSROOM_ID,
+        participantId: null,
+        broadcastSessionId: BROADCAST_ID,
+        operationId: 'op-start-1',
+      });
+
+      const auditCreateCall = tx.auditEvent.create.mock.calls[0] as [
+        { data: Record<string, unknown> },
+      ];
+      expect(auditCreateCall[0].data).toMatchObject({
+        actorKind: 'USER',
+        actorUserId: TEACHER_ID,
+        action: 'START_BROADCAST',
+        outcome: 'CONFIRMED',
+        classroomSessionId: CLASSROOM_ID,
+        operationId: 'op-start-1',
+      });
+    });
+
+    it('rejects START_BROADCAST with 409 when a broadcast is already active', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: null,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt: NOW,
+        endedAt: null,
+      });
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-start-2',
+          action: 'START_BROADCAST',
+          now: NOW,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('pauses a live broadcast and increments publicationVersion', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: null,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
+      tx.classOperation.create.mockResolvedValue({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-pause-1',
+        action: 'PAUSE_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: 1,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      const result = await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-pause-1',
+        action: 'PAUSE_BROADCAST',
+        expectedVersion: 1,
+        now: NOW,
+      });
+
+      expect(result.broadcast.broadcastState).toBe('PAUSED');
+      expect(result.broadcast.publicationVersion).toBe(2);
+      expect(result.broadcast.endedAt).toBeNull();
+    });
+
+    it('resumes a paused broadcast and increments publicationVersion', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: null,
+        broadcastState: 'PAUSED',
+        publicationVersion: 2,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
+      tx.classOperation.create.mockResolvedValue({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-resume-1',
+        action: 'RESUME_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: 2,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      const result = await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-resume-1',
+        action: 'RESUME_BROADCAST',
+        expectedVersion: 2,
+        now: NOW,
+      });
+
+      expect(result.broadcast.broadcastState).toBe('BROADCASTING');
+      expect(result.broadcast.publicationVersion).toBe(3);
+    });
+
+    it('stops a live or paused broadcast and sets endedAt', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: null,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 3,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
+      tx.classOperation.create.mockResolvedValue({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-stop-1',
+        action: 'STOP_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: 3,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      const stopTime = new Date('2026-12-09T08:45:00.000Z');
+      const result = await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-stop-1',
+        action: 'STOP_BROADCAST',
+        expectedVersion: 3,
+        now: stopTime,
+      });
+
+      expect(result.broadcast.broadcastState).toBe('STOPPED');
+      expect(result.broadcast.publicationVersion).toBe(4);
+      expect(result.broadcast.endedAt).toBe(stopTime.toISOString());
+    });
+
+    it('rejects stale expectedVersion with 409', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: null,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 3,
+        startedAt: NOW,
+        endedAt: null,
+      });
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-stale-1',
+          action: 'STOP_BROADCAST',
+          expectedVersion: 1,
+          now: NOW,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('returns idempotentReplay true when same operationId and action are retried', async () => {
+      prisma.classOperation.findUnique.mockResolvedValue({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-start-1',
+        action: 'START_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: null,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+      prisma.broadcastSession.findUnique.mockResolvedValue({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: null,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt: NOW,
+        endedAt: null,
+      });
+
+      const result = await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-start-1',
+        action: 'START_BROADCAST',
+        now: NOW,
+      });
+
+      expect(result.idempotentReplay).toBe(true);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects operationId reused for a different action with 409', async () => {
+      prisma.classOperation.findUnique.mockResolvedValue({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-reused',
+        action: 'START_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: null,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-reused',
+          action: 'STOP_BROADCAST',
+          now: NOW,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects cross-teacher access with 403 and closed classes with 409', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValueOnce({
+        id: CLASSROOM_ID,
+        teacherId: OTHER_TEACHER_ID,
+        classroomState: 'OPEN',
+      });
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-1',
+          action: 'START_BROADCAST',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      prisma.classroomSession.findUnique.mockResolvedValueOnce({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        classroomState: 'ENDED',
+      });
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-2',
+          action: 'START_BROADCAST',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects empty operationId or non-positive expectedVersion with 400', async () => {
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: '   ',
+          action: 'START_BROADCAST',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-1',
+          action: 'PAUSE_BROADCAST',
+          expectedVersion: 0,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+});

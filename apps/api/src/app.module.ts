@@ -10,6 +10,8 @@ import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { HealthService } from './health.service';
 import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
+import { BroadcastController } from './modules/media/broadcast.controller';
+import { BroadcastService } from './modules/media/broadcast.service';
 import { LiveKitTokenService } from './modules/media/livekit-token.service';
 import { MediaTokenController } from './modules/media/media-token.controller';
 import { MediaTokenService } from './modules/media/media-token.service';
@@ -63,9 +65,15 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
       }),
     }),
   ],
-  controllers: [AppController, MediaTokenController, StaffAuthController],
+  controllers: [
+    AppController,
+    BroadcastController,
+    MediaTokenController,
+    StaffAuthController,
+  ],
   providers: [
     AdmittedParticipantGuard,
+    BroadcastService,
     StaffCredentialsService,
     StaffSessionsService,
     ClassroomCodeService,

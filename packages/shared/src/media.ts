@@ -13,3 +13,50 @@ export interface MediaTokenResponse<
 
 export type PublishMediaTokenResponse = MediaTokenResponse<'publisher'>;
 export type SubscribeMediaTokenResponse = MediaTokenResponse<'subscriber'>;
+
+export type BroadcastAction =
+  | 'START_BROADCAST'
+  | 'PAUSE_BROADCAST'
+  | 'RESUME_BROADCAST'
+  | 'STOP_BROADCAST';
+
+export type BroadcastState = 'BROADCASTING' | 'PAUSED' | 'STOPPED';
+
+export interface BroadcastActionRequest {
+  operationId: string;
+  action: BroadcastAction;
+  expectedVersion?: number;
+  publicationReference?: string;
+}
+
+export interface BroadcastSummary {
+  id: string;
+  classroomSessionId: string;
+  sfuRoomReference: string;
+  publicationReference: string | null;
+  broadcastState: string;
+  publicationVersion: number;
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
+export interface BroadcastOperationSummary {
+  id: string;
+  operationId: string;
+  action: string;
+  progressState: string;
+  resultState: string;
+  requestedVersion: number | null;
+  completedAt: string | null;
+}
+
+export interface BroadcastActionResponse {
+  broadcast: BroadcastSummary;
+  operation: BroadcastOperationSummary;
+  idempotentReplay: boolean;
+}
+
+export interface BroadcastStatusResponse {
+  classroomSessionId: string;
+  broadcast: BroadcastSummary | null;
+}
