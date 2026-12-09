@@ -15,10 +15,7 @@ export type PublishMediaTokenResponse = MediaTokenResponse<'publisher'>;
 export type SubscribeMediaTokenResponse = MediaTokenResponse<'subscriber'>;
 
 export type BroadcastAction =
-  | 'START_BROADCAST'
-  | 'PAUSE_BROADCAST'
-  | 'RESUME_BROADCAST'
-  | 'STOP_BROADCAST';
+  'START_BROADCAST' | 'PAUSE_BROADCAST' | 'RESUME_BROADCAST' | 'STOP_BROADCAST';
 
 export type BroadcastState = 'BROADCASTING' | 'PAUSED' | 'STOPPED';
 
@@ -59,4 +56,16 @@ export interface BroadcastActionResponse {
 export interface BroadcastStatusResponse {
   classroomSessionId: string;
   broadcast: BroadcastSummary | null;
+}
+
+export type SfuPublicationStatus = 'confirmed' | 'not_found' | 'unreachable';
+
+export interface BroadcastVerificationResponse {
+  classroomSessionId: string;
+  broadcastId: string | null;
+  roomName: string | null;
+  sfuStatus: SfuPublicationStatus;
+  trackSid?: string;
+  trackCount?: number;
+  reason?: string;
 }

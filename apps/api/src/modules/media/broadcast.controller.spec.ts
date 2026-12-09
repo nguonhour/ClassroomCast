@@ -17,12 +17,14 @@ describe('BroadcastController', () => {
   let broadcasts: {
     applyAction: jest.Mock;
     getBroadcastStatus: jest.Mock;
+    verifyBroadcastPublication: jest.Mock;
   };
 
   beforeEach(async () => {
     broadcasts = {
       applyAction: jest.fn(),
       getBroadcastStatus: jest.fn(),
+      verifyBroadcastPublication: jest.fn(),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -37,7 +39,7 @@ describe('BroadcastController', () => {
     controller = moduleRef.get(BroadcastController);
   });
 
-  it('protects applyBroadcastAction and getBroadcastStatus with TeacherSessionGuard', () => {
+  it('protects applyBroadcastAction, getBroadcastStatus, and verifyBroadcastPublication with TeacherSessionGuard', () => {
     const actionHandler = Object.getOwnPropertyDescriptor(
       BroadcastController.prototype,
       'applyBroadcastAction',
@@ -46,11 +48,18 @@ describe('BroadcastController', () => {
       BroadcastController.prototype,
       'getBroadcastStatus',
     )?.value as object;
+    const verifyHandler = Object.getOwnPropertyDescriptor(
+      BroadcastController.prototype,
+      'verifyBroadcastPublication',
+    )?.value as object;
 
     expect(Reflect.getMetadata(GUARDS_METADATA, actionHandler)).toContain(
       TeacherSessionGuard,
     );
     expect(Reflect.getMetadata(GUARDS_METADATA, statusHandler)).toContain(
+      TeacherSessionGuard,
+    );
+    expect(Reflect.getMetadata(GUARDS_METADATA, verifyHandler)).toContain(
       TeacherSessionGuard,
     );
   });
@@ -66,6 +75,13 @@ describe('BroadcastController', () => {
 
     await expect(
       controller.getBroadcastStatus(CLASSROOM_ID, {} as RequestWithTeacher),
+    ).rejects.toThrow(UnauthorizedException);
+
+    await expect(
+      controller.verifyBroadcastPublication(
+        CLASSROOM_ID,
+        {} as RequestWithTeacher,
+      ),
     ).rejects.toThrow(UnauthorizedException);
   });
 
@@ -143,5 +159,19 @@ describe('BroadcastController', () => {
     await expect(
       controller.getBroadcastStatus(CLASSROOM_ID, req),
     ).resolves.toBe(mockStatusResponse);
+
+    const mockVerifyResponse = {
+      classroomSessionId: CLASSROOM_ID,
+      broadcastId: '44444444-4444-4444-8444-444444444444',
+      roomName: `classroom-${CLASSROOM_ID}`,
+      sfuStatus: 'confirmed',
+      trackSid: 'TR_SCREEN_1',
+      trackCount: 1,
+    };
+    broadcasts.verifyBroadcastPublication.mockResolvedValue(mockVerifyResponse);
+
+    await expect(
+      controller.verifyBroadcastPublication(CLASSROOM_ID, req),
+    ).resolves.toBe(mockVerifyResponse);
   });
 });

@@ -16,6 +16,7 @@ import type {
   BroadcastAction,
   BroadcastActionResponse,
   BroadcastStatusResponse,
+  BroadcastVerificationResponse,
 } from '@classroomcast/shared';
 import { BroadcastService, VALID_BROADCAST_ACTIONS } from './broadcast.service';
 import {
@@ -126,6 +127,22 @@ export class BroadcastController {
     }
 
     return this.broadcasts.getBroadcastStatus({
+      classroomSessionId,
+      teacher: request.teacher,
+    });
+  }
+
+  @Get(':id/broadcast/verify')
+  @UseGuards(TeacherSessionGuard)
+  async verifyBroadcastPublication(
+    @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
+    @Req() request: RequestWithTeacher,
+  ): Promise<BroadcastVerificationResponse> {
+    if (!request.teacher) {
+      throw new UnauthorizedException('Teacher login required');
+    }
+
+    return this.broadcasts.verifyBroadcastPublication({
       classroomSessionId,
       teacher: request.teacher,
     });

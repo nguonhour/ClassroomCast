@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { PrismaService } from '../../prisma.service';
 import { BroadcastService } from './broadcast.service';
+import type { LiveKitRoomService } from './livekit-room.service';
 
 const CLASSROOM_ID = '22222222-2222-4222-8222-222222222222';
 const BROADCAST_ID = '44444444-4444-4444-8444-444444444444';
@@ -32,6 +33,10 @@ describe('BroadcastService', () => {
     broadcastSession: { findUnique: jest.Mock };
     $transaction: jest.Mock;
   };
+  let livekitRooms: {
+    verifyTeacherPublication: jest.Mock;
+    revokeParticipant: jest.Mock;
+  };
   let service: BroadcastService;
 
   beforeEach(() => {
@@ -50,7 +55,14 @@ describe('BroadcastService', () => {
       broadcastSession: { findUnique: jest.fn() },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     };
-    service = new BroadcastService(prisma as unknown as PrismaService);
+    livekitRooms = {
+      verifyTeacherPublication: jest.fn(),
+      revokeParticipant: jest.fn(),
+    };
+    service = new BroadcastService(
+      prisma as unknown as PrismaService,
+      livekitRooms as unknown as LiveKitRoomService,
+    );
   });
 
   describe('getBroadcastStatus', () => {
@@ -134,6 +146,103 @@ describe('BroadcastService', () => {
           teacher: TEACHER,
         }),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('verifyBroadcastPublication', () => {
+    it('returns not_found without calling LiveKit when no broadcast is active', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        broadcasts: [],
+      });
+
+      await expect(
+        service.verifyBroadcastPublication({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+        }),
+      ).resolves.toEqual({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: null,
+        roomName: null,
+        sfuStatus: 'not_found',
+      });
+      expect(livekitRooms.verifyTeacherPublication).not.toHaveBeenCalled();
+    });
+
+    it('returns confirmed when LiveKit reports an active screen-share track', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        broadcasts: [
+          {
+            id: BROADCAST_ID,
+            classroomSessionId: CLASSROOM_ID,
+            sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+            publicationReference: 'TR_SCREEN_1',
+            broadcastState: 'BROADCASTING',
+            publicationVersion: 1,
+            startedAt: NOW,
+            endedAt: null,
+          },
+        ],
+      });
+      livekitRooms.verifyTeacherPublication.mockResolvedValue({
+        status: 'confirmed',
+        trackSid: 'TR_SCREEN_1',
+        trackCount: 2,
+      });
+
+      await expect(
+        service.verifyBroadcastPublication({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+        }),
+      ).resolves.toEqual({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        roomName: `classroom-${CLASSROOM_ID}`,
+        sfuStatus: 'confirmed',
+        trackSid: 'TR_SCREEN_1',
+        trackCount: 2,
+      });
+    });
+
+    it('returns unreachable truthfully when LiveKit cannot be reached', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        teacherId: TEACHER_ID,
+        broadcasts: [
+          {
+            id: BROADCAST_ID,
+            classroomSessionId: CLASSROOM_ID,
+            sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+            publicationReference: null,
+            broadcastState: 'BROADCASTING',
+            publicationVersion: 1,
+            startedAt: NOW,
+            endedAt: null,
+          },
+        ],
+      });
+      livekitRooms.verifyTeacherPublication.mockResolvedValue({
+        status: 'unreachable',
+        reason: 'ECONNREFUSED',
+      });
+
+      await expect(
+        service.verifyBroadcastPublication({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+        }),
+      ).resolves.toEqual({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        roomName: `classroom-${CLASSROOM_ID}`,
+        sfuStatus: 'unreachable',
+        reason: 'ECONNREFUSED',
+      });
     });
   });
 

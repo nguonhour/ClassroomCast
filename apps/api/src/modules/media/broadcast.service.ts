@@ -11,8 +11,10 @@ import type {
   BroadcastOperationSummary,
   BroadcastStatusResponse,
   BroadcastSummary,
+  BroadcastVerificationResponse,
 } from '@classroomcast/shared';
 import { PrismaService } from '../../prisma.service';
+import { LiveKitRoomService } from './livekit-room.service';
 import type { AuthenticatedTeacher } from './teacher-session.guard';
 
 // Classroom states in which the owning teacher may control broadcasting.
@@ -98,7 +100,59 @@ function toOperationSummary(row: OperationRow): BroadcastOperationSummary {
  */
 @Injectable()
 export class BroadcastService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly livekitRooms: LiveKitRoomService,
+  ) {}
+
+  async verifyBroadcastPublication(params: {
+    classroomSessionId: string;
+    teacher: AuthenticatedTeacher;
+  }): Promise<BroadcastVerificationResponse> {
+    const status = await this.getBroadcastStatus(params);
+    if (!status.broadcast) {
+      return {
+        classroomSessionId: params.classroomSessionId,
+        broadcastId: null,
+        roomName: null,
+        sfuStatus: 'not_found',
+      };
+    }
+
+    const verification = await this.livekitRooms.verifyTeacherPublication({
+      roomName: status.broadcast.sfuRoomReference,
+      participantIdentity: `teacher:${params.teacher.userId}`,
+      trackSid: status.broadcast.publicationReference ?? undefined,
+    });
+
+    if (verification.status === 'confirmed') {
+      return {
+        classroomSessionId: params.classroomSessionId,
+        broadcastId: status.broadcast.id,
+        roomName: status.broadcast.sfuRoomReference,
+        sfuStatus: 'confirmed',
+        trackSid: verification.trackSid,
+        trackCount: verification.trackCount,
+      };
+    }
+
+    if (verification.status === 'unreachable') {
+      return {
+        classroomSessionId: params.classroomSessionId,
+        broadcastId: status.broadcast.id,
+        roomName: status.broadcast.sfuRoomReference,
+        sfuStatus: 'unreachable',
+        reason: verification.reason,
+      };
+    }
+
+    return {
+      classroomSessionId: params.classroomSessionId,
+      broadcastId: status.broadcast.id,
+      roomName: status.broadcast.sfuRoomReference,
+      sfuStatus: 'not_found',
+    };
+  }
 
   async getBroadcastStatus(params: {
     classroomSessionId: string;
