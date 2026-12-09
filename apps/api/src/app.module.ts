@@ -16,6 +16,8 @@ import { LiveKitRoomService } from './modules/media/livekit-room.service';
 import { LiveKitTokenService } from './modules/media/livekit-token.service';
 import { MediaTokenController } from './modules/media/media-token.controller';
 import { MediaTokenService } from './modules/media/media-token.service';
+import { StudentStreamController } from './modules/media/student-stream.controller';
+import { StudentStreamService } from './modules/media/student-stream.service';
 import { TeacherSessionGuard } from './modules/media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
@@ -71,6 +73,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     BroadcastController,
     MediaTokenController,
     StaffAuthController,
+    StudentStreamController,
   ],
   providers: [
     AdmittedParticipantGuard,
@@ -86,6 +89,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     MediaTokenService,
     PrismaService,
     RedisService,
+    StudentStreamService,
     TeacherSessionGuard,
   ],
 })

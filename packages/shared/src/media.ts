@@ -69,3 +69,38 @@ export interface BroadcastVerificationResponse {
   trackCount?: number;
   reason?: string;
 }
+
+export type ParticipantConnectionState = 'CONNECTED' | 'DISCONNECTED';
+
+export interface StudentStreamBroadcastInfo {
+  id: string;
+  broadcastState: string;
+  publicationVersion: number;
+  startedAt: string | null;
+}
+
+export interface StudentStreamConnectResponse extends SubscribeMediaTokenResponse {
+  classroomSessionId: string;
+  participantId: string;
+  connectionState: 'CONNECTED';
+  lastSeenAt: string;
+  broadcast: StudentStreamBroadcastInfo;
+}
+
+export interface StudentStreamDisconnectResponse {
+  classroomSessionId: string;
+  participantId: string;
+  admissionState: string;
+  connectionState: 'DISCONNECTED';
+  lastSeenAt: string;
+}
+
+export interface StudentStreamStatusResponse {
+  classroomSessionId: string;
+  classroomState: string;
+  participantId: string;
+  admissionState: string;
+  connectionState: string;
+  lastSeenAt: string | null;
+  broadcast: StudentStreamBroadcastInfo | null;
+}
