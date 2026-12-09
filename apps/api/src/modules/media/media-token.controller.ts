@@ -9,7 +9,14 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import type { PublishMediaTokenResponse } from '@classroomcast/shared';
+import type {
+  PublishMediaTokenResponse,
+  SubscribeMediaTokenResponse,
+} from '@classroomcast/shared';
+import {
+  AdmittedParticipantGuard,
+  type RequestWithParticipant,
+} from './admitted-participant.guard';
 import { MediaTokenService } from './media-token.service';
 import {
   TeacherSessionGuard,
@@ -19,8 +26,9 @@ import {
 /**
  * Issues temporary, room-scoped LiveKit media tokens.
  *
- * Canonical route from docs/architecture/05-api-design.md:
- * `POST /api/sessions/:id/media-token` (global `/api` prefix set in main.ts).
+ * Canonical route family from docs/architecture/05-api-design.md:
+ * - `POST /api/sessions/:id/media-token` (owning teacher publish token)
+ * - `POST /api/sessions/:id/media-token/subscribe` (admitted student subscribe token)
  */
 @Controller('sessions')
 export class MediaTokenController {
@@ -40,6 +48,23 @@ export class MediaTokenController {
     return this.mediaTokens.issueTeacherPublishToken({
       classroomSessionId,
       teacher: request.teacher,
+    });
+  }
+
+  @Post(':id/media-token/subscribe')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AdmittedParticipantGuard)
+  async issueStudentSubscribeToken(
+    @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
+    @Req() request: RequestWithParticipant,
+  ): Promise<SubscribeMediaTokenResponse> {
+    if (!request.admittedParticipant) {
+      throw new UnauthorizedException('Student classroom session required');
+    }
+
+    return this.mediaTokens.issueStudentSubscribeToken({
+      classroomSessionId,
+      participant: request.admittedParticipant,
     });
   }
 }

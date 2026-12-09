@@ -140,4 +140,126 @@ describe('MediaTokenService', () => {
       ).rejects.toThrow(ConflictException);
     },
   );
+
+  describe('issueStudentSubscribeToken', () => {
+    const PARTICIPANT_ID = '55555555-5555-4555-8555-555555555555';
+    const OTHER_CLASSROOM_ID = '66666666-6666-4666-8666-666666666666';
+
+    it('issues a subscribe-only LiveKit token bound to the active BroadcastSession room', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        classroomState: 'OPEN',
+        broadcasts: [
+          {
+            id: '44444444-4444-4444-8444-444444444444',
+            sfuRoomReference: 'room-cs101-live',
+          },
+        ],
+      });
+
+      const now = new Date('2026-12-08T08:00:00.000Z');
+      const result = await service.issueStudentSubscribeToken({
+        classroomSessionId: CLASSROOM_ID,
+        participant: {
+          participantId: PARTICIPANT_ID,
+          classroomSessionId: CLASSROOM_ID,
+          displayName: 'Student A',
+        },
+        now,
+      });
+
+      expect(result).toMatchObject({
+        livekitUrl: 'ws://localhost:7880',
+        roomName: 'room-cs101-live',
+        participantIdentity: `student:${PARTICIPANT_ID}`,
+        role: 'subscriber',
+        expiresAt: '2026-12-08T08:05:00.000Z',
+      });
+
+      const verifier = new TokenVerifier(
+        LIVEKIT_ENV.LIVEKIT_API_KEY,
+        LIVEKIT_ENV.LIVEKIT_API_SECRET,
+      );
+      const claims = await verifier.verify(result.token);
+      expect(claims.video?.room).toBe('room-cs101-live');
+      expect(claims.video?.roomJoin).toBe(true);
+      expect(claims.video?.canPublish).toBe(false);
+      expect(claims.video?.canSubscribe).toBe(true);
+      expect(claims.video?.canPublishData).toBe(false);
+    });
+
+    it('throws 403 when participant belongs to a different classroom', async () => {
+      await expect(
+        service.issueStudentSubscribeToken({
+          classroomSessionId: CLASSROOM_ID,
+          participant: {
+            participantId: PARTICIPANT_ID,
+            classroomSessionId: OTHER_CLASSROOM_ID,
+            displayName: 'Student A',
+          },
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws 404 when the classroom does not exist', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.issueStudentSubscribeToken({
+          classroomSessionId: CLASSROOM_ID,
+          participant: {
+            participantId: PARTICIPANT_ID,
+            classroomSessionId: CLASSROOM_ID,
+            displayName: 'Student A',
+          },
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it.each(['CREATED', 'ENDING', 'ENDED'])(
+      'throws 409 when classroom state is %s',
+      async (classroomState) => {
+        prisma.classroomSession.findUnique.mockResolvedValue({
+          id: CLASSROOM_ID,
+          classroomState,
+          broadcasts: [
+            {
+              id: '44444444-4444-4444-8444-444444444444',
+              sfuRoomReference: 'room-cs101-live',
+            },
+          ],
+        });
+
+        await expect(
+          service.issueStudentSubscribeToken({
+            classroomSessionId: CLASSROOM_ID,
+            participant: {
+              participantId: PARTICIPANT_ID,
+              classroomSessionId: CLASSROOM_ID,
+              displayName: 'Student A',
+            },
+          }),
+        ).rejects.toThrow(ConflictException);
+      },
+    );
+
+    it('throws 409 when there is no active BroadcastSession in an OPEN classroom', async () => {
+      prisma.classroomSession.findUnique.mockResolvedValue({
+        id: CLASSROOM_ID,
+        classroomState: 'OPEN',
+        broadcasts: [],
+      });
+
+      await expect(
+        service.issueStudentSubscribeToken({
+          classroomSessionId: CLASSROOM_ID,
+          participant: {
+            participantId: PARTICIPANT_ID,
+            classroomSessionId: CLASSROOM_ID,
+            displayName: 'Student A',
+          },
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
 });

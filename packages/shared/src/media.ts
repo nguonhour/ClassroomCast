@@ -1,10 +1,15 @@
-export type MediaTokenRole = 'publisher';
+export type MediaTokenRole = 'publisher' | 'subscriber';
 
-export interface PublishMediaTokenResponse {
+export interface MediaTokenResponse<
+  TRole extends MediaTokenRole = MediaTokenRole,
+> {
   token: string;
   livekitUrl: string;
   roomName: string;
   participantIdentity: string;
-  role: MediaTokenRole;
+  role: TRole;
   expiresAt: string;
 }
+
+export type PublishMediaTokenResponse = MediaTokenResponse<'publisher'>;
+export type SubscribeMediaTokenResponse = MediaTokenResponse<'subscriber'>;

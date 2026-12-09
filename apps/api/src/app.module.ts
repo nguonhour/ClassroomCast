@@ -9,6 +9,7 @@ import { ClassroomCodeService } from './modules/classroom/classroom-code.service
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { HealthService } from './health.service';
+import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
 import { LiveKitTokenService } from './modules/media/livekit-token.service';
 import { MediaTokenController } from './modules/media/media-token.controller';
 import { MediaTokenService } from './modules/media/media-token.service';
@@ -39,6 +40,11 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .min(60)
           .max(3600)
           .default(600),
+        LIVEKIT_SUBSCRIBE_TOKEN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(300),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
@@ -59,6 +65,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
   ],
   controllers: [AppController, MediaTokenController, StaffAuthController],
   providers: [
+    AdmittedParticipantGuard,
     StaffCredentialsService,
     StaffSessionsService,
     ClassroomCodeService,

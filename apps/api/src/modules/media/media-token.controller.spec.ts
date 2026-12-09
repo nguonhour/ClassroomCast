@@ -4,6 +4,10 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { TokenVerifier } from 'livekit-server-sdk';
 import { PrismaService } from '../../prisma.service';
+import {
+  AdmittedParticipantGuard,
+  type RequestWithParticipant,
+} from './admitted-participant.guard';
 import { LiveKitTokenService } from './livekit-token.service';
 import { MediaTokenController } from './media-token.controller';
 import { MediaTokenService } from './media-token.service';
@@ -14,6 +18,7 @@ import {
 
 const CLASSROOM_ID = '22222222-2222-4222-8222-222222222222';
 const TEACHER_ID = '11111111-1111-4111-8111-111111111111';
+const PARTICIPANT_ID = '55555555-5555-4555-8555-555555555555';
 
 const LIVEKIT_ENV = {
   LIVEKIT_URL: 'ws://localhost:7880',
@@ -38,6 +43,7 @@ describe('MediaTokenController', () => {
         MediaTokenService,
         LiveKitTokenService,
         TeacherSessionGuard,
+        AdmittedParticipantGuard,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: new ConfigService(LIVEKIT_ENV) },
       ],
@@ -94,5 +100,60 @@ describe('MediaTokenController', () => {
       'screen_share_audio',
       'microphone',
     ]);
+  });
+
+  it('protects issueStudentSubscribeToken with AdmittedParticipantGuard', () => {
+    const handler = Object.getOwnPropertyDescriptor(
+      MediaTokenController.prototype,
+      'issueStudentSubscribeToken',
+    )?.value as object;
+    const guards = Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[];
+
+    expect(guards).toContain(AdmittedParticipantGuard);
+  });
+
+  it('throws 401 if request.admittedParticipant is missing', async () => {
+    await expect(
+      controller.issueStudentSubscribeToken(
+        CLASSROOM_ID,
+        {} as RequestWithParticipant,
+      ),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('returns a verifiable subscribe-only LiveKit token for an admitted student', async () => {
+    prisma.classroomSession.findUnique.mockResolvedValue({
+      id: CLASSROOM_ID,
+      classroomState: 'OPEN',
+      broadcasts: [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          sfuRoomReference: 'room-cs101-live',
+        },
+      ],
+    });
+
+    const result = await controller.issueStudentSubscribeToken(CLASSROOM_ID, {
+      admittedParticipant: {
+        participantId: PARTICIPANT_ID,
+        classroomSessionId: CLASSROOM_ID,
+        displayName: 'Student A',
+      },
+    } as RequestWithParticipant);
+
+    expect(result.livekitUrl).toBe('ws://localhost:7880');
+    expect(result.roomName).toBe('room-cs101-live');
+    expect(result.participantIdentity).toBe(`student:${PARTICIPANT_ID}`);
+    expect(result.role).toBe('subscriber');
+
+    const verifier = new TokenVerifier(
+      LIVEKIT_ENV.LIVEKIT_API_KEY,
+      LIVEKIT_ENV.LIVEKIT_API_SECRET,
+    );
+    const claims = await verifier.verify(result.token);
+    expect(claims.video?.room).toBe('room-cs101-live');
+    expect(claims.video?.canPublish).toBe(false);
+    expect(claims.video?.canSubscribe).toBe(true);
+    expect(claims.video?.canPublishData).toBe(false);
   });
 });
