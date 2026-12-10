@@ -1,0 +1,58 @@
+# Member sprint tracker
+
+Status snapshot for 10 December 2026. Select a member and period to see their assignments, dependencies and evidence. Dates are roadmap windows. [Development roadmap](../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf) · [Update template](sprint-template.md)
+
+| Member | Preparation | Sprint 01 | Sprint 02 | Sprint 03 | Current evidence | Next action |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nguonhour | [8 tasks](nguonhour/preparation.md) | [49 tasks](nguonhour/sprint-01.md) | [28 tasks](nguonhour/sprint-02.md) | [18 tasks](nguonhour/sprint-03.md) | Staff login, logout, profile and guard tested locally. | Review T12.14, then implement T12.15 role authorization. |
+| Mengkong | [16 tasks](mengkorng/preparation.md) | [0 tasks](mengkorng/sprint-01.md) | [4 tasks](mengkorng/sprint-02.md) | [10 tasks](mengkorng/sprint-03.md) | Workspace, app scaffolds and Docker setup present. | Confirm HTTPS on fresh clients (T11.26) and join the shared two-viewer test (T13.90). |
+| Sengleang | [6 tasks](sengleang/preparation.md) | [31 tasks](sengleang/sprint-01.md) | [30 tasks](sengleang/sprint-02.md) | [13 tasks](sengleang/sprint-03.md) | Auth schema, join-code lifecycle, eligibility, seat allocation and the admission flow (T13.41–T13.45, T13.52) merged in #25; admission_requests, participant_sessions and media_grants merged in #26 (T13.36, T13.38, T13.75), not approved (CR-02); session persistence tests (T12.17) added. | Get a database owner decision on CR-02; T13.53 stays blocked until D02; raise D03 before T13.46–T13.49. |
+| Sengkea | [5 tasks](sengkea/preparation.md) | [31 tasks](sengkea/sprint-01.md) | [31 tasks](sengkea/sprint-02.md) | [28 tasks](sengkea/sprint-03.md) | Sprint 1 interface implementation awaits member evidence. | Start with the staff login screen (T12.20) and connect it to the login API (T12.22). |
+| Dyhengmesa | [10 tasks](dyhengmesa/preparation.md) | [11 tasks](dyhengmesa/sprint-01.md) | [35 tasks](dyhengmesa/sprint-02.md) | [16 tasks](dyhengmesa/sprint-03.md) | Media token APIs, stop and closure operations present. | Attach the closure test result (T13.86) and verify capture and subscription with two viewers (T13.90). |
+
+## Updating progress
+
+Each numbered link counts individual assignments. Shared tasks appear once below. The roadmap spells Mengkong’s name “Mengkong”; his folder uses the requested spelling `mengkorng/`.
+
+**Planned** means the roadmap assigns the work and this tracker has no verified update. Use **In progress** or **Blocked** when the owner supplies an update. **Implemented**, **Test added** and **Tested locally** identify the evidence available. Mark **Done** after review and owner acceptance, with a link to the change and its test or review result. A commit documents a contribution; the owner column follows the roadmap.
+
+Update the member task row and the dashboard together. Record blockers with the dependency and next action. At review, list any carry-over by task ID and destination sprint.
+
+## Shared preparation
+
+| Task | Shared deliverable | Status | Coordinator / evidence |
+| --- | --- | --- | --- |
+| T9.12 | Review traceability and obtain design decision | Planned | To confirm |
+| T11.20 | Verify local setup on each computer | Planned | To confirm |
+| T11.36 | Record spike evidence and blockers | Planned | To confirm |
+
+## Shared sprint-01
+
+| Task | Shared deliverable | Status | Coordinator / evidence |
+| --- | --- | --- | --- |
+| T11.38 | Estimate ready tasks | Planned | To confirm |
+| T13.90 | Test two viewers and safe closure | Planned | To confirm |
+| T14.01 | Run regression and demo | Planned | To confirm |
+| T14.04 | Retrospective | Planned | To confirm |
+
+## Shared sprint-02
+
+| Task | Shared deliverable | Status | Coordinator / evidence |
+| --- | --- | --- | --- |
+| T16.17 | Test removal and blocked reconnect denial | Planned | To confirm |
+| T16.98 | Test failure and lease conflicts | Planned | To confirm |
+| T17.11 | Run regression and fix blockers | Planned | To confirm |
+| T18.06 | Rehearse | Planned | To confirm |
+
+## Shared sprint-03
+
+| Task | Shared deliverable | Status | Coordinator / evidence |
+| --- | --- | --- | --- |
+| T20.15 | Test disconnect and reconnect | Planned | To confirm |
+| T20.38 | Test interrupted operations | Planned | To confirm |
+| T20.50 | Test expiry and emergency stop | Planned | To confirm |
+| T21.35 | Test WAN-disconnected operation | Planned | To confirm |
+| T21.36 | Run preliminary capacity test | Planned | To confirm |
+| T21.37 | Fix integration defects | Planned | To confirm |
+| T22.03 | Demonstrate lifecycle | Planned | To confirm |
+| T22.04 | Review defects | Planned | To confirm |

@@ -37,6 +37,31 @@ docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/do
 
 See [development architecture](docs/development/development-architecture.md) for environment responsibilities, service communication, logs, diagnostics, and operational details.
 
+## Run the Playwright staff-session test
+
+Run these commands from the project root (the folder containing `pnpm-lock.yaml`). Complete the dependency and environment setup in the quickstart above. In `apps/api/.env`, point `DATABASE_URL` at your local development database and set `STAFF_JWT_SECRET` to a key generated with `openssl rand -hex 32`.
+
+On first setup, prepare the database and install Chromium:
+
+```sh
+pnpm exec playwright install chromium
+```
+
+Keep PostgreSQL and Redis running. If `pnpm dev` is running for this project, stop it with Ctrl+C in its terminal. Playwright starts its own frontend on port 4173 and API on port 4200. The test creates and removes its own staff account.
+
+```sh
+pnpm test:e2e
+```
+
+To inspect the run afterward, record a trace and open it:
+
+```sh
+pnpm exec playwright test tests/e2e/auth.spec.ts --trace on
+pnpm exec playwright show-trace "$PWD"/test-results/*/trace.zip
+```
+
+In Trace Viewer, open **Network**. The test calls the API from Chromium. Expect login `200`, profile `200`, logout `204`, then profile `401`. The final response confirms that signing out removed access to the profile.
+
 ## Documentation
 
 The maintained documentation index is [docs/README.md](docs/README.md). Root `docs/` is the canonical location for actively maintained project documentation. The v1 and v2 folders are preserved historical sources; consult them for provenance, not as destinations for routine documentation updates.

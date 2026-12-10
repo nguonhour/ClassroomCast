@@ -52,7 +52,8 @@ BEGIN
     'auth_session_tokens', 'classroom_sessions', 'participants',
     'broadcast_sessions', 'policy_profiles', 'policy_versions',
     'enforcement_scopes', 'user_scope_grants', 'policy_leases',
-    'policy_operations', 'class_operations', 'audit_events']
+    'policy_operations', 'class_operations', 'audit_events',
+    'admission_requests', 'participant_sessions', 'media_grants']
   LOOP
     EXECUTE format('ALTER TABLE %I ALTER COLUMN id SET DEFAULT gen_random_uuid()', t);
   END LOOP;
@@ -177,6 +178,133 @@ SELECT pg_temp.expect_violation('participant admission state vocabulary',
 SELECT pg_temp.expect_violation('participant connection state vocabulary',
   $q$UPDATE participants SET connection_state = 'IDLE'$q$,
   'participant_connection_state_ck');
+
+-- admission requests (T13.36): one row per join request of a participant
+INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
+  ('00000000-0000-4000-8000-000000000302', '00000000-0000-4000-8000-000000000201', 'ref-2', 'ADMITTED', 'DISCONNECTED', now());
+SELECT pg_temp.expect_ok('admission request for a participant in the same classroom',
+  $q$INSERT INTO admission_requests (classroom_session_id, participant_id, display_name, request_state, requested_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302', 'Sokha Chan', 'PENDING', now())$q$);
+SELECT pg_temp.expect_violation('admission request participant must be in the same classroom',
+  $q$INSERT INTO admission_requests (classroom_session_id, participant_id, display_name, request_state, requested_at)
+     VALUES ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000302', 'Sokha Chan', 'PENDING', now())$q$,
+  'admission_request_class_participant_fk');
+SELECT pg_temp.expect_violation('admission request display name not blank',
+  $q$INSERT INTO admission_requests (classroom_session_id, participant_id, display_name, request_state, requested_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302', '   ', 'PENDING', now())$q$,
+  'admission_request_display_name_not_blank_ck');
+SELECT pg_temp.expect_violation('admission request decider needs a decision time',
+  $q$UPDATE admission_requests SET decided_by = '00000000-0000-4000-8000-000000000002'
+     WHERE participant_id = '00000000-0000-4000-8000-000000000302'$q$,
+  'admission_request_decision_pair_ck');
+SELECT pg_temp.expect_ok('teacher decision recorded on the request',
+  $q$UPDATE admission_requests SET request_state = 'ADMITTED', decided_at = now(),
+       decided_by = '00000000-0000-4000-8000-000000000002'
+     WHERE participant_id = '00000000-0000-4000-8000-000000000302'$q$);
+SELECT pg_temp.expect_ok('automatic decision has no decider',
+  $q$INSERT INTO admission_requests (classroom_session_id, participant_id, display_name, request_state, requested_at, decided_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302', 'Sokha Chan', 'ADMITTED', now(), now())$q$);
+SELECT pg_temp.expect_violation('admission request decider must be a user',
+  $q$UPDATE admission_requests SET decided_by = '00000000-0000-4000-8000-000000000099'
+     WHERE participant_id = '00000000-0000-4000-8000-000000000302' AND decided_by IS NOT NULL$q$,
+  'admission_request_decided_by_fk');
+
+-- participant sessions (T13.38): one row per admitted student session
+SELECT pg_temp.expect_ok('open session for a participant in the same classroom',
+  $q$INSERT INTO participant_sessions (classroom_session_id, participant_id, started_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302', now())$q$);
+SELECT pg_temp.expect_violation('session participant must be in the same classroom',
+  $q$INSERT INTO participant_sessions (classroom_session_id, participant_id, started_at)
+     VALUES ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000302', now())$q$,
+  'participant_session_class_participant_fk');
+SELECT pg_temp.expect_violation('session cannot end before it starts',
+  $q$UPDATE participant_sessions SET ended_at = started_at - interval '1 second'
+     WHERE participant_id = '00000000-0000-4000-8000-000000000302'$q$,
+  'participant_session_time_order_ck');
+SELECT pg_temp.expect_ok('session ends',
+  $q$UPDATE participant_sessions SET last_seen_at = started_at, ended_at = started_at
+     WHERE participant_id = '00000000-0000-4000-8000-000000000302'$q$);
+SELECT pg_temp.expect_violation('cannot delete participant with admission requests',
+  $q$DELETE FROM participant_sessions WHERE participant_id = '00000000-0000-4000-8000-000000000302';
+     DELETE FROM participants WHERE id = '00000000-0000-4000-8000-000000000302'$q$,
+  'admission_request_class_participant_fk');
+INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
+  ('00000000-0000-4000-8000-000000000303', '00000000-0000-4000-8000-000000000201', 'ref-3', 'ADMITTED', 'CONNECTED', now());
+INSERT INTO participant_sessions (classroom_session_id, participant_id, started_at) VALUES
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000303', now());
+SELECT pg_temp.expect_violation('cannot delete participant with sessions',
+  $q$DELETE FROM participants WHERE id = '00000000-0000-4000-8000-000000000303'$q$,
+  'participant_session_class_participant_fk');
+
+-- media grants (T13.75): one row per media permission for one broadcast
+INSERT INTO broadcast_sessions (id, classroom_session_id, sfu_room_reference, broadcast_state, publication_version) VALUES
+  ('00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000202', 'room-2', 'STARTING', 1);
+SELECT pg_temp.expect_ok('student subscribe grant',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, participant_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000301',
+             'SUBSCRIBE', 'student:00000000-0000-4000-8000-000000000301', now(), now() + interval '10 minutes')$q$);
+SELECT pg_temp.expect_ok('teacher publish grant',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000002',
+             'PUBLISH', 'teacher:00000000-0000-4000-8000-000000000002', now(), now() + interval '10 minutes')$q$);
+SELECT pg_temp.expect_violation('students can only subscribe',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, participant_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000301',
+             'PUBLISH', 'student:x', now(), now() + interval '10 minutes')$q$,
+  'media_grant_student_subscribe_only_ck');
+SELECT pg_temp.expect_violation('media permission vocabulary',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000002',
+             'ADMIN', 'teacher:x', now(), now() + interval '10 minutes')$q$,
+  'media_grant_permission_ck');
+SELECT pg_temp.expect_violation('grant has a student or a teacher, not both',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, participant_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000301',
+             '00000000-0000-4000-8000-000000000002', 'SUBSCRIBE', 'student:x', now(), now() + interval '10 minutes')$q$,
+  'media_grant_grantee_xor_ck');
+SELECT pg_temp.expect_violation('grant needs a student or a teacher',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401',
+             'SUBSCRIBE', 'nobody', now(), now() + interval '10 minutes')$q$,
+  'media_grant_grantee_xor_ck');
+SELECT pg_temp.expect_violation('grant broadcast must be in the same classroom',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000002',
+             'PUBLISH', 'teacher:x', now(), now() + interval '10 minutes')$q$,
+  'media_grant_class_broadcast_fk');
+SELECT pg_temp.expect_violation('grant student must be in the same classroom',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, participant_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000301',
+             'SUBSCRIBE', 'student:x', now(), now() + interval '10 minutes')$q$,
+  'media_grant_class_participant_fk');
+SELECT pg_temp.expect_violation('grant teacher must be a user',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000099',
+             'PUBLISH', 'teacher:x', now(), now() + interval '10 minutes')$q$,
+  'media_grant_teacher_fk');
+SELECT pg_temp.expect_violation('grant SFU identity not blank',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000002',
+             'PUBLISH', ' ', now(), now() + interval '10 minutes')$q$,
+  'media_grant_sfu_identity_not_blank_ck');
+SELECT pg_temp.expect_violation('grant expires after it is issued',
+  $q$INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000002',
+             'PUBLISH', 'teacher:x', now(), now())$q$,
+  'media_grant_expiry_after_issue_ck');
+SELECT pg_temp.expect_violation('grant cannot be revoked before it is issued',
+  $q$UPDATE media_grants SET revoked_at = issued_at - interval '1 second'
+     WHERE participant_id = '00000000-0000-4000-8000-000000000301'$q$,
+  'media_grant_revocation_time_ck');
+SELECT pg_temp.expect_ok('revoke a grant',
+  $q$UPDATE media_grants SET revoked_at = issued_at
+     WHERE participant_id = '00000000-0000-4000-8000-000000000301'$q$);
+INSERT INTO media_grants (classroom_session_id, broadcast_session_id, teacher_id, permission, sfu_identity, issued_at, expires_at) VALUES
+  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000002',
+   'PUBLISH', 'teacher:00000000-0000-4000-8000-000000000002', now(), now() + interval '10 minutes');
+SELECT pg_temp.expect_violation('cannot delete broadcast with grants',
+  $q$DELETE FROM broadcast_sessions WHERE id = '00000000-0000-4000-8000-000000000402'$q$,
+  'media_grant_class_broadcast_fk');
 
 -- class operations: target rules
 SELECT pg_temp.expect_ok('classroom-wide operation (no target)',

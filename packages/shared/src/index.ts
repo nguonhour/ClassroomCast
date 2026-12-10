@@ -41,3 +41,6 @@ export interface ApiErrorResponse {
   message?: string | string[];
   statusCode?: number;
 }
+
+export * from './media.js';
+export * from './admission.js';

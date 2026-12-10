@@ -3,12 +3,30 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import Joi from 'joi';
 import { AppController } from './app.controller';
+import { StaffAuthGuard } from './modules/auth/staff-auth.guard';
 import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
 import { StaffSessionsService } from './modules/auth/staff-sessions.service';
+import { AdmissionApprovalService } from './modules/classroom/admission-approval.service';
 import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
+import { ParticipantActionController } from './modules/classroom/participant-action.controller';
+import { PendingRequestService } from './modules/classroom/pending-request.service';
+import { SeatAllocationService } from './modules/classroom/seat-allocation.service';
+import { StudentJoinService } from './modules/classroom/student-join.service';
 import { HealthService } from './health.service';
+import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
+import { BroadcastController } from './modules/media/broadcast.controller';
+import { BroadcastService } from './modules/media/broadcast.service';
+import { LiveKitRoomService } from './modules/media/livekit-room.service';
+import { LiveKitTokenService } from './modules/media/livekit-token.service';
+import { MediaClosureController } from './modules/media/media-closure.controller';
+import { MediaClosureService } from './modules/media/media-closure.service';
+import { MediaTokenController } from './modules/media/media-token.controller';
+import { MediaTokenService } from './modules/media/media-token.service';
+import { StudentStreamController } from './modules/media/student-stream.controller';
+import { StudentStreamService } from './modules/media/student-stream.service';
+import { TeacherSessionGuard } from './modules/media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 
@@ -30,6 +48,16 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .required(),
         LIVEKIT_API_KEY: Joi.string().required(),
         LIVEKIT_API_SECRET: Joi.string().required(),
+        LIVEKIT_PUBLISH_TOKEN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(600),
+        LIVEKIT_SUBSCRIBE_TOKEN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(300),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
@@ -48,16 +76,37 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
       }),
     }),
   ],
-  controllers: [AppController, StaffAuthController],
+  controllers: [
+    AppController,
+    BroadcastController,
+    MediaClosureController,
+    MediaTokenController,
+    ParticipantActionController,
+    StaffAuthController,
+    StudentStreamController,
+  ],
   providers: [
+    AdmissionApprovalService,
+    AdmittedParticipantGuard,
+    BroadcastService,
+    StaffAuthGuard,
     StaffCredentialsService,
     StaffSessionsService,
     ClassroomCodeService,
     HealthService,
     JoinCodeService,
     JoinEligibilityService,
+    LiveKitRoomService,
+    LiveKitTokenService,
+    MediaClosureService,
+    MediaTokenService,
+    PendingRequestService,
     PrismaService,
     RedisService,
+    SeatAllocationService,
+    StudentJoinService,
+    StudentStreamService,
+    TeacherSessionGuard,
   ],
 })
 export class AppModule {}

@@ -30,6 +30,8 @@ Before changing a feature, consult its canonical document in `docs/` and update 
 
 ## Documentation areas
 
+- [Member sprint tracker](sprints/README.md) — preparation, sprint assignments, progress evidence and next actions.
+
 - [Project](project/README.md) — project purpose, scope, objectives, feasibility, risks, and milestones.
 - [Requirements](requirements/README.md) — requirement registers, roles, business rules, and use cases.
 - [Architecture](architecture/README.md) — proposed product system, workflows, APIs, security, infrastructure, and UI/UX.

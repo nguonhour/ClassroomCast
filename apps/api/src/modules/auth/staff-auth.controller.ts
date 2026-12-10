@@ -8,12 +8,31 @@ import {
   Headers,
   HttpCode,
   Post,
+  Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBody,
+  ApiOkResponse,
+  ApiBadRequestResponse,
+  ApiUnauthorizedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiCookieAuth,
+} from '@nestjs/swagger';
+import {
+  StaffProfileDoc,
+  StaffLoginDoc,
+  errorBody,
+} from './staff-auth.openapi';
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
+import { StaffAuthGuard, type StaffRequest } from './staff-auth.guard';
 import { StaffCredentialsService } from './staff-credentials.service';
 import { StaffSessionsService } from './staff-sessions.service';
 
@@ -27,6 +46,7 @@ const accessCookie: CookieOptions = {
 };
 const refreshCookie: CookieOptions = { ...accessCookie, path: '/api/auth' };
 
+@ApiTags('Staff authentication')
 @Controller('auth')
 export class StaffAuthController {
   constructor(
@@ -37,14 +57,45 @@ export class StaffAuthController {
   ) {}
 
   private checkOrigin(origin?: string, fetchSite?: string) {
+    // Swagger UI is served by the local API in development.
+    const docsOrigin =
+      this.config.get<string>('NODE_ENV') === 'development'
+        ? `http://localhost:${this.config.getOrThrow<number>('PORT')}`
+        : undefined;
     if (
       fetchSite === 'cross-site' ||
-      (origin && origin !== this.config.getOrThrow<string>('WEB_ORIGIN'))
+      (origin &&
+        origin !== this.config.getOrThrow<string>('WEB_ORIGIN') &&
+        origin !== docsOrigin)
     ) {
       throw new ForbiddenException({ code: 'ACCESS_DENIED' });
     }
   }
 
+  @ApiOperation({ summary: 'Sign in with a staff account' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['username', 'password'],
+      properties: {
+        username: { type: 'string', minLength: 1, example: 'teacher' },
+        password: {
+          type: 'string',
+          format: 'password',
+          writeOnly: true,
+          minLength: 1,
+        },
+      },
+    },
+  })
+  @ApiOkResponse({
+    type: StaffLoginDoc,
+    description:
+      'Sets Secure, HttpOnly, SameSite=Strict cookies: staff_access for 15 minutes and staff_refresh for the eight-hour session.',
+  })
+  @ApiBadRequestResponse({ schema: errorBody('INVALID_REQUEST') })
+  @ApiUnauthorizedResponse({ schema: errorBody('INVALID_CREDENTIALS') })
+  @ApiForbiddenResponse({ schema: errorBody('ACCESS_DENIED') })
   @Post('login')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -97,6 +148,13 @@ export class StaffAuthController {
     return { ...profile, expiresAt };
   }
 
+  @ApiOperation({ summary: 'Sign out the current device' })
+  @ApiCookieAuth('staff_refresh')
+  @ApiNoContentResponse({
+    description: 'Revokes this session and clears both cookies.',
+  })
+  @ApiUnauthorizedResponse({ schema: errorBody('SESSION_EXPIRED') })
+  @ApiForbiddenResponse({ schema: errorBody('ACCESS_DENIED') })
   @Post('logout')
   @HttpCode(204)
   async logout(
@@ -116,25 +174,14 @@ export class StaffAuthController {
     res.clearCookie('staff_refresh', refreshCookie);
   }
 
+  @ApiOperation({ summary: 'Read the signed-in staff profile' })
+  @ApiCookieAuth('staff_access')
+  @ApiOkResponse({ type: StaffProfileDoc })
+  @ApiUnauthorizedResponse({ schema: errorBody('SESSION_EXPIRED') })
   @Get('me')
+  @UseGuards(StaffAuthGuard)
   @Header('Cache-Control', 'no-store')
-  async me(@Headers('cookie') cookies: string | undefined) {
-    const token = cookies?.match(/(?:^|;\s*)staff_access=([^;]+)/)?.[1];
-    if (!token) {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
-    }
-
-    let claims: { sub?: string; sid?: string };
-    try {
-      claims = await this.jwt.verifyAsync(token, { algorithms: ['HS256'] });
-    } catch {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
-    }
-
-    if (typeof claims.sub !== 'string' || typeof claims.sid !== 'string') {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
-    }
-
-    return this.sessions.currentUser(claims.sub, claims.sid);
+  me(@Req() request: StaffRequest) {
+    return request.user;
   }
 }
