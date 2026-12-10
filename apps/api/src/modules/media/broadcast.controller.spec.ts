@@ -16,6 +16,7 @@ describe('BroadcastController', () => {
   let controller: BroadcastController;
   let broadcasts: {
     applyAction: jest.Mock;
+    stopBroadcast: jest.Mock;
     getBroadcastStatus: jest.Mock;
     verifyBroadcastPublication: jest.Mock;
   };
@@ -23,6 +24,7 @@ describe('BroadcastController', () => {
   beforeEach(async () => {
     broadcasts = {
       applyAction: jest.fn(),
+      stopBroadcast: jest.fn(),
       getBroadcastStatus: jest.fn(),
       verifyBroadcastPublication: jest.fn(),
     };
@@ -39,29 +41,21 @@ describe('BroadcastController', () => {
     controller = moduleRef.get(BroadcastController);
   });
 
-  it('protects applyBroadcastAction, getBroadcastStatus, and verifyBroadcastPublication with TeacherSessionGuard', () => {
-    const actionHandler = Object.getOwnPropertyDescriptor(
-      BroadcastController.prototype,
+  it('protects all broadcast endpoints with TeacherSessionGuard', () => {
+    for (const method of [
       'applyBroadcastAction',
-    )?.value as object;
-    const statusHandler = Object.getOwnPropertyDescriptor(
-      BroadcastController.prototype,
+      'stopBroadcast',
       'getBroadcastStatus',
-    )?.value as object;
-    const verifyHandler = Object.getOwnPropertyDescriptor(
-      BroadcastController.prototype,
       'verifyBroadcastPublication',
-    )?.value as object;
-
-    expect(Reflect.getMetadata(GUARDS_METADATA, actionHandler)).toContain(
-      TeacherSessionGuard,
-    );
-    expect(Reflect.getMetadata(GUARDS_METADATA, statusHandler)).toContain(
-      TeacherSessionGuard,
-    );
-    expect(Reflect.getMetadata(GUARDS_METADATA, verifyHandler)).toContain(
-      TeacherSessionGuard,
-    );
+    ] as const) {
+      const handler = Object.getOwnPropertyDescriptor(
+        BroadcastController.prototype,
+        method,
+      )?.value as object;
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
+        TeacherSessionGuard,
+      );
+    }
   });
 
   it('throws 401 when request.teacher is missing', async () => {
@@ -75,6 +69,14 @@ describe('BroadcastController', () => {
 
     await expect(
       controller.getBroadcastStatus(CLASSROOM_ID, {} as RequestWithTeacher),
+    ).rejects.toThrow(UnauthorizedException);
+
+    await expect(
+      controller.stopBroadcast(
+        CLASSROOM_ID,
+        { operationId: 'op-stop-1' },
+        {} as RequestWithTeacher,
+      ),
     ).rejects.toThrow(UnauthorizedException);
 
     await expect(
@@ -118,6 +120,22 @@ describe('BroadcastController', () => {
           action: 'PAUSE_BROADCAST',
           expectedVersion: -1,
         },
+        req,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      controller.stopBroadcast(CLASSROOM_ID, null, req),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      controller.stopBroadcast(CLASSROOM_ID, { operationId: '' }, req),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      controller.stopBroadcast(
+        CLASSROOM_ID,
+        { operationId: 'op-stop-1', expectedVersion: 0 },
         req,
       ),
     ).rejects.toThrow(BadRequestException);
@@ -173,5 +191,26 @@ describe('BroadcastController', () => {
     await expect(
       controller.verifyBroadcastPublication(CLASSROOM_ID, req),
     ).resolves.toBe(mockVerifyResponse);
+
+    const mockStopResponse = {
+      idempotentReplay: false,
+      broadcast: { broadcastState: 'STOPPED', publicationVersion: 2 },
+    };
+    broadcasts.stopBroadcast.mockResolvedValue(mockStopResponse);
+
+    await expect(
+      controller.stopBroadcast(
+        CLASSROOM_ID,
+        { operationId: 'op-stop-1', expectedVersion: 1 },
+        req,
+      ),
+    ).resolves.toBe(mockStopResponse);
+
+    expect(broadcasts.stopBroadcast).toHaveBeenCalledWith({
+      classroomSessionId: CLASSROOM_ID,
+      teacher,
+      operationId: 'op-stop-1',
+      expectedVersion: 1,
+    });
   });
 });

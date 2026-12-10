@@ -82,12 +82,47 @@ function parseActionBody(body: unknown): ParsedBroadcastActionBody {
   };
 }
 
+interface ParsedStopBroadcastBody {
+  operationId: string;
+  expectedVersion?: number;
+}
+
+function parseStopBody(body: unknown): ParsedStopBroadcastBody {
+  if (!body || typeof body !== 'object') {
+    throw new BadRequestException('Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  const operationId = record.operationId;
+  if (typeof operationId !== 'string' || !operationId.trim()) {
+    throw new BadRequestException('operationId must be a non-empty string');
+  }
+
+  let expectedVersion: number | undefined;
+  if (record.expectedVersion !== undefined) {
+    if (
+      typeof record.expectedVersion !== 'number' ||
+      !Number.isInteger(record.expectedVersion) ||
+      record.expectedVersion < 1
+    ) {
+      throw new BadRequestException(
+        'expectedVersion must be a positive integer',
+      );
+    }
+    expectedVersion = record.expectedVersion;
+  }
+
+  return { operationId, expectedVersion };
+}
+
 /**
  * Controls and reads teacher screen/audio broadcast state for a classroom.
  *
  * Canonical routes from docs/architecture/05-api-design.md:
  * - `POST /api/sessions/:id/actions` (start, pause, resume, stop broadcast)
+ * - `POST /api/sessions/:id/broadcast/stop` (F07 verified stop broadcast)
  * - `GET /api/sessions/:id/broadcast` (current active broadcast status)
+ * - `GET /api/sessions/:id/broadcast/verify` (LiveKit SFU publication check)
  */
 @Controller('sessions')
 export class BroadcastController {
@@ -113,6 +148,27 @@ export class BroadcastController {
       action: parsed.action,
       expectedVersion: parsed.expectedVersion,
       publicationReference: parsed.publicationReference,
+    });
+  }
+
+  @Post(':id/broadcast/stop')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(TeacherSessionGuard)
+  async stopBroadcast(
+    @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
+    @Body() body: unknown,
+    @Req() request: RequestWithTeacher,
+  ): Promise<BroadcastActionResponse> {
+    if (!request.teacher) {
+      throw new UnauthorizedException('Teacher login required');
+    }
+
+    const parsed = parseStopBody(body);
+    return this.broadcasts.stopBroadcast({
+      classroomSessionId,
+      teacher: request.teacher,
+      operationId: parsed.operationId,
+      expectedVersion: parsed.expectedVersion,
     });
   }
 

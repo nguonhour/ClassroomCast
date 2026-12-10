@@ -17,13 +17,19 @@ export type SubscribeMediaTokenResponse = MediaTokenResponse<'subscriber'>;
 export type BroadcastAction =
   'START_BROADCAST' | 'PAUSE_BROADCAST' | 'RESUME_BROADCAST' | 'STOP_BROADCAST';
 
-export type BroadcastState = 'BROADCASTING' | 'PAUSED' | 'STOPPED';
+export type BroadcastState =
+  'BROADCASTING' | 'PAUSED' | 'STOPPED' | 'UNRESOLVED';
 
 export interface BroadcastActionRequest {
   operationId: string;
   action: BroadcastAction;
   expectedVersion?: number;
   publicationReference?: string;
+}
+
+export interface StopBroadcastRequest {
+  operationId: string;
+  expectedVersion?: number;
 }
 
 export interface BroadcastSummary {
