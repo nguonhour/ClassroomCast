@@ -158,15 +158,28 @@ describe('Local landing and staff auth flow', () => {
       roles: ['TCH'],
     };
 
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse({ code: 'SESSION_EXPIRED' }, 401))
-      .mockResolvedValueOnce(
-        jsonResponse({
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) {
+        return jsonResponse({ code: 'SESSION_EXPIRED' }, 401);
+      }
+      if (url.endsWith('/auth/login')) {
+        return jsonResponse({
           ...teacherProfile,
           expiresAt: '2026-12-11T00:00:00.000Z',
-        }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+        });
+      }
+      if (url.endsWith('/auth/logout')) {
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith('/health')) {
+        return jsonResponse({
+          status: 'ok',
+          checks: { database: 'up', redis: 'up', livekit: 'up' },
+        });
+      }
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
 
     renderAppAt('/login');
 
@@ -175,7 +188,7 @@ describe('Local landing and staff auth flow', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'My classes' }),
+      await screen.findByRole('heading', { name: 'Welcome, Dev Teacher' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Dev Teacher')).toBeInTheDocument();
 
