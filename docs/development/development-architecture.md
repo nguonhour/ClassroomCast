@@ -18,6 +18,10 @@ Use Node.js 22.12 or later and pnpm 10.34.9, pinned by the root `package.json`. 
 
 ## Service communication
 
+With `pnpm dev`, open [Swagger UI](http://localhost:4000/api/docs) or download the [OpenAPI JSON](http://localhost:4000/api/docs-json). The development API serves the UI assets locally. The catalogue covers health, staff login, logout, and the current profile. To try staff operations, execute login with your local seeded account, then run the profile or logout request in the same browser.
+
+The [MVP API design](../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pdf) describes the wider contract, including classroom management, admission, attendance, broadcast, network policy, and Socket.IO events. It proposes `/api/v1` and response envelopes. The local HTTP implementation currently uses `/api` and returns the payload directly. Swagger reflects the running API.
+
 ```mermaid
 flowchart LR
   WEB["React/Vite on Ubuntu"] -->|"HTTP localhost:4000"| API["NestJS on Ubuntu"]

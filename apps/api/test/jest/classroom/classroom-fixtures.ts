@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { JoinCodeService } from '../src/modules/classroom/join-code.service';
-import { PrismaService } from '../src/prisma.service';
+import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { PrismaService } from '../../../src/prisma.service';
 
 // Rows for database tests. Every row hangs off throwaway teachers and
 // scopes, so cleanup() removes everything a test file created.
