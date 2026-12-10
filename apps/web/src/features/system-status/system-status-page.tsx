@@ -201,19 +201,10 @@ export function SystemStatusPage() {
 
       <Card variant="quiet">
         <CardHeader>
-          <p className="text-xs font-semibold tracking-[0.06em] text-ink-3 uppercase">
-            {en.home.nextStepsEyebrow}
-          </p>
-          <CardTitle>{en.home.nextStepsTitle}</CardTitle>
-          <CardDescription>{en.home.nextStepsNote}</CardDescription>
+          <CardTitle>{en.home.capacityNoteTitle}</CardTitle>
+          <CardDescription>{en.home.capacityNoteBody}</CardDescription>
         </CardHeader>
-        <CardContent className="pt-3">
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-ink-2">
-            <li>{en.home.nextSteps.auth}</li>
-            <li>{en.home.nextSteps.classrooms}</li>
-            <li>{en.home.nextSteps.waitingRoom}</li>
-          </ul>
-        </CardContent>
+        <CardContent className="pt-2" />
       </Card>
     </div>
   );

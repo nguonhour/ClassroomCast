@@ -1,72 +1,61 @@
-import {
-  Activity,
-  History,
-  LayoutGrid,
-  Radio,
-  Shield,
-  Users,
-} from 'lucide-react';
 import { Route, Routes } from 'react-router';
+import { AccessDeniedPage } from '@/features/auth/access-denied-page';
+import { LoginPage } from '@/features/auth/login-page';
+import { PortalSelectPage } from '@/features/auth/portal-select-page';
+import { ProtectedRoute } from '@/features/auth/protected-route';
+import {
+  NetPortalLayout,
+  PortalWorkspacePlaceholder,
+  SysPortalLayout,
+  TeacherPortalLayout,
+} from '@/features/auth/role-layouts';
+import { GuestJoinPage } from '@/features/landing/guest-join-page';
+import { GuestLandingPage } from '@/features/landing/guest-landing-page';
 import { NotFoundPage } from '@/features/not-found/not-found-page';
 import { SystemStatusPage } from '@/features/system-status/system-status-page';
-import { en } from '@/shared/i18n/en';
-import { AppShell, type AppNavItem } from '@/shared/layout/app-shell';
-
-const STAFF_NAV_ITEMS: readonly AppNavItem[] = [
-  {
-    to: '/',
-    label: en.nav.systemStatus,
-    icon: Activity,
-    end: true,
-  },
-  {
-    to: '/classes',
-    label: en.nav.myClasses,
-    icon: LayoutGrid,
-    badge: en.nav.comingSoonBadge,
-    disabled: true,
-  },
-  {
-    to: '/live',
-    label: en.nav.liveClass,
-    icon: Radio,
-    badge: en.nav.comingSoonBadge,
-    disabled: true,
-  },
-  {
-    to: '/participants',
-    label: en.nav.participants,
-    icon: Users,
-    badge: en.nav.comingSoonBadge,
-    disabled: true,
-  },
-  {
-    to: '/restrictions',
-    label: en.nav.websiteRestrictions,
-    icon: Shield,
-    badge: en.nav.comingSoonBadge,
-    disabled: true,
-  },
-  {
-    to: '/history',
-    label: en.nav.classHistory,
-    icon: History,
-    badge: en.nav.comingSoonBadge,
-    disabled: true,
-  },
-];
-
-function StaffLayout() {
-  return <AppShell navItems={STAFF_NAV_ITEMS} />;
-}
 
 export function AppRouter() {
   return (
     <Routes>
-      <Route element={<StaffLayout />}>
-        <Route element={<SystemStatusPage />} index />
-        <Route element={<NotFoundPage />} path="*" />
+      {/* Public local network entry routes (UI01, /join, UI02) */}
+      <Route element={<GuestLandingPage />} path="/" />
+      <Route element={<GuestJoinPage />} path="/join" />
+      <Route element={<LoginPage />} path="/login" />
+
+      {/* Authenticated staff routes without a specific portal role */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<PortalSelectPage />} path="/portal" />
+        <Route element={<AccessDeniedPage />} path="/access-denied" />
       </Route>
+
+      {/* Teacher portal (TCH) */}
+      <Route element={<ProtectedRoute allowedRoles={['TCH']} />}>
+        <Route element={<TeacherPortalLayout />} path="/teacher">
+          <Route
+            element={<PortalWorkspacePlaceholder portal="teacher" />}
+            index
+          />
+          <Route element={<SystemStatusPage />} path="status" />
+        </Route>
+      </Route>
+
+      {/* System administrator portal (SYS) */}
+      <Route element={<ProtectedRoute allowedRoles={['SYS']} />}>
+        <Route element={<SysPortalLayout />} path="/sys">
+          <Route element={<PortalWorkspacePlaceholder portal="sys" />} index />
+          <Route element={<SystemStatusPage />} path="status" />
+        </Route>
+      </Route>
+
+      {/* Network administrator portal (NET) */}
+      <Route element={<ProtectedRoute allowedRoles={['NET']} />}>
+        <Route element={<NetPortalLayout />} path="/net">
+          <Route element={<PortalWorkspacePlaceholder portal="net" />} index />
+          <Route element={<SystemStatusPage />} path="diagnostics" />
+        </Route>
+      </Route>
+
+      <Route element={<NotFoundPage />} path="*" />
     </Routes>
   );
 }

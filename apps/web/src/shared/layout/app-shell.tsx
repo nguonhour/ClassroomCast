@@ -1,4 +1,11 @@
-import { LogOut, Menu, Radio, X, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  LogOut,
+  Menu,
+  Radio,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { en } from '@/shared/i18n/en';
@@ -20,13 +27,29 @@ export interface AppShellUser {
   roleLabel: string;
 }
 
+export interface AppShellPortalBadge {
+  code: string;
+  label: string;
+  tone: 'indigo' | 'warning' | 'info';
+}
+
 export interface AppShellProps {
   navItems: readonly AppNavItem[];
   navLabel?: string;
+  homeTo?: string;
+  portalBadge?: AppShellPortalBadge;
   user?: AppShellUser;
+  switchPortalTo?: string;
   onSignOut?: () => void;
+  signingOut?: boolean;
   children?: ReactNode;
 }
+
+const PORTAL_BADGE_TONES: Record<AppShellPortalBadge['tone'], string> = {
+  indigo: 'bg-indigo text-white',
+  warning: 'bg-warning text-white',
+  info: 'bg-info text-white',
+};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -43,7 +66,8 @@ function getLocalHostLabel(): string {
 }
 
 /**
- * Shared staff layout matching TeacherHome.dc.html and Components.dc.html:
+ * Shared staff layout matching TeacherHome.dc.html, SysHome.dc.html,
+ * AdminEnforcement.dc.html, and Components.dc.html:
  * - 6px decorative silk band across the top
  * - 248px sidebar on desktop; collapses to a top bar + menu button below 768px
  * - Fluid main content area with 40px horizontal padding on desktop
@@ -51,8 +75,12 @@ function getLocalHostLabel(): string {
 export function AppShell({
   navItems,
   navLabel = en.nav.teacherLabel,
+  homeTo = '/',
+  portalBadge,
   user,
+  switchPortalTo,
   onSignOut,
+  signingOut = false,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -142,7 +170,7 @@ export function AppShell({
         <Link
           className="flex min-h-[44px] items-center gap-2.5 text-ink no-underline"
           onClick={closeMobileMenu}
-          to="/"
+          to={homeTo}
         >
           <span
             aria-hidden="true"
@@ -182,7 +210,7 @@ export function AppShell({
         >
           {renderNavLinks(closeMobileMenu)}
 
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-sand pt-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sand pt-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 aria-hidden="true"
@@ -200,30 +228,47 @@ export function AppShell({
               </div>
             </div>
 
-            {onSignOut && (
-              <Button
-                onClick={() => {
-                  closeMobileMenu();
-                  onSignOut();
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                <LogOut aria-hidden="true" className="size-4" strokeWidth={2} />
-                {en.nav.signOut}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {switchPortalTo && (
+                <Button asChild size="sm" variant="secondary">
+                  <Link onClick={closeMobileMenu} to={switchPortalTo}>
+                    {en.nav.switchPortal}
+                  </Link>
+                </Button>
+              )}
+
+              {onSignOut && (
+                <Button
+                  loading={signingOut}
+                  onClick={() => {
+                    closeMobileMenu();
+                    onSignOut();
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  {!signingOut && (
+                    <LogOut
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={2}
+                    />
+                  )}
+                  {signingOut ? en.nav.signingOut : en.nav.signOut}
+                </Button>
+              )}
+            </div>
           </div>
         </nav>
       )}
 
       <div className="flex min-w-0 flex-1">
-        {/* Desktop 248px sidebar (TeacherHome.dc.html) */}
+        {/* Desktop 248px sidebar */}
         <aside className="hidden w-[248px] shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
           <div className="px-3 pb-4">
             <Link
               className="flex items-center gap-2.5 text-ink no-underline"
-              to="/"
+              to={homeTo}
             >
               <span
                 aria-hidden="true"
@@ -235,9 +280,26 @@ export function AppShell({
                 {en.brand.name}
               </span>
             </Link>
-            <p className="mt-1 truncate font-mono text-xs text-ink-3">
-              {hostLabel}
-            </p>
+
+            {portalBadge ? (
+              <div className="mt-2 flex items-center gap-2">
+                <span
+                  className={cn(
+                    'rounded-[5px] px-1.5 py-0.5 font-mono text-xs font-bold',
+                    PORTAL_BADGE_TONES[portalBadge.tone],
+                  )}
+                >
+                  {portalBadge.code}
+                </span>
+                <span className="truncate text-xs text-ink-2">
+                  {portalBadge.label}
+                </span>
+              </div>
+            ) : (
+              <p className="mt-1 truncate font-mono text-xs text-ink-3">
+                {hostLabel}
+              </p>
+            )}
           </div>
 
           <nav aria-label={navLabel} className="flex-1">
@@ -262,9 +324,24 @@ export function AppShell({
               </div>
             </div>
 
+            {switchPortalTo && (
+              <Link
+                className="flex min-h-[44px] items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-ink-2 no-underline transition-colors hover:bg-sand hover:text-ink"
+                to={switchPortalTo}
+              >
+                <ArrowLeftRight
+                  aria-hidden="true"
+                  className="size-[18px] shrink-0"
+                  strokeWidth={2}
+                />
+                {en.nav.switchPortal}
+              </Link>
+            )}
+
             {onSignOut && (
               <button
-                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-sand hover:text-ink"
+                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-sand hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3"
+                disabled={signingOut}
                 onClick={onSignOut}
                 type="button"
               >
@@ -273,7 +350,7 @@ export function AppShell({
                   className="size-[18px] shrink-0"
                   strokeWidth={2}
                 />
-                {en.nav.signOut}
+                {signingOut ? en.nav.signingOut : en.nav.signOut}
               </button>
             )}
           </div>
