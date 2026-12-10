@@ -44,20 +44,20 @@ Run these commands from the project root (the folder containing `pnpm-lock.yaml`
 On first setup, prepare the database and install Chromium:
 
 ```sh
-pnpm --filter @classroomcast/web exec playwright install chromium
+pnpm exec playwright install chromium
 ```
 
 Keep PostgreSQL and Redis running. If `pnpm dev` is running for this project, stop it with Ctrl+C in its terminal. Playwright starts its own frontend on port 4173 and API on port 4200. The test creates and removes its own staff account.
 
 ```sh
-pnpm --filter @classroomcast/web test:e2e
+pnpm test:e2e
 ```
 
 To inspect the run afterward, record a trace and open it:
 
 ```sh
-pnpm --filter @classroomcast/web exec playwright test test/playwright/auth/staff-session.spec.ts --trace on
-pnpm --filter @classroomcast/web exec playwright show-trace "$PWD"/apps/web/test-results/*/trace.zip
+pnpm exec playwright test tests/e2e/auth.spec.ts --trace on
+pnpm exec playwright show-trace "$PWD"/test-results/*/trace.zip
 ```
 
 In Trace Viewer, open **Network**. The test calls the API from Chromium. Expect login `200`, profile `200`, logout `204`, then profile `401`. The final response confirms that signing out removed access to the profile.
