@@ -8,3 +8,5 @@ export interface HealthResponse {
     livekit: DependencyStatus;
   };
 }
+
+export * from './media.js';

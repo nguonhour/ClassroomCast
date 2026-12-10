@@ -9,6 +9,16 @@ import { ClassroomCodeService } from './modules/classroom/classroom-code.service
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { HealthService } from './health.service';
+import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
+import { BroadcastController } from './modules/media/broadcast.controller';
+import { BroadcastService } from './modules/media/broadcast.service';
+import { LiveKitRoomService } from './modules/media/livekit-room.service';
+import { LiveKitTokenService } from './modules/media/livekit-token.service';
+import { MediaTokenController } from './modules/media/media-token.controller';
+import { MediaTokenService } from './modules/media/media-token.service';
+import { StudentStreamController } from './modules/media/student-stream.controller';
+import { StudentStreamService } from './modules/media/student-stream.service';
+import { TeacherSessionGuard } from './modules/media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 
@@ -30,6 +40,16 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .required(),
         LIVEKIT_API_KEY: Joi.string().required(),
         LIVEKIT_API_SECRET: Joi.string().required(),
+        LIVEKIT_PUBLISH_TOKEN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(600),
+        LIVEKIT_SUBSCRIBE_TOKEN_TTL_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(3600)
+          .default(300),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
@@ -48,16 +68,29 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
       }),
     }),
   ],
-  controllers: [AppController, StaffAuthController],
+  controllers: [
+    AppController,
+    BroadcastController,
+    MediaTokenController,
+    StaffAuthController,
+    StudentStreamController,
+  ],
   providers: [
+    AdmittedParticipantGuard,
+    BroadcastService,
     StaffCredentialsService,
     StaffSessionsService,
     ClassroomCodeService,
     HealthService,
     JoinCodeService,
     JoinEligibilityService,
+    LiveKitRoomService,
+    LiveKitTokenService,
+    MediaTokenService,
     PrismaService,
     RedisService,
+    StudentStreamService,
+    TeacherSessionGuard,
   ],
 })
 export class AppModule {}
