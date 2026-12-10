@@ -8,8 +8,10 @@ import {
   Headers,
   HttpCode,
   Post,
+  Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -30,6 +32,7 @@ import {
 } from './staff-auth.openapi';
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
+import { StaffAuthGuard, type StaffRequest } from './staff-auth.guard';
 import { StaffCredentialsService } from './staff-credentials.service';
 import { StaffSessionsService } from './staff-sessions.service';
 
@@ -176,24 +179,9 @@ export class StaffAuthController {
   @ApiOkResponse({ type: StaffProfileDoc })
   @ApiUnauthorizedResponse({ schema: errorBody('SESSION_EXPIRED') })
   @Get('me')
+  @UseGuards(StaffAuthGuard)
   @Header('Cache-Control', 'no-store')
-  async me(@Headers('cookie') cookies: string | undefined) {
-    const token = cookies?.match(/(?:^|;\s*)staff_access=([^;]+)/)?.[1];
-    if (!token) {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
-    }
-
-    let claims: { sub?: string; sid?: string };
-    try {
-      claims = await this.jwt.verifyAsync(token, { algorithms: ['HS256'] });
-    } catch {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
-    }
-
-    if (typeof claims.sub !== 'string' || typeof claims.sid !== 'string') {
-      throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
-    }
-
-    return this.sessions.currentUser(claims.sub, claims.sid);
+  me(@Req() request: StaffRequest) {
+    return request.user;
   }
 }
