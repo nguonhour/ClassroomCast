@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ClassroomCodeService } from '../src/modules/classroom/classroom-code.service';
-import { JoinCodeService } from '../src/modules/classroom/join-code.service';
-import { JoinEligibilityService } from '../src/modules/classroom/join-eligibility.service';
-import { PrismaService } from '../src/prisma.service';
+import { ClassroomCodeService } from '../../../src/modules/classroom/classroom-code.service';
+import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { JoinEligibilityService } from '../../../src/modules/classroom/join-eligibility.service';
+import { PrismaService } from '../../../src/prisma.service';
 import { ClassroomFixtures } from './classroom-fixtures';
 
 // Runs against the development database (docker compose up, migrations
