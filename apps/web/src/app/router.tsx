@@ -7,8 +7,15 @@ import {
   NetPortalLayout,
   PortalWorkspacePlaceholder,
   SysPortalLayout,
+  TeacherClassroomScope,
   TeacherPortalLayout,
 } from '@/features/auth/role-layouts';
+import { ClassroomDetailPage } from '@/features/classroom/classroom-detail-page';
+import { CreateClassroomPage } from '@/features/classroom/create-classroom-page';
+import { ProjectorViewPage } from '@/features/classroom/projector-view-page';
+import { ScreenSharePage } from '@/features/classroom/screen-share-page';
+import { TeacherDashboardPage } from '@/features/classroom/teacher-dashboard-page';
+import { TeacherLivePage } from '@/features/classroom/teacher-live-page';
 import { GuestJoinPage } from '@/features/landing/guest-join-page';
 import { GuestLandingPage } from '@/features/landing/guest-landing-page';
 import { NotFoundPage } from '@/features/not-found/not-found-page';
@@ -30,12 +37,21 @@ export function AppRouter() {
 
       {/* Teacher portal (TCH) */}
       <Route element={<ProtectedRoute allowedRoles={['TCH']} />}>
-        <Route element={<TeacherPortalLayout />} path="/teacher">
+        <Route element={<TeacherClassroomScope />}>
+          {/* Full-screen projector view sits outside AppShell (no sidebar) */}
           <Route
-            element={<PortalWorkspacePlaceholder portal="teacher" />}
-            index
+            element={<ProjectorViewPage />}
+            path="/teacher/classes/:id/projector"
           />
-          <Route element={<SystemStatusPage />} path="status" />
+
+          <Route element={<TeacherPortalLayout />} path="/teacher">
+            <Route element={<TeacherDashboardPage />} index />
+            <Route element={<CreateClassroomPage />} path="classes/new" />
+            <Route element={<ClassroomDetailPage />} path="classes/:id" />
+            <Route element={<TeacherLivePage />} path="classes/:id/live" />
+            <Route element={<ScreenSharePage />} path="screen-share" />
+            <Route element={<SystemStatusPage />} path="status" />
+          </Route>
         </Route>
       </Route>
 
