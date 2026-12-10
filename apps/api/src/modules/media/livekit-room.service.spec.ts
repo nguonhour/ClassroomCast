@@ -13,6 +13,8 @@ describe('LiveKitRoomService', () => {
   let mockClient: {
     getParticipant: jest.Mock;
     removeParticipant: jest.Mock;
+    deleteRoom: jest.Mock;
+    listRooms: jest.Mock;
   };
   let service: LiveKitRoomService;
 
@@ -20,6 +22,8 @@ describe('LiveKitRoomService', () => {
     mockClient = {
       getParticipant: jest.fn(),
       removeParticipant: jest.fn(),
+      deleteRoom: jest.fn(),
+      listRooms: jest.fn(),
     };
     service = new LiveKitRoomService(
       new ConfigService(BASE_ENV),
@@ -133,6 +137,54 @@ describe('LiveKitRoomService', () => {
         status: 'unresolved',
         reason: 'request timed out',
       });
+    });
+  });
+
+  describe('terminateRoom', () => {
+    it('deletes the room and verifies via listRooms that it is gone', async () => {
+      mockClient.deleteRoom.mockResolvedValue(undefined);
+      mockClient.listRooms.mockResolvedValue([]);
+
+      await expect(
+        service.terminateRoom({ roomName: 'classroom-abc' }),
+      ).resolves.toEqual({ status: 'terminated' });
+      expect(mockClient.deleteRoom).toHaveBeenCalledWith('classroom-abc');
+      expect(mockClient.listRooms).toHaveBeenCalledWith(['classroom-abc']);
+    });
+
+    it('treats an already-absent room as terminated once listRooms confirms empty', async () => {
+      mockClient.deleteRoom.mockRejectedValue(
+        Object.assign(new Error('room not found'), { status: 404 }),
+      );
+      mockClient.listRooms.mockResolvedValue([]);
+
+      await expect(
+        service.terminateRoom({ roomName: 'classroom-abc' }),
+      ).resolves.toEqual({ status: 'terminated' });
+    });
+
+    it('returns unresolved when room is still listed after deleteRoom', async () => {
+      mockClient.deleteRoom.mockResolvedValue(undefined);
+      mockClient.listRooms.mockResolvedValue([{ name: 'classroom-abc' }]);
+
+      await expect(
+        service.terminateRoom({ roomName: 'classroom-abc' }),
+      ).resolves.toEqual({
+        status: 'unresolved',
+        reason: 'Room classroom-abc is still active after deletion',
+      });
+    });
+
+    it('returns unresolved when deleteRoom fails with a transport error', async () => {
+      mockClient.deleteRoom.mockRejectedValue(new Error('ECONNREFUSED'));
+
+      await expect(
+        service.terminateRoom({ roomName: 'classroom-abc' }),
+      ).resolves.toEqual({
+        status: 'unresolved',
+        reason: 'ECONNREFUSED',
+      });
+      expect(mockClient.listRooms).not.toHaveBeenCalled();
     });
   });
 

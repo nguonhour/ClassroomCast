@@ -16,6 +16,9 @@ export type PublicationVerificationResult =
 export type SfuRevocationResult =
   { status: 'revoked' } | { status: 'unresolved'; reason: string };
 
+export type SfuRoomTerminationResult =
+  { status: 'terminated' } | { status: 'unresolved'; reason: string };
+
 function toHttpLiveKitUrl(rawUrl: string): string {
   const url = new URL(rawUrl);
   if (url.protocol === 'wss:') {
@@ -156,6 +159,53 @@ export class LiveKitRoomService {
         error instanceof Error ? error.message : 'LiveKit revocation failed';
       this.logger.warn(
         `LiveKit participant revocation failed for room ${params.roomName}: ${reason}`,
+      );
+      return { status: 'unresolved', reason };
+    }
+  }
+
+  /**
+   * Immediately terminates an entire LiveKit classroom room (disconnecting
+   * the teacher and every connected student) and verifies via `listRooms`
+   * that the room is no longer active (F13, D23).
+   */
+  async terminateRoom(params: {
+    roomName: string;
+  }): Promise<SfuRoomTerminationResult> {
+    try {
+      await this.client.deleteRoom(params.roomName);
+    } catch (error) {
+      if (!isNotFoundError(error)) {
+        const reason =
+          error instanceof Error
+            ? error.message
+            : 'LiveKit room deletion failed';
+        this.logger.warn(
+          `LiveKit room termination failed for room ${params.roomName}: ${reason}`,
+        );
+        return { status: 'unresolved', reason };
+      }
+    }
+
+    try {
+      const remaining = await this.client.listRooms([params.roomName]);
+      const stillActive = remaining.some(
+        (room) => room.name === params.roomName,
+      );
+      if (stillActive) {
+        return {
+          status: 'unresolved',
+          reason: `Room ${params.roomName} is still active after deletion`,
+        };
+      }
+      return { status: 'terminated' };
+    } catch (error) {
+      const reason =
+        error instanceof Error
+          ? error.message
+          : 'LiveKit room closure verification failed';
+      this.logger.warn(
+        `LiveKit room closure verification failed for room ${params.roomName}: ${reason}`,
       );
       return { status: 'unresolved', reason };
     }

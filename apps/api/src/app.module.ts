@@ -14,6 +14,8 @@ import { BroadcastController } from './modules/media/broadcast.controller';
 import { BroadcastService } from './modules/media/broadcast.service';
 import { LiveKitRoomService } from './modules/media/livekit-room.service';
 import { LiveKitTokenService } from './modules/media/livekit-token.service';
+import { MediaClosureController } from './modules/media/media-closure.controller';
+import { MediaClosureService } from './modules/media/media-closure.service';
 import { MediaTokenController } from './modules/media/media-token.controller';
 import { MediaTokenService } from './modules/media/media-token.service';
 import { StudentStreamController } from './modules/media/student-stream.controller';
@@ -71,6 +73,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
   controllers: [
     AppController,
     BroadcastController,
+    MediaClosureController,
     MediaTokenController,
     StaffAuthController,
     StudentStreamController,
@@ -86,6 +89,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     JoinEligibilityService,
     LiveKitRoomService,
     LiveKitTokenService,
+    MediaClosureService,
     MediaTokenService,
     PrismaService,
     RedisService,
