@@ -110,3 +110,25 @@ export interface StudentStreamStatusResponse {
   lastSeenAt: string | null;
   broadcast: StudentStreamBroadcastInfo | null;
 }
+
+export interface CloseClassroomMediaRequest {
+  operationId: string;
+}
+
+export interface RoomTerminationOutcome {
+  roomName: string;
+  status: 'terminated' | 'unresolved';
+  reason?: string;
+}
+
+export interface CloseClassroomMediaResponse {
+  classroomSessionId: string;
+  classroomState: string;
+  endedAt: string | null;
+  mediaClosureStatus: 'CONFIRMED' | 'UNRESOLVED';
+  terminatedBroadcastCount: number;
+  disconnectedParticipantCount: number;
+  rooms: RoomTerminationOutcome[];
+  operation: BroadcastOperationSummary;
+  idempotentReplay: boolean;
+}
