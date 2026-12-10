@@ -59,6 +59,7 @@ export const en = {
     netLabel: 'Network administration',
     myClasses: 'My classes',
     liveClass: 'Live class',
+    screenShare: 'Screen share',
     participants: 'Participants',
     websiteRestrictions: 'Website restrictions',
     classHistory: 'Class history',
@@ -279,5 +280,307 @@ export const en = {
     title: 'We couldn’t find that page',
     description: 'Check the address or go back to the home screen to continue.',
     returnHome: 'Go to home',
+  },
+  classroom: {
+    apiNotReadyTitle: 'Class management isn’t connected on this server yet',
+    apiNotReadyBody:
+      'Your local server is running, but the class list and creation services are still being built. You can test screen sharing preview or check local server health now.',
+    apiErrorTitle: 'Couldn’t load your classes',
+    apiErrorBody:
+      'Check that the local ClassroomCast server is running, then try again.',
+    actionNotAvailableNote:
+      'This class action isn’t connected on the local server yet. Try again once the class service is available.',
+    actionErrorNote:
+      'Couldn’t reach the local server to finish that change. Check that the server is running and try again.',
+    unauthorizedNote: 'Your sign-in ended. Sign in again to continue.',
+    openScreenShareButton: 'Test screen sharing',
+    backToMyClasses: 'Back to my classes',
+    newClassButton: 'New class',
+    noClassesTitle: 'No classes yet',
+    noClassesBody: 'Create your first class to get a join code and QR code.',
+    noRestrictionsOption: 'No restrictions',
+    admissionManualLabel: 'Code + my approval',
+    admissionManualHint:
+      'Students enter the code, then wait until you let them in. Recommended.',
+    admissionAutoLabel: 'Code only — automatic',
+    admissionAutoHint:
+      'A valid code lets students straight in, while the class is open and seats are free.',
+    admissionRuleNote:
+      'Both ways check the class is open, the seat limit and anyone you’ve blocked.',
+    dashboard: {
+      eyebrow: 'Teacher workspace',
+      greetingPrefix: 'Welcome,',
+      activeClassEyebrow: 'Active class',
+      recentHeading: 'All classes',
+      inClassLabel: 'In class (seats)',
+      waitingLabel: 'Waiting for approval',
+      joinCodeLabel: 'Join code',
+      openLiveButton: 'Open live class',
+      seeJoinInfoButton: 'Join info',
+      seeSummaryButton: 'See closure summary',
+      startClassButton: 'Start class',
+      readinessEyebrow: 'Local readiness',
+      readinessTitle: 'Is everything here working?',
+      checkAgainButton: 'Check again',
+      checkingLabel: 'Checking…',
+      capacityTitle: 'Class size',
+      capacityChip: 'Not tested',
+      capacityNote:
+        'Target is 50–150 students. Running services is not the same as tested capacity.',
+      tableHeaders: {
+        title: 'Class',
+        kit: 'Kit',
+        seats: 'Seats',
+        admission: 'Joining',
+        status: 'Status',
+        action: 'Action',
+      },
+    },
+    form: {
+      createTitle: 'New class',
+      createSubtitle:
+        'Creating a class doesn’t start it, share your screen or change the network.',
+      aboutSection: 'About the class',
+      titleLabel: 'Class title',
+      titlePlaceholder: 'e.g. Web Programming — Group A',
+      titleRequired: 'Give the class a title students will recognise.',
+      descriptionLabel: 'Description',
+      optionalTag: '(optional)',
+      descriptionPlaceholder: 'Short note for yourself or students',
+      whereSection: 'Where and how many',
+      scopeLabel: 'Portable network',
+      scopeHint:
+        'Only kits you’re allowed to use are listed. One active class per kit.',
+      scopesNotReadyTitle: 'Portable kits aren’t available from the server yet',
+      scopesNotReadyBody:
+        'Once the local server provides your assigned kits, they will appear here automatically. You can still test the class title and seat checks below.',
+      noKitsOption: 'No kits returned by server yet',
+      scopeRequiredError:
+        'A portable kit from the server is required before creating a class.',
+      capacityLabel: 'Seats',
+      capacityHint:
+        'Planned for 50–150 per class. Enter any whole number from 1 to 150.',
+      capacityError: 'Enter a whole number from 1 to 150.',
+      capacityBelowAdmitted:
+        'Seats cannot be fewer than the students already in class.',
+      admissionSection: 'How students get in',
+      restrictionsSection: 'Website restrictions',
+      profileLabel: 'Restriction profile',
+      profileHint:
+        'Restrictions are applied and checked when you press Start class — not when you create the class.',
+      summaryEyebrow: 'Summary',
+      summaryNetwork: 'Network',
+      summarySeats: 'Seats',
+      summaryAdmission: 'Joining',
+      summaryRestrictions: 'Restrictions',
+      untitledPreview: 'Untitled class',
+      whatNextTitle: 'What happens next',
+      whatNextSteps: [
+        'Create — you get a link, QR code and class code.',
+        'Start class — restrictions are applied and verified before opening.',
+        'Share screen — your browser asks what to share.',
+        'End class — access closes and the kit’s network is restored.',
+      ],
+      submitCreate: 'Create class',
+      submittingCreate: 'Creating…',
+      fixErrorsPrefix: 'Fix',
+      fixErrorsSuffix: 'thing(s) before continuing. Each one is marked below.',
+      createdBadge: 'Class created — not started',
+      createdNote:
+        'Students can open the join page now, but nobody gets in until you press Start class.',
+      seeJoinInfo: 'See joining information',
+    },
+    detail: {
+      notFoundTitle: 'Class not found',
+      notFoundBody:
+        'This class may have been cancelled or removed. Go back to My classes.',
+      editButton: 'Edit details',
+      editDialogTitle: 'Edit class details',
+      saveChanges: 'Save changes',
+      savingChanges: 'Saving…',
+      cancelClassButton: 'Cancel class…',
+      cancelDialogTitle: 'Cancel this class?',
+      cancelDialogBody:
+        'The join code stops working immediately and this portable kit becomes free for another class. Nobody has been admitted yet.',
+      keepClassButton: 'Keep class',
+      confirmCancelButton: 'Cancel class',
+      showProjectorButton: 'Show on projector',
+      startClassButton: 'Start class',
+      startingClassButton: 'Starting…',
+      goToLiveButton: 'Go to live class',
+      endClassButton: 'End class…',
+      endDialogTitle: 'End this class?',
+      endDialogConsequences: [
+        'Screen sharing stops and every student loses access.',
+        'The join code stops working.',
+        'Network rules on this kit are restored and verified.',
+      ],
+      endDialogNoReopen:
+        'You can’t reopen an ended class. Start a new one instead.',
+      keepTeachingButton: 'Keep teaching',
+      confirmEndButton: 'End class',
+      howStudentsJoin: 'How students join',
+      stepWifi: '1 · Connect to Wi-Fi',
+      stepOpen: '2 · Open',
+      stepCode: '3 · Enter the class code',
+      copyCodeButton: 'Copy code',
+      copiedCodeButton: 'Copied',
+      replaceCodeButton: 'Replace code',
+      qrCaptionPrefix: 'The QR code opens',
+      qrCaptionSuffix: '— the same page and code shown here.',
+      joiningAsideEyebrow: 'Joining',
+      waitingRowLabel: 'Waiting to be let in',
+      inClassRowLabel: 'In class',
+      screenRowLabel: 'Your screen',
+      startExplainNote:
+        'Start class lets students join and applies restrictions if chosen. It does not share your screen — you choose what to share next.',
+      closureTitle: 'Class ended',
+      closureSubtitle:
+        'Two separate results: your class can be closed even while network rules are still being restored.',
+      closureTrackClass: '1 · Class closure',
+      closureTrackNetwork: '2 · Network restore',
+      closureAccessStopped: 'Screen sharing stopped and join code closed.',
+      closureAccessNote: 'Students can no longer join or view this class.',
+      closureNetworkRestored: 'Prior network rules restored and verified.',
+      closureNetworkNone:
+        'No temporary website restrictions were applied for this class.',
+      closureNetworkFailed:
+        'Network restore has not been confirmed yet. ClassroomCast keeps retrying and IT has been notified.',
+    },
+    projector: {
+      eyebrow: 'Join the class',
+      exitButton: 'Exit projector view',
+      closedBanner: 'This class has ended. The join code no longer works.',
+      stepWifi: '1 · Connect to Wi-Fi',
+      stepScan: '2 · Scan the QR code, or open',
+      stepCode: '3 · Enter the class code',
+      guestHint:
+        'No account needed. Type your name the way your teacher knows it.',
+      statInClass: 'In class',
+      statWaiting: 'Waiting for the teacher',
+      statSeatsLeft: 'Seats left',
+      offlineFooterPrefix: 'Only works on the',
+      offlineFooterSuffix:
+        'network — there’s no internet connection here, and that’s expected.',
+    },
+    live: {
+      backToDetails: 'Join info & details',
+      eyebrowFallback: 'Live class',
+      waitingHeading: 'Waiting to be let in',
+      waitingCountSuffix: 'waiting',
+      waitingEmpty: 'Nobody is waiting.',
+      waitingAskedPrefix: 'Asked to join',
+      refreshWaitingButton: 'Refresh list',
+      refreshingWaitingButton: 'Refreshing…',
+      admitButton: 'Admit',
+      rejectButton: 'Reject',
+      admittedHeading: 'In class',
+      admittedEmpty: 'No students have joined yet.',
+      tableStudent: 'Student',
+      tableAsked: 'Asked',
+      tableStatus: 'Status',
+      restrictionsHeading: 'Website restrictions',
+      restrictionsNoneNote:
+        'No website restrictions are active for this class.',
+      restrictionsActiveNote:
+        'Website rules block sites by name — not complete traffic control.',
+      joiningCardHeading: 'Joining',
+      openProjectorButton: 'Projector view',
+      admittedToastSuffix: 'admitted to the class.',
+      rejectedToastSuffix: 'declined.',
+      conflictMessages: {
+        CLASS_FULL:
+          'Class is full. Increase seats or remove someone before admitting another student.',
+        CODE_EXPIRED:
+          'The join code expired. Replace the code on Join info before admitting waiting students.',
+        BLOCKED: 'This device is blocked in this class and cannot be admitted.',
+        NOT_PENDING: 'This request was already handled.',
+        CLASS_NOT_OPEN: 'Start the class before admitting students.',
+        ACCESS_DENIED:
+          'You don’t have permission to manage participants in this class.',
+        NOT_FOUND: 'Could not find that student request.',
+        INVALID_REQUEST: 'Could not process that request. Try refreshing.',
+        GENERIC: 'Could not update that student right now. Try again.',
+      },
+    },
+    screenCapture: {
+      heading: 'Your screen',
+      sourceHeading: 'What will students see?',
+      sources: {
+        screen: {
+          title: 'Entire screen',
+          hint: 'Everything on one display. Turn off personal notifications first.',
+        },
+        window: {
+          title: 'One window',
+          hint: 'Only one app (such as VS Code or slides). Other windows stay private.',
+        },
+        tab: {
+          title: 'One browser tab',
+          hint: 'Only one browser tab. Reliable way to share tab sound.',
+        },
+      },
+      shareAudioLabel: 'Share computer or tab sound',
+      shareAudioHint:
+        'Tick “Share audio” in your browser’s picker window too if you want sound.',
+      shareButton: 'Share screen',
+      startingButton: 'Opening picker…',
+      changeSourceButton: 'Change what you share',
+      stopButton: 'Stop sharing',
+      stageIdle:
+        'Not sharing yet. Click Share screen and choose a display, window or tab in your browser.',
+      stageCancelled:
+        'You cancelled screen selection. Your class is still open — click Share screen whenever you’re ready.',
+      stagePermissionDenied:
+        'Your browser blocked screen capture. Allow screen sharing in browser permissions, then try again.',
+      stageUnsupported:
+        'This browser cannot share a screen here. Open ClassroomCast on localhost or HTTPS in a desktop browser.',
+      stageStopped:
+        'Screen sharing stopped. Your class is still open and students remain in class.',
+      stageActiveNote:
+        'Local preview active. Stopping sharing never ends the class or removes students.',
+      audioOnChip: 'Audio included',
+      audioOffChip: 'Video only',
+      previewLabel: 'Live preview of the screen you are sharing',
+      pageEyebrow: 'Screen sharing setup',
+      pageTitle: 'Share your screen',
+      pageSubtitle:
+        'Test your browser’s screen capture picker and local preview. Nothing is shared until you choose a display, window or tab in your browser.',
+      compatHeading: 'What works where',
+      compatColumns: {
+        browser: 'Teacher browser',
+        screen: 'Screen / window',
+        systemSound: 'Whole-computer sound',
+        tabSound: 'Tab sound',
+      },
+      compatRows: [
+        {
+          browser: 'Chrome / Edge on Windows',
+          screen: 'Yes',
+          systemSound: 'Yes',
+          tabSound: 'Yes',
+        },
+        {
+          browser: 'Chrome / Edge on Mac',
+          screen: 'Yes',
+          systemSound: 'No',
+          tabSound: 'Tab only',
+        },
+        {
+          browser: 'Firefox',
+          screen: 'Yes',
+          systemSound: 'No',
+          tabSound: 'No',
+        },
+        {
+          browser: 'Safari on Mac',
+          screen: 'Yes',
+          systemSound: 'No',
+          tabSound: 'No',
+        },
+      ],
+      compatNote:
+        'Based on current browser behaviour; not yet tested on a classroom kit. Use Chrome or Edge on Windows for the most reliable sound.',
+    },
   },
 } as const;
