@@ -8,7 +8,7 @@ Database, REST APIs, admission and attendance
 
 ## Current position
 
-Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41), pending request (T13.43), automatic admission (T13.42), approval with final recheck (T13.44) and rejection (T13.45) present on the admission-flow branch. The teacher approve and reject endpoint for T13.64–T13.65 is in the same branch. Next: review of that branch (#25) and the last-seat race test (T13.52). Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
+Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41), pending request (T13.43), automatic admission (T13.42), approval with final recheck (T13.44) and rejection (T13.45) present on the admission-flow branch. The teacher approve and reject endpoint for T13.64–T13.65 is in the same branch. The last-seat race test (T13.52) is there too. Next: review of that branch (#25), then T13.53. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
 
 ## Authentication database and API
 
@@ -57,7 +57,7 @@ Prerequisite from the roadmap — Classroom state and code validation.
 | T13.47 | Exchange admitted session | M / Must | Planned | — |
 | T13.48 | Implement status API | M / Must | Planned | — |
 | T13.49 | Prevent duplicate requests | M / Must | Planned | — |
-| T13.52 | Test last-seat race | M / Must | Planned | — |
+| T13.52 | Test last-seat race | M / Must | Test added | [1a93596](https://github.com/nguonhour/ClassroomCast/commit/1a93596) |
 | T13.53 | Test rejected and expired requests | M / Must | Planned | — |
 
 ## Realtime and basic broadcast
@@ -80,6 +80,7 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
 - **T13.44** · 13 new database tests pass locally. Only the owning teacher can approve (TC-ADM04). The seat allocation now also rechecks code expiry and block under the class-row lock (BR03), so a class ending, code expiring, block or full class while the student waits stops the approval (TC-ADM05); automatic admission gets the same checks. Only the class's current code is checked, because no field records which code a student used. With an expired code the teacher cannot approve anyone until the code is replaced: confirm with the pilot teacher. Approvals are not audited yet. Endpoint added in 2774619 (see below).
 - **T13.45** · 10 new database tests pass locally. Only the owning teacher can reject, and only a student who is still waiting. Rejection takes the same class-row lock as admission, so when approval and rejection of one student arrive at once only the first changes the student; the race test fails when the lock is removed. A rejected student cannot be approved later, which covers the rejected-request part of T13.53; its expired-request part waits on D02. Rejection is allowed in any class state, ended included, since no rule says otherwise. Rejections are not audited yet. Endpoint added in 2774619 (see below).
 - **T13.44, T13.45 endpoint** · `POST /api/sessions/:id/participants/:pid/actions` with `APPROVE` or `REJECT`, documented in Swagger; request, response and error types are in `@classroomcast/shared` for T13.64–T13.65. 20 HTTP tests pass locally with real staff sign-in: no session gives 401, staff without the teacher role 403, another teacher's class 403 `ACCESS_DENIED`, and a decision that no longer applies 409 with its code. No `operationId` is taken, because nothing would store it; a repeated decision gets 409 `NOT_PENDING`. **For the media owners:** the broadcast, media-token and media-closure endpoints use only `TeacherSessionGuard`, which needs `StaffAuthGuard` before it to find the signed-in user. Without it this endpoint refused every signed-in teacher with 401, so those endpoints probably do too.
+- **T13.52** · 3 database tests pass locally for TC-ADM06, each over ten classes with one free seat: two teacher approvals, two students joining an `AUTO` class, and an approval racing an automatic join. Every class ends with exactly its capacity admitted. All three fail when the class-row lock is removed from the seat allocation.
 - **T13.36, T13.38, T13.75** · Not needed in the MVP (D25). `Participant` holds admission state and requests, and the backend issues short-lived LiveKit credentials instead of storing media grants; `ClassOperation` tracks revocation. Do not add these tables without an approved change.
 - **Blocked by D03 (student identity, pending)** · T13.46 pending credential, T13.47 admitted-session exchange, T13.48 status API (needs T13.46) and T13.49 duplicate-request rule.
 
