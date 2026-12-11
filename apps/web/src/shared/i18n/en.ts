@@ -179,6 +179,10 @@ export const en = {
     invalidTitle: 'Username or password is wrong.',
     invalidBody:
       'Check both and try again. If you’ve forgotten your password, ask your system administrator to reset it.',
+    rateLimitedTitle: 'Too many sign-in attempts.',
+    rateLimitedBody: 'Please try again in {duration}.',
+    rateLimitedFallbackBody:
+      'Please wait a moment before trying to sign in again.',
     unavailableTitle: 'Can’t reach the ClassroomCast server.',
     unavailableBody:
       'Check you’re connected to the classroom Wi-Fi and the local server is switched on, then try again.',

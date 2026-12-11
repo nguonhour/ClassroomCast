@@ -34,6 +34,27 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // Reserve an attempt before password verification, across all API instances.
+  async loginRetryAfter(
+    ip: string,
+    limit: number,
+    seconds: number,
+  ): Promise<number> {
+    const delay = await this.client.eval(
+      `local count = redis.call('INCR', KEYS[1])
+       if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end
+       if count > tonumber(ARGV[1]) then return math.max(1, math.ceil(redis.call('PTTL', KEYS[1]) / 1000)) end
+       return 0`,
+      {
+        keys: [`classroomcast:staff-login:${ip}`],
+        arguments: [String(limit), String(seconds)],
+      },
+    );
+    if (typeof delay !== 'number')
+      throw new Error('Unexpected Redis login limit response');
+    return delay;
+  }
+
   async ping(): Promise<void> {
     const result = await this.client.ping();
     if (result !== 'PONG') {

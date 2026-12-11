@@ -2,11 +2,12 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
   Header,
   Headers,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Post,
   Req,
   Res,
@@ -24,16 +25,19 @@ import {
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiCookieAuth,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import {
   StaffProfileDoc,
   StaffLoginDoc,
   errorBody,
 } from './staff-auth.openapi';
+import { RedisService } from '../../redis.service';
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
 import { StaffAuthGuard, type StaffRequest } from './staff-auth.guard';
 import { StaffCredentialsService } from './staff-credentials.service';
+import { RequestOriginGuard } from './request-origin.guard';
 import { StaffSessionsService } from './staff-sessions.service';
 
 const ACCESS_SECONDS = 15 * 60;
@@ -50,27 +54,12 @@ const refreshCookie: CookieOptions = { ...accessCookie, path: '/api/auth' };
 @Controller('auth')
 export class StaffAuthController {
   constructor(
+    private readonly redis: RedisService,
     private readonly credentials: StaffCredentialsService,
     private readonly sessions: StaffSessionsService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
   ) {}
-
-  private checkOrigin(origin?: string, fetchSite?: string) {
-    // Swagger UI is served by the local API in development.
-    const docsOrigin =
-      this.config.get<string>('NODE_ENV') === 'development'
-        ? `http://localhost:${this.config.getOrThrow<number>('PORT')}`
-        : undefined;
-    if (
-      fetchSite === 'cross-site' ||
-      (origin &&
-        origin !== this.config.getOrThrow<string>('WEB_ORIGIN') &&
-        origin !== docsOrigin)
-    ) {
-      throw new ForbiddenException({ code: 'ACCESS_DENIED' });
-    }
-  }
 
   @ApiOperation({ summary: 'Sign in with a staff account' })
   @ApiBody({
@@ -96,16 +85,23 @@ export class StaffAuthController {
   @ApiBadRequestResponse({ schema: errorBody('INVALID_REQUEST') })
   @ApiUnauthorizedResponse({ schema: errorBody('INVALID_CREDENTIALS') })
   @ApiForbiddenResponse({ schema: errorBody('ACCESS_DENIED') })
+  @ApiTooManyRequestsResponse({
+    schema: errorBody('RATE_LIMITED'),
+    headers: {
+      'Retry-After': {
+        schema: { type: 'integer' },
+        description: 'Seconds until the next login attempt is allowed.',
+      },
+    },
+  })
   @Post('login')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
+  @UseGuards(RequestOriginGuard)
   async login(
     @Body() body: unknown,
-    @Headers('origin') origin: string | undefined,
-    @Headers('sec-fetch-site') fetchSite: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    this.checkOrigin(origin, fetchSite);
     if (
       !body ||
       typeof body !== 'object' ||
@@ -117,6 +113,18 @@ export class StaffAuthController {
       !body.password
     ) {
       throw new BadRequestException({ code: 'INVALID_REQUEST' });
+    }
+    const retryAfter = await this.redis.loginRetryAfter(
+      res.req.ip ?? res.req.socket.remoteAddress ?? 'unknown',
+      this.config.getOrThrow<number>('STAFF_LOGIN_MAX_ATTEMPTS'),
+      this.config.getOrThrow<number>('STAFF_LOGIN_WINDOW_SECONDS'),
+    );
+    if (retryAfter > 0) {
+      res.setHeader('Retry-After', retryAfter);
+      throw new HttpException(
+        { code: 'RATE_LIMITED' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     const userId = await this.credentials.validate(
       body.username,
@@ -157,13 +165,11 @@ export class StaffAuthController {
   @ApiForbiddenResponse({ schema: errorBody('ACCESS_DENIED') })
   @Post('logout')
   @HttpCode(204)
+  @UseGuards(RequestOriginGuard)
   async logout(
     @Headers('cookie') cookies: string | undefined,
-    @Headers('origin') origin: string | undefined,
-    @Headers('sec-fetch-site') fetchSite: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    this.checkOrigin(origin, fetchSite);
     const refreshToken = cookies?.match(
       /(?:^|;\s*)staff_refresh=([A-Za-z0-9_-]{43})(?:;|$)/,
     )?.[1];

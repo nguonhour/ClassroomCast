@@ -107,6 +107,31 @@ describe('Local landing and staff auth flow', () => {
     expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 
+  it('shows the retry delay when login is rate limited', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ code: 'SESSION_EXPIRED' }, 401))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: 'RATE_LIMITED' }), {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': '30',
+          },
+        }),
+      );
+
+    renderAppAt('/login');
+
+    await user.type(screen.getByLabelText('Username or email'), 'teacher');
+    await user.type(screen.getByLabelText('Password'), 'valid-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(
+      await screen.findByText(/try again in 30 seconds/i),
+    ).toBeInTheDocument();
+  });
+
   it('shows server unavailable alert when the login request fails', async () => {
     const user = userEvent.setup();
     fetchMock

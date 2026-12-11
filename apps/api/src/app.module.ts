@@ -9,6 +9,7 @@ import Joi from 'joi';
 import { AppController } from './app.controller';
 import { StaffRoleGuard } from './modules/auth/staff-role.guard';
 import { StaffAuthGuard } from './modules/auth/staff-auth.guard';
+import { RequestOriginGuard } from './modules/auth/request-origin.guard';
 import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
 import { StaffSessionsService } from './modules/auth/staff-sessions.service';
 import { AdmissionApprovalService } from './modules/classroom/admission-approval.service';
@@ -67,6 +68,11 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .min(60)
           .max(3600)
           .default(300),
+        STAFF_LOGIN_MAX_ATTEMPTS: Joi.number().integer().positive().default(30),
+        STAFF_LOGIN_WINDOW_SECONDS: Joi.number()
+          .integer()
+          .positive()
+          .default(60),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
@@ -100,6 +106,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     AdmittedParticipantGuard,
     BroadcastService,
     StaffAuthGuard,
+    RequestOriginGuard,
     StaffRoleGuard,
     StaffCredentialsService,
     StaffSessionsService,
