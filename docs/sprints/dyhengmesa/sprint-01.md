@@ -14,33 +14,33 @@ Media token APIs, stop and closure operations present. Attach the closure test r
 
 Prerequisite from the roadmap — Design baseline for selected work.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T11.37 | Confirm sprint goal | M / Must | Planned | — |
-| T11.40 | Update backlog and dependencies | M / Must | Planned | — |
+| Task   | Deliverable                     | Size / priority | Status      | Evidence                                                       |
+| ------ | ------------------------------- | --------------- | ----------- | -------------------------------------------------------------- |
+| T11.37 | Confirm sprint goal             | M / Must        | Implemented | [Sprint 01 goal](../sprint-01-goal.md) · pending team sign-off |
+| T11.40 | Update backlog and dependencies | M / Must        | Planned     | —                                                              |
 
 ## Realtime and basic broadcast
 
 Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.76 | Implement publish token API | M / Must | Implemented | [0fcdaf0](https://github.com/nguonhour/ClassroomCast/commit/0fcdaf0) |
-| T13.77 | Implement subscribe token API | M / Must | Implemented | [3b0beb1](https://github.com/nguonhour/ClassroomCast/commit/3b0beb1) |
-| T13.79 | Implement screen capture | M / Must | Planned | — |
-| T13.81 | Publish screen | M / Must | Planned | — |
-| T13.82 | Subscribe guest | M / Must | Planned | — |
-| T13.84 | Stop broadcast | M / Must | Implemented | [bf92d66](https://github.com/nguonhour/ClassroomCast/commit/bf92d66) |
-| T13.85 | Revoke grants and terminate media at closure | M / Must | Implemented | [2b43423](https://github.com/nguonhour/ClassroomCast/commit/2b43423) |
-| T13.86 | Verify media termination | M / Must | Test added | [765ce35](https://github.com/nguonhour/ClassroomCast/commit/765ce35) · attach execution result |
+| Task   | Deliverable                                  | Size / priority | Status      | Evidence                                                                                       |
+| ------ | -------------------------------------------- | --------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| T13.76 | Implement publish token API                  | M / Must        | Implemented | [0fcdaf0](https://github.com/nguonhour/ClassroomCast/commit/0fcdaf0)                           |
+| T13.77 | Implement subscribe token API                | M / Must        | Implemented | [3b0beb1](https://github.com/nguonhour/ClassroomCast/commit/3b0beb1)                           |
+| T13.79 | Implement screen capture                     | M / Must        | Planned     | —                                                                                              |
+| T13.81 | Publish screen                               | M / Must        | Planned     | —                                                                                              |
+| T13.82 | Subscribe guest                              | M / Must        | Planned     | —                                                                                              |
+| T13.84 | Stop broadcast                               | M / Must        | Implemented | [bf92d66](https://github.com/nguonhour/ClassroomCast/commit/bf92d66)                           |
+| T13.85 | Revoke grants and terminate media at closure | M / Must        | Implemented | [2b43423](https://github.com/nguonhour/ClassroomCast/commit/2b43423)                           |
+| T13.86 | Verify media termination                     | M / Must        | Test added  | [765ce35](https://github.com/nguonhour/ClassroomCast/commit/765ce35) · attach execution result |
 
 ## Review
 
 Prerequisite from the roadmap — Sprint 1 integrated build.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T14.02 | Record completed and incomplete tasks | S / Must | Planned | — |
+| Task   | Deliverable                           | Size / priority | Status  | Evidence |
+| ------ | ------------------------------------- | --------------- | ------- | -------- |
+| T14.02 | Record completed and incomplete tasks | S / Must        | Planned | —        |
 
 ## Review and carry-over
 
