@@ -13,6 +13,8 @@ import type {
   PublishMediaTokenResponse,
   SubscribeMediaTokenResponse,
 } from '@classroomcast/shared';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import {
   AdmittedParticipantGuard,
   type RequestWithParticipant,
@@ -36,7 +38,7 @@ export class MediaTokenController {
 
   @Post(':id/media-token')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(TeacherSessionGuard)
+  @UseGuards(RequestOriginGuard, StaffAuthGuard, TeacherSessionGuard)
   async issueTeacherPublishToken(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Req() request: RequestWithTeacher,

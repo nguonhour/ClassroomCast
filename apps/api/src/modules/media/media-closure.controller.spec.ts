@@ -2,6 +2,8 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../prisma.service';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import { MediaClosureController } from './media-closure.controller';
 import { MediaClosureService } from './media-closure.service';
 import {
@@ -26,20 +28,27 @@ describe('MediaClosureController', () => {
         { provide: MediaClosureService, useValue: mediaClosure },
         { provide: PrismaService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(RequestOriginGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(StaffAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .compile();
 
     controller = moduleRef.get(MediaClosureController);
   });
 
-  it('protects closeClassroomMedia with TeacherSessionGuard', () => {
+  it('authenticates staff before checking teacher access for closure', () => {
     const handler = Object.getOwnPropertyDescriptor(
       MediaClosureController.prototype,
       'closeClassroomMedia',
     )?.value as object;
 
-    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
+    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual([
+      RequestOriginGuard,
+      StaffAuthGuard,
       TeacherSessionGuard,
-    );
+    ]);
   });
 
   it('throws 401 when request.teacher is missing', async () => {

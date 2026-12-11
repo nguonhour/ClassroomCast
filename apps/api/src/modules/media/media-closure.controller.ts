@@ -12,6 +12,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { CloseClassroomMediaResponse } from '@classroomcast/shared';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import { MediaClosureService } from './media-closure.service';
 import {
   TeacherSessionGuard,
@@ -41,7 +43,7 @@ export class MediaClosureController {
 
   @Post(':id/media/close')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(TeacherSessionGuard)
+  @UseGuards(RequestOriginGuard, StaffAuthGuard, TeacherSessionGuard)
   async closeClassroomMedia(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Body() body: unknown,

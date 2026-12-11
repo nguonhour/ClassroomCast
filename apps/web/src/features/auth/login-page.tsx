@@ -17,7 +17,7 @@ interface LoginLocationState {
   expired?: boolean;
 }
 
-type SubmitError = 'invalid' | 'unavailable' | null;
+type SubmitError = 'invalid' | 'rate_limited' | 'unavailable' | null;
 
 function getLocalHostLabel(): string {
   if (typeof window !== 'undefined' && window.location.host) {
@@ -45,6 +45,9 @@ export function LoginPage() {
   const [triedSubmit, setTriedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<SubmitError>(null);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(
+    null,
+  );
 
   const locationState = (location.state as LoginLocationState | null) ?? null;
   const isExpiredNotice =
@@ -71,6 +74,7 @@ export function LoginPage() {
     event.preventDefault();
     setTriedSubmit(true);
     setSubmitError(null);
+    setRetryAfterSeconds(null);
     clearSessionExpired();
 
     const trimmedUsername = username.trim();
@@ -92,6 +96,12 @@ export function LoginPage() {
           ? requestedPath
           : getDefaultPortalPath(result.user.roles);
       void navigate(destination, { replace: true });
+      return;
+    }
+
+    if (result.status === 'rate_limited') {
+      setRetryAfterSeconds(result.retryAfterSeconds);
+      setSubmitError('rate_limited');
       return;
     }
 
@@ -221,6 +231,26 @@ export function LoginPage() {
               </Card>
             )}
 
+            {submitError === 'rate_limited' && (
+              <Card
+                className="px-3.5 py-3 text-sm leading-relaxed"
+                role="alert"
+                variant="alert"
+              >
+                <strong className="font-semibold text-ink">
+                  {en.login.rateLimitedTitle}
+                </strong>{' '}
+                {retryAfterSeconds === null
+                  ? en.login.rateLimitedFallbackBody
+                  : en.login.rateLimitedBody.replace(
+                      '{duration}',
+                      retryAfterSeconds === 1
+                        ? '1 second'
+                        : `${retryAfterSeconds} seconds`,
+                    )}
+              </Card>
+            )}
+
             <form
               className="flex flex-col gap-[18px]"
               noValidate
@@ -242,6 +272,7 @@ export function LoginPage() {
                   onChange={(event) => {
                     setUsername(event.target.value);
                     if (submitError) setSubmitError(null);
+                    setRetryAfterSeconds(null);
                   }}
                   value={username}
                 />
@@ -272,6 +303,7 @@ export function LoginPage() {
                     onChange={(event) => {
                       setPassword(event.target.value);
                       if (submitError) setSubmitError(null);
+                      setRetryAfterSeconds(null);
                     }}
                     type={showPassword ? 'text' : 'password'}
                     value={password}

@@ -66,8 +66,9 @@ function parseAction(body: unknown): ParticipantAction {
  * student. Route from docs/architecture/05-api-design.md ("Admit/remove
  * participant"); remove and block will be further actions.
  *
- * RequireStaffRole authenticates the staff session and checks the active role.
- * AdmissionApprovalService enforces classroom ownership and admission rules.
+ * RequireStaffRole checks the request origin, authenticates the staff session,
+ * and checks the active role. AdmissionApprovalService enforces classroom
+ * ownership and admission rules.
  */
 @ApiTags('Admission')
 @Controller('sessions')

@@ -3,6 +3,8 @@ import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { TokenVerifier } from 'livekit-server-sdk';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import { PrismaService } from '../../prisma.service';
 import {
   AdmittedParticipantGuard,
@@ -47,19 +49,28 @@ describe('MediaTokenController', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: new ConfigService(LIVEKIT_ENV) },
       ],
-    }).compile();
+    })
+      .overrideGuard(RequestOriginGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(StaffAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .compile();
 
     controller = moduleRef.get(MediaTokenController);
   });
 
-  it('protects issueTeacherPublishToken with TeacherSessionGuard', () => {
+  it('authenticates staff before checking teacher access for publish tokens', () => {
     const handler = Object.getOwnPropertyDescriptor(
       MediaTokenController.prototype,
       'issueTeacherPublishToken',
     )?.value as object;
     const guards = Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[];
 
-    expect(guards).toContain(TeacherSessionGuard);
+    expect(guards).toEqual([
+      RequestOriginGuard,
+      StaffAuthGuard,
+      TeacherSessionGuard,
+    ]);
   });
 
   it('throws 401 if request.teacher is missing', async () => {

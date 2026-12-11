@@ -8,7 +8,7 @@ Representative, backend, guest UI and integration
 
 ## Current position
 
-Staff login, logout, profile and guard tested locally. T12.15 role authorization was tested locally and is ready for review.
+Staff login, logout, profile and guard tested locally. Staff login rate limiting, credential rejection, and the teacher-only participant decisions passed their local HTTP tests (T12.16, T12.18, T12.19).
 
 ## Sprint planning
 
@@ -34,9 +34,9 @@ Prerequisite from the roadmap — Repository and database ready.
 | T12.13 | Implement CSRF protection | Check where browser requests come from so another website cannot use a staff member’s cookies to trigger actions such as logout. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
 | T12.14 | Implement authentication guard | Give protected endpoints one reusable check for a valid access cookie and active session. A missing or expired session gets 401. | M / Must | Tested locally | [Staff guard](../../../apps/api/src/modules/auth/staff-auth.guard.ts) · working tree, 7 Jest and 1 Chromium test passed |
 | T12.15 | Implement role guard | Check whether signed-in staff have the role required for an action. Staff without the teacher role receive 403 on a teacher-only action. | M / Must | Tested locally | [Role guard](../../../apps/api/src/modules/auth/staff-role.guard.ts) · 2 [guard unit tests](../../../apps/api/src/modules/auth/staff-role.guard.spec.ts) and 27 HTTP tests across [staff auth](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) and [participant actions](../../../apps/api/test/jest/classroom/participant-action.e2e-spec.ts) passed. API lint and type-check passed. |
-| T12.16 | Implement rate limiting | Limit repeated login attempts in a time window so someone cannot keep trying passwords without a pause. | M / Must | Planned | — |
-| T12.18 | Test invalid credentials and disabled users | Try a wrong password, an unknown username and a disabled account. Confirm each login is denied and creates no session. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.19 | Test unauthorized roles | Call a protected action as staff with the wrong role. Confirm it returns 403 and the requested change never happens. | M / Must | Planned | — |
+| T12.16 | Implement rate limiting | Limit repeated login attempts in a time window so someone cannot keep trying passwords without a pause. | M / Must | Tested locally | [Staff-auth HTTP tests](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · Concurrent attempts, 429 and Retry-After, independent clients, and login after expiry. |
+| T12.18 | Test invalid credentials and disabled users | Try a wrong password, an unknown username and a disabled account. Confirm each login is denied and creates no session. | M / Must | Tested locally | [Staff-auth HTTP tests](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · Wrong password, unknown username, and disabled account return the same 401, with no cookie or session. |
+| T12.19 | Test unauthorized roles | Call a protected action as staff with the wrong role. Confirm it returns 403 and the requested change never happens. | M / Must | Tested locally | [Participant action HTTP tests](../../../apps/api/test/jest/classroom/participant-action.e2e-spec.ts) · A signed-in network administrator receives 403 for approval and rejection, and the participant stays pending. |
 
 ## Classroom lifecycle
 
