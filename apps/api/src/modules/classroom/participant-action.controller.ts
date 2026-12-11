@@ -11,8 +11,6 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
-  UnauthorizedException,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
@@ -32,12 +30,9 @@ import type {
   ParticipantActionResponse,
 } from '@classroomcast/shared';
 import { AdmissionApprovalService } from './admission-approval.service';
-import { StaffAuthGuard } from '../auth/staff-auth.guard';
+import type { StaffRequest } from '../auth/staff-auth.guard';
+import { RequireStaffRole } from '../auth/staff-role.guard';
 import { errorBody } from '../auth/staff-auth.openapi';
-import {
-  TeacherSessionGuard,
-  type RequestWithTeacher,
-} from '../media/teacher-session.guard';
 
 const ACTIONS: readonly ParticipantAction[] = ['APPROVE', 'REJECT'];
 
@@ -71,9 +66,8 @@ function parseAction(body: unknown): ParticipantAction {
  * student. Route from docs/architecture/05-api-design.md ("Admit/remove
  * participant"); remove and block will be further actions.
  *
- * `StaffAuthGuard` reads the staff session cookie; `TeacherSessionGuard`
- * then requires an active teacher. Class ownership and every admission
- * recheck happen in `AdmissionApprovalService`.
+ * RequireStaffRole authenticates the staff session and checks the active role.
+ * AdmissionApprovalService enforces classroom ownership and admission rules.
  */
 @ApiTags('Admission')
 @Controller('sessions')
@@ -119,18 +113,15 @@ export class ParticipantActionController {
   })
   @Post(':id/participants/:pid/actions')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(StaffAuthGuard, TeacherSessionGuard)
+  @RequireStaffRole('TCH')
   async decide(
     @Param('id', uuid) classroomSessionId: string,
     @Param('pid', uuid) participantId: string,
     @Body() body: unknown,
-    @Req() request: RequestWithTeacher,
+    @Req() request: StaffRequest,
   ): Promise<ParticipantActionResponse> {
-    if (!request.teacher) {
-      throw new UnauthorizedException('Teacher login required');
-    }
     const decision = {
-      teacherId: request.teacher.userId,
+      teacherId: request.user.id,
       classroomSessionId,
       participantId,
     };
