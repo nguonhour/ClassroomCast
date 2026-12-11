@@ -8,7 +8,7 @@ Database, REST APIs, admission and attendance
 
 ## Current position
 
-Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41) and the admission flow (T13.42–T13.45, with the teacher approve and reject endpoint) are merged with their tests (T13.52, T13.53) in #25. The admission_requests, participant_sessions and media_grants tables (T13.36, T13.38, T13.75) are on their own branch and need the database owner's decision on CR-02. Next: that decision, then session persistence tests (T12.17) once their scope is agreed. T13.53 stays blocked until D02 sets the request timeout. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
+Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41) and the admission flow (T13.42–T13.45, with the teacher approve and reject endpoint) are merged with their tests (T13.52, T13.53) in #25. The admission_requests, participant_sessions and media_grants tables (T13.36, T13.38, T13.75) are merged in #26 but still need the database owner's decision on CR-02. Session persistence tests (T12.17) are on their own branch: a staff session survives an API restart, and each request rereads account status and roles from PostgreSQL. Next: the CR-02 decision; the missing refresh endpoint and sessions that come back when a disabled account is re-enabled are flagged to the auth owner. T13.53 stays blocked until D02 sets the request timeout. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
 
 ## Authentication database and API
 
@@ -21,7 +21,7 @@ Prerequisite from the roadmap — Repository and database ready.
 | T12.03 | Create user_roles table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
 | T12.04 | Create auth_sessions table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
 | T12.05 | Seed staff roles | M / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T12.17 | Test session persistence | M / Must | Planned | — |
+| T12.17 | Test session persistence | M / Must | Test added | [13804ac](https://github.com/nguonhour/ClassroomCast/commit/13804ac) |
 
 ## Classroom lifecycle
 
