@@ -75,10 +75,11 @@ export class ClassroomFixtures {
     identityReference: string;
     admissionState: string;
     requestedAt: Date;
-  }): Promise<void> {
-    await this.prisma.participant.create({
+  }): Promise<string> {
+    const participant = await this.prisma.participant.create({
       data: { ...options, connectionState: 'DISCONNECTED' },
     });
+    return participant.id;
   }
 
   async cleanup(): Promise<void> {
