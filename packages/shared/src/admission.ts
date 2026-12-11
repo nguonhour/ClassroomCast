@@ -30,3 +30,78 @@ export type ParticipantActionErrorCode =
   | 'CODE_EXPIRED'
   /** This browser is blocked in this class; the student keeps waiting. */
   | 'BLOCKED';
+
+/** A student's admission state in one class. */
+export type AdmissionState =
+  'PENDING' | 'ADMITTED' | 'REJECTED' | 'REMOVED' | 'BLOCKED';
+
+/** Where the class is, as a student needs to know it. */
+export type ClassState = 'NOT_STARTED' | 'OPEN' | 'ENDED';
+
+/** Body of `POST /api/sessions/join`. */
+export interface JoinRequest {
+  code: string;
+  displayName: string;
+}
+
+/**
+ * `200` result of a join. Sets the `student_pending` cookie: the pending
+ * credential this browser keeps for the class. Asking again from the same
+ * browser returns the same participant. Times are ISO 8601.
+ */
+export type JoinResponse =
+  | {
+      participantId: string;
+      classroomSessionId: string;
+      admissionState: 'PENDING';
+      classState: 'NOT_STARTED' | 'OPEN';
+      requestedAt: string;
+    }
+  | {
+      participantId: string;
+      classroomSessionId: string;
+      admissionState: 'ADMITTED';
+      classState: 'OPEN';
+      admittedAt: string;
+    };
+
+/**
+ * `code` of a join error body: `400 INVALID_REQUEST` or `INVALID_NAME`,
+ * `404 CODE_NOT_FOUND`; the rest are `409`.
+ */
+export type JoinErrorCode =
+  | 'INVALID_REQUEST'
+  /** Blank, under 2 characters or over 200 after trimming. */
+  | 'INVALID_NAME'
+  | 'CODE_NOT_FOUND'
+  | 'CODE_EXPIRED'
+  | 'CLASS_ENDED'
+  | 'CLASS_FULL'
+  | 'BLOCKED';
+
+/** `200` result of `GET /api/sessions/:id/admission`. */
+export interface AdmissionStatusResponse {
+  participantId: string;
+  admissionState: AdmissionState;
+  classState: ClassState;
+  requestedAt: string;
+  admittedAt: string | null;
+}
+
+/**
+ * `200` result of `POST /api/sessions/:id/participant-session`. Sets the
+ * `student_session` cookie that the student media routes accept.
+ */
+export interface ParticipantSessionResponse {
+  participantId: string;
+  classroomSessionId: string;
+  expiresAt: string;
+}
+
+/**
+ * `code` of a status or session error body: `400 INVALID_REQUEST`,
+ * `401 CREDENTIAL_REQUIRED` (no pending credential), `404 NOT_FOUND` (this
+ * browser never asked to join the class) and `409 NOT_ADMITTED`.
+ */
+export type StudentAdmissionErrorCode =
+  'INVALID_REQUEST' | 'CREDENTIAL_REQUIRED' | 'NOT_FOUND' | 'NOT_ADMITTED';

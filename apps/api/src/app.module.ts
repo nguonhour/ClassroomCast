@@ -1,4 +1,8 @@
-import { Module } from '@nestjs/common';
+import {
+  type MiddlewareConsumer,
+  Module,
+  type NestModule,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import Joi from 'joi';
@@ -11,8 +15,12 @@ import { ClassroomCodeService } from './modules/classroom/classroom-code.service
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { ParticipantActionController } from './modules/classroom/participant-action.controller';
+import { ParticipantSessionMiddleware } from './modules/classroom/participant-session.middleware';
+import { ParticipantSessionService } from './modules/classroom/participant-session.service';
 import { PendingRequestService } from './modules/classroom/pending-request.service';
 import { SeatAllocationService } from './modules/classroom/seat-allocation.service';
+import { StudentAdmissionController } from './modules/classroom/student-admission.controller';
+import { StudentAdmissionService } from './modules/classroom/student-admission.service';
 import { StudentJoinService } from './modules/classroom/student-join.service';
 import { HealthService } from './health.service';
 import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
@@ -83,6 +91,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     MediaTokenController,
     ParticipantActionController,
     StaffAuthController,
+    StudentAdmissionController,
     StudentStreamController,
   ],
   providers: [
@@ -100,13 +109,21 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     LiveKitTokenService,
     MediaClosureService,
     MediaTokenService,
+    ParticipantSessionService,
     PendingRequestService,
     PrismaService,
     RedisService,
     SeatAllocationService,
+    StudentAdmissionService,
     StudentJoinService,
     StudentStreamService,
     TeacherSessionGuard,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  // Reads the admitted participant session cookie (T13.47) for
+  // AdmittedParticipantGuard on the student media routes.
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(ParticipantSessionMiddleware).forRoutes('*');
+  }
+}

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ClassroomCodeService } from './classroom-code.service';
+import { participantReference } from './participant-credential';
 import { PrismaService } from '../../prisma.service';
 
 export type JoinEligibility =
@@ -42,6 +43,8 @@ export class JoinEligibilityService {
     code: string;
     /** The classroom-scoped reference this browser already holds, if any. */
     identityReference?: string;
+    /** The browser's pending credential (T13.46), if it sent one. */
+    credential?: string;
     now?: Date;
   }): Promise<JoinEligibility> {
     const found = await this.classroomCodes.findByCode(params.code, params.now);
@@ -60,17 +63,26 @@ export class JoinEligibilityService {
     // TODO(D03): how the identity reference is issued, and whether a block
     // survives the student clearing browser data, is unresolved. A block
     // applies only within its own classroom.
-    if (params.identityReference) {
-      const blocked = await this.prisma.participant.count({
+    const identityReference =
+      params.identityReference ??
+      (params.credential
+        ? participantReference(params.credential, found.classroomSessionId)
+        : undefined);
+    let holdsSeat = false;
+    if (identityReference) {
+      const states = await this.prisma.participant.findMany({
         where: {
           classroomSessionId: found.classroomSessionId,
-          identityReference: params.identityReference,
-          admissionState: 'BLOCKED',
+          identityReference,
+          admissionState: { in: ['BLOCKED', 'ADMITTED'] },
         },
+        select: { admissionState: true },
       });
-      if (blocked > 0) {
+      if (states.some((row) => row.admissionState === 'BLOCKED')) {
         return { status: 'blocked' };
       }
+      // An admitted student asking again keeps their seat (T13.49).
+      holdsSeat = states.length > 0;
     }
 
     // Seat limit (D30). Only admitted students hold a seat.
@@ -86,7 +98,7 @@ export class JoinEligibilityService {
         },
       },
     });
-    if (classroom._count.participants >= classroom.capacity) {
+    if (!holdsSeat && classroom._count.participants >= classroom.capacity) {
       return { status: 'class_full' };
     }
 
