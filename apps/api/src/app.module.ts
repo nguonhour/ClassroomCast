@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { StaffAuthGuard } from './modules/auth/staff-auth.guard';
 import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
 import { StaffSessionsService } from './modules/auth/staff-sessions.service';
+import { AdmissionApprovalService } from './modules/classroom/admission-approval.service';
 import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
@@ -83,6 +84,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     StudentStreamController,
   ],
   providers: [
+    AdmissionApprovalService,
     AdmittedParticipantGuard,
     BroadcastService,
     StaffAuthGuard,
