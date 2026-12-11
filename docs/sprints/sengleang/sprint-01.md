@@ -14,60 +14,60 @@ Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41) a
 
 Prerequisite from the roadmap — Repository and database ready.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T12.01 | Create users table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T12.02 | Create roles table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T12.03 | Create user_roles table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T12.04 | Create auth_sessions table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T12.05 | Seed staff roles | M / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T12.17 | Test session persistence | M / Must | Test added | [13804ac](https://github.com/nguonhour/ClassroomCast/commit/13804ac) |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T12.01 | Create users table | Store each staff member’s identity, login name, password hash and account status. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T12.02 | Create roles table | Define the named staff roles the application can assign and check. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T12.03 | Create user_roles table | Link staff accounts to their roles so one account can hold the required permissions. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T12.04 | Create auth_sessions table | Store issued staff sessions so the backend can check expiry and revoke access. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T12.05 | Seed staff roles | Populate the initial staff roles so a fresh development database can assign them. | M / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T12.17 | Test session persistence | Sign in and verify later requests can find the saved session and that revocation takes effect. | M / Must | Test added | [13804ac](https://github.com/nguonhour/ClassroomCast/commit/13804ac) |
 
 ## Classroom lifecycle
 
 Prerequisite from the roadmap — Auth guards and schema.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.01 | Create network scopes schema | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.02 | Create baseline profile schema | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.03 | Create classrooms table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.10 | Generate secure join code | M / Must | Implemented | [e10a086](https://github.com/nguonhour/ClassroomCast/commit/e10a086) |
-| T13.11 | Implement code expiry | M / Must | Implemented | [e10a086](https://github.com/nguonhour/ClassroomCast/commit/e10a086) |
-| T13.12 | Implement code rotation | M / Must | Implemented | [e10a086](https://github.com/nguonhour/ClassroomCast/commit/e10a086) |
-| T13.16 | Create audit log schema | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.01 | Create network scopes schema | Store the portable networks that classrooms and enforcement permissions can reference. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T13.02 | Create baseline profile schema | Define how a classroom can refer to a saved baseline restriction profile. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T13.03 | Create classrooms table | Store each classroom’s owner, settings and lifecycle state under a stable ID. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T13.10 | Generate secure join code | Generate a joining code that guests can enter and store its verifier securely. | M / Must | Implemented | [e10a086](https://github.com/nguonhour/ClassroomCast/commit/e10a086) |
+| T13.11 | Implement code expiry | Stop accepting a classroom’s code after its validity period ends. | M / Must | Implemented | [e10a086](https://github.com/nguonhour/ClassroomCast/commit/e10a086) |
+| T13.12 | Implement code rotation | Let the teacher replace a join code and invalidate the previous one. | M / Must | Implemented | [e10a086](https://github.com/nguonhour/ClassroomCast/commit/e10a086) |
+| T13.16 | Create audit log schema | Store traceable records of who performed important actions, when and on which classroom. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
 
 ## Guest admission service
 
 Prerequisite from the roadmap — Classroom state and code validation.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.36 | Create admission_requests table | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
-| T13.37 | Create participants table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.38 | Create participant_sessions table | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
-| T13.39 | Validate join code | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
-| T13.40 | Validate active class and eligibility | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
-| T13.41 | Allocate seats atomically | M / Must | Test added | [fe1d911](https://github.com/nguonhour/ClassroomCast/commit/fe1d911) |
-| T13.42 | Implement automatic admission | M / Must | Test added | [7bbeeba](https://github.com/nguonhour/ClassroomCast/commit/7bbeeba) |
-| T13.43 | Implement pending request | M / Must | Test added | [f82fb73](https://github.com/nguonhour/ClassroomCast/commit/f82fb73) |
-| T13.44 | Implement approval with final recheck | M / Must | Test added | [0d1cc2a](https://github.com/nguonhour/ClassroomCast/commit/0d1cc2a), [2774619](https://github.com/nguonhour/ClassroomCast/commit/2774619) |
-| T13.45 | Implement rejection | M / Must | Test added | [48d60cb](https://github.com/nguonhour/ClassroomCast/commit/48d60cb), [2774619](https://github.com/nguonhour/ClassroomCast/commit/2774619) |
-| T13.46 | Issue pending credential | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
-| T13.47 | Exchange admitted session | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
-| T13.48 | Implement status API | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
-| T13.49 | Prevent duplicate requests | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
-| T13.52 | Test last-seat race | M / Must | Test added | [1a93596](https://github.com/nguonhour/ClassroomCast/commit/1a93596) |
-| T13.53 | Test rejected and expired requests | M / Must | Blocked | [421af57](https://github.com/nguonhour/ClassroomCast/commit/421af57) |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.36 | Create admission_requests table | Store a guest’s join request, the target class and the current decision. | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
+| T13.37 | Create participants table | Keep a classroom-specific identity for each admitted guest. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T13.38 | Create participant_sessions table | Track the sessions through which an admitted participant can access the classroom. | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
+| T13.39 | Validate join code | Find the classroom for the supplied code and check that the code is current. | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
+| T13.40 | Validate active class and eligibility | Check the class is open for joining and that this guest is eligible to enter. | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
+| T13.41 | Allocate seats atomically | Reserve a seat in one database operation or transaction so two guests cannot take the last place. | M / Must | Test added | [fe1d911](https://github.com/nguonhour/ClassroomCast/commit/fe1d911) |
+| T13.42 | Implement automatic admission | Admit an eligible guest immediately when the classroom uses automatic admission. | M / Must | Test added | [7bbeeba](https://github.com/nguonhour/ClassroomCast/commit/7bbeeba) |
+| T13.43 | Implement pending request | Save the request as waiting when the teacher must make the admission decision. | M / Must | Test added | [f82fb73](https://github.com/nguonhour/ClassroomCast/commit/f82fb73) |
+| T13.44 | Implement approval with final recheck | Recheck eligibility and capacity when the teacher approves, then grant the seat if still available. | M / Must | Test added | [0d1cc2a](https://github.com/nguonhour/ClassroomCast/commit/0d1cc2a), [2774619](https://github.com/nguonhour/ClassroomCast/commit/2774619) |
+| T13.45 | Implement rejection | Save the teacher’s rejection and deny classroom access for that request. | M / Must | Test added | [48d60cb](https://github.com/nguonhour/ClassroomCast/commit/48d60cb), [2774619](https://github.com/nguonhour/ClassroomCast/commit/2774619) |
+| T13.46 | Issue pending credential | Give a waiting guest a credential limited to checking their own request. | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
+| T13.47 | Exchange admitted session | After approval, exchange the guest’s pending credential for the admitted session. | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
+| T13.48 | Implement status API | Let the guest retrieve the current decision for their own request. | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
+| T13.49 | Prevent duplicate requests | Recognize repeated submissions so retries do not create extra requests or seats. | M / Must | Test added | [6ff7bbf](https://github.com/nguonhour/ClassroomCast/commit/6ff7bbf) |
+| T13.52 | Test last-seat race | Submit two eligible requests for the final seat and verify only one guest receives it. | M / Must | Test added | [1a93596](https://github.com/nguonhour/ClassroomCast/commit/1a93596) |
+| T13.53 | Test rejected and expired requests | Check that rejected and expired requests cannot become usable guest sessions under the agreed expiry rules. | M / Must | Blocked | [421af57](https://github.com/nguonhour/ClassroomCast/commit/421af57) |
 
 ## Realtime and basic broadcast
 
 Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.74 | Create broadcast_sessions table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.75 | Create media_grants table | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.74 | Create broadcast_sessions table | Record each broadcast’s classroom, current state and start or stop details. | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T13.75 | Create media_grants table | Record who may publish or view a particular broadcast and when that permission ends. | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
 
 ## Review and carry-over
 

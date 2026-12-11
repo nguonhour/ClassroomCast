@@ -10,6 +10,8 @@ Status snapshot for 10 December 2026. Select a member and period to see their as
 | Sengkea | [5 tasks](sengkea/preparation.md) | [31 tasks](sengkea/sprint-01.md) | [31 tasks](sengkea/sprint-02.md) | [28 tasks](sengkea/sprint-03.md) | Sprint 1 interface implementation awaits member evidence. | Start with the staff login screen (T12.20) and connect it to the login API (T12.22). |
 | Dyhengmesa | [10 tasks](dyhengmesa/preparation.md) | [11 tasks](dyhengmesa/sprint-01.md) | [35 tasks](dyhengmesa/sprint-02.md) | [16 tasks](dyhengmesa/sprint-03.md) | Media token APIs, stop and closure operations present. | Attach the closure test result (T13.86) and verify capture and subscription with two viewers (T13.90). |
 
+The **What you do** column explains the intended outcome. For the design behind the tasks, see the [API contracts](../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pdf), [database design](../plan-in-decade/ClassroomCast_Data_Design_and_Future_Comparison.pdf) and [testing plan](../plan-in-decade/ClassroomCast_Testing_and_Evaluation_Design.pdf).
+
 ## Updating progress
 
 Each numbered link counts individual assignments. Shared tasks appear once below. The roadmap spells Mengkong’s name “Mengkong”; his folder uses the requested spelling `mengkorng/`.
@@ -20,39 +22,39 @@ Update the member task row and the dashboard together. Record blockers with the 
 
 ## Shared preparation
 
-| Task | Shared deliverable | Status | Coordinator / evidence |
-| --- | --- | --- | --- |
-| T9.12 | Review traceability and obtain design decision | Planned | To confirm |
-| T11.20 | Verify local setup on each computer | Planned | To confirm |
-| T11.36 | Record spike evidence and blockers | Planned | To confirm |
+| Task | Shared deliverable | What you do | Status | Coordinator / evidence |
+| --- | --- | --- | --- | --- |
+| T9.12 | Review traceability and obtain design decision | Trace each selected requirement to a design and test, then record the reviewer’s decision. | Planned | To confirm |
+| T11.20 | Verify local setup on each computer | Have each teammate follow the setup steps on their own machine and record any failures. | Planned | To confirm |
+| T11.36 | Record spike evidence and blockers | Record the setup, observed results and outstanding blockers from the feasibility tests. | Planned | To confirm |
 
 ## Shared sprint-01
 
-| Task | Shared deliverable | Status | Coordinator / evidence |
-| --- | --- | --- | --- |
-| T11.38 | Estimate ready tasks | Planned | To confirm |
-| T13.90 | Test two viewers and safe closure | Planned | To confirm |
-| T14.01 | Run regression and demo | Planned | To confirm |
-| T14.04 | Retrospective | Planned | To confirm |
+| Task | Shared deliverable | What you do | Status | Coordinator / evidence |
+| --- | --- | --- | --- | --- |
+| T11.38 | Estimate ready tasks | Estimate the effort for work that is ready to start. Flag dependencies that could change the estimate. | Planned | To confirm |
+| T13.90 | Test two viewers and safe closure | Admit two viewers, confirm both receive the teacher’s screen, then end the class and check that both lose access. | Planned | To confirm |
+| T14.01 | Run regression and demo | Rerun the main Sprint 1 workflows on the integrated build and demonstrate them. Record the results and any failures. | Planned | To confirm |
+| T14.04 | Retrospective | Discuss what helped or slowed the team and agree on one improvement to try next sprint. | Planned | To confirm |
 
 ## Shared sprint-02
 
-| Task | Shared deliverable | Status | Coordinator / evidence |
-| --- | --- | --- | --- |
-| T16.17 | Test removal and blocked reconnect denial | Planned | To confirm |
-| T16.98 | Test failure and lease conflicts | Planned | To confirm |
-| T17.11 | Run regression and fix blockers | Planned | To confirm |
-| T18.06 | Rehearse | Planned | To confirm |
+| Task | Shared deliverable | What you do | Status | Coordinator / evidence |
+| --- | --- | --- | --- | --- |
+| T16.17 | Test removal and blocked reconnect denial | Verify removal stops an active session and a blocked participant cannot regain access by reconnecting. | Planned | To confirm |
+| T16.98 | Test failure and lease conflicts | Exercise failed policy changes and competing lease requests; verify the scope remains recoverable. | Planned | To confirm |
+| T17.11 | Run regression and fix blockers | Run the combined regression suite, fix defects that prevent the demo and rerun the affected cases. | Planned | To confirm |
+| T18.06 | Rehearse | Run the demonstration together in order and resolve timing or handoff problems. | Planned | To confirm |
 
 ## Shared sprint-03
 
-| Task | Shared deliverable | Status | Coordinator / evidence |
-| --- | --- | --- | --- |
-| T20.15 | Test disconnect and reconnect | Planned | To confirm |
-| T20.38 | Test interrupted operations | Planned | To confirm |
-| T20.50 | Test expiry and emergency stop | Planned | To confirm |
-| T21.35 | Test WAN-disconnected operation | Planned | To confirm |
-| T21.36 | Run preliminary capacity test | Planned | To confirm |
-| T21.37 | Fix integration defects | Planned | To confirm |
-| T22.03 | Demonstrate lifecycle | Planned | To confirm |
-| T22.04 | Review defects | Planned | To confirm |
+| Task | Shared deliverable | What you do | Status | Coordinator / evidence |
+| --- | --- | --- | --- | --- |
+| T20.15 | Test disconnect and reconnect | Disconnect and reconnect test clients, then verify identity, seat, attendance and media access. | Planned | To confirm |
+| T20.38 | Test interrupted operations | Interrupt apply, restore or media operations and verify recovery resumes from recorded state. | Planned | To confirm |
+| T20.50 | Test expiry and emergency stop | Exercise automatic expiry and authorized emergency stop, then check access, media and restoration outcomes. | Planned | To confirm |
+| T21.35 | Test WAN-disconnected operation | Disconnect the WAN and verify the local classroom can still run its core workflows. | Planned | To confirm |
+| T21.36 | Run preliminary capacity test | Increase the number of test clients gradually and record the measured limits and conditions. | Planned | To confirm |
+| T21.37 | Fix integration defects | Fix defects found when modules run together and rerun the scenarios that exposed them. | Planned | To confirm |
+| T22.03 | Demonstrate lifecycle | Walk through creating, running and safely ending a classroom using the integrated build. | Planned | To confirm |
+| T22.04 | Review defects | Review open defects, their impact and who will resolve or track each one. | Planned | To confirm |

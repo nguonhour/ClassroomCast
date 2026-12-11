@@ -14,102 +14,115 @@ Staff login, logout, profile and guard tested locally. Review T12.14, then imple
 
 Prerequisite from the roadmap — Design baseline for selected work.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T11.39 | Assign primary owners | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T11.39 | Assign primary owners | Choose one person responsible for delivering each task so the team knows whom to ask about progress. | M / Must | Planned | — |
 
 ## Authentication database and API
 
 Prerequisite from the roadmap — Repository and database ready.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T12.06 | Implement password hashing | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.07 | Implement login validation | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.08 | Implement login API | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.09 | Implement logout API | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.10 | Implement current-user API | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.11 | Implement session expiry | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.12 | Implement secure cookies | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.13 | Implement CSRF protection | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.14 | Implement authentication guard | M / Must | Tested locally | [Staff guard](../../../apps/api/src/modules/auth/staff-auth.guard.ts) · working tree, 7 Jest and 1 Chromium test passed |
-| T12.15 | Implement role guard | M / Must | Planned | — |
-| T12.16 | Implement rate limiting | M / Must | Planned | — |
-| T12.18 | Test invalid credentials and disabled users | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
-| T12.19 | Test unauthorized roles | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T12.06 | Implement password hashing | Store a salted hash for each staff password so the API can verify it at login without saving the original password. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.07 | Implement login validation | Check that the username and password are present, the credentials match, and the staff account is active. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.08 | Implement login API | Sign an existing staff member in. Create a session, set the browser cookies, and return the staff profile and session expiry. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.09 | Implement logout API | Sign out the current device by revoking its session and clearing its cookies. Other devices can stay signed in. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.10 | Implement current-user API | Let the frontend ask “Who is signed in?” and receive that staff member’s ID, username, full name and roles. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.11 | Implement session expiry | Check both expiry times. Deny access once the access token expires or the underlying session ends. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.12 | Implement secure cookies | Set Secure, HttpOnly and SameSite=Strict on the cookies so credentials travel over HTTPS, stay out of page scripts and are restricted across sites. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.13 | Implement CSRF protection | Check where browser requests come from so another website cannot use a staff member’s cookies to trigger actions such as logout. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.14 | Implement authentication guard | Give protected endpoints one reusable check for a valid access cookie and active session. A missing or expired session gets 401. | M / Must | Tested locally | [Staff guard](../../../apps/api/src/modules/auth/staff-auth.guard.ts) · working tree, 7 Jest and 1 Chromium test passed |
+| T12.15 | Implement role guard | Check whether signed-in staff have the role required for an action. Staff without the teacher role receive 403 on a teacher-only action. | M / Must | Planned | — |
+| T12.16 | Implement rate limiting | Limit repeated login attempts in a time window so someone cannot keep trying passwords without a pause. | M / Must | Planned | — |
+| T12.18 | Test invalid credentials and disabled users | Try a wrong password, an unknown username and a disabled account. Confirm each login is denied and creates no session. | M / Must | Tested locally | [Staff-auth suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) · 7 passed locally |
+| T12.19 | Test unauthorized roles | Call a protected action as staff with the wrong role. Confirm it returns 403 and the requested change never happens. | M / Must | Planned | — |
 
 ## Classroom lifecycle
 
 Prerequisite from the roadmap — Auth guards and schema.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.04 | Implement create API | S / Must | Planned | — |
-| T13.05 | Implement list API | M / Must | Planned | — |
-| T13.06 | Implement detail API | M / Must | Planned | — |
-| T13.07 | Implement edit API | M / Must | Planned | — |
-| T13.08 | Implement cancel API | M / Must | Planned | — |
-| T13.09 | Implement ownership checks | M / Must | Planned | — |
-| T13.13 | Implement start API | M / Must | Planned | — |
-| T13.14 | Implement lifecycle transitions | M / Must | Planned | — |
-| T13.15 | Implement end API | M / Must | Planned | — |
-| T13.17 | Record lifecycle audit events | S / Must | Planned | — |
-| T13.18 | Reject new operations during closure | M / Must | Planned | — |
-| T13.19 | Test state transitions and ownership | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.04 | Implement create API | Let a teacher create a classroom with a title, network scope, admission settings and capacity. Return its ID and joining information. | S / Must | Planned | — |
+| T13.05 | Implement list API | Return the classrooms the signed-in user may see so the dashboard can list them. | M / Must | Planned | — |
+| T13.06 | Implement detail API | Load one authorized classroom by ID so the teacher can see its settings and current state. | M / Must | Planned | — |
+| T13.07 | Implement edit API | Let the owning teacher update permitted classroom settings and reject edits the current state disallows. | M / Must | Planned | — |
+| T13.08 | Implement cancel API | Let the owning teacher cancel an unstarted classroom so it cannot open for guests. | M / Must | Planned | — |
+| T13.09 | Implement ownership checks | Check who owns the classroom before allowing teacher actions. Knowing another classroom’s ID gives a teacher no control over it. | M / Must | Planned | — |
+| T13.13 | Implement start API | Accept the teacher’s start request and mark the classroom active after readiness checks pass. Screen sharing starts separately. | M / Must | Planned | — |
+| T13.14 | Implement lifecycle transitions | Define which classroom states may follow one another. For example, reject a request to restart an ended classroom. | M / Must | Planned | — |
+| T13.15 | Implement end API | Let the owning teacher end an active class and begin shutting down guest access and media sessions. | M / Must | Planned | — |
+| T13.17 | Record lifecycle audit events | Record who performed a lifecycle action, which classroom it affected, when it happened and the outcome. | S / Must | Planned | — |
+| T13.18 | Reject new operations during closure | Once closing begins, reject new joins and broadcasts so cleanup can finish. | M / Must | Planned | — |
+| T13.19 | Test state transitions and ownership | Test valid and invalid state changes, including a second teacher trying to change someone else’s classroom. | M / Must | Planned | — |
 
 ## Guest admission service
 
 Prerequisite from the roadmap — Classroom state and code validation.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.50 | Add admission rate limits | M / Must | Planned | — |
-| T13.51 | Verify class-scoped authorization | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Planned | — |
+| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Planned | — |
 
 ## Guest and approval UI
 
 Prerequisite from the roadmap — Admission contract; integrate after APIs.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.54 | Create guest landing page | S / Must | Planned | — |
-| T13.55 | Create join code input | S / Must | Planned | — |
-| T13.56 | Create guest name input | S / Must | Planned | — |
-| T13.57 | Connect admission API | M / Must | Planned | — |
-| T13.58 | Create waiting screen | S / Must | Planned | — |
-| T13.59 | Create rejection screen | S / Must | Planned | — |
-| T13.60 | Create full-class state | S / Must | Planned | — |
-| T13.61 | Create invalid-code state | S / Must | Planned | — |
-| T13.62 | Create ended state | S / Must | Planned | — |
-| T13.66 | Test guest admission states | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Planned | — |
+| T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Planned | — |
+| T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Planned | — |
+| T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Planned | — |
+| T13.58 | Create waiting screen | Tell a pending guest that the teacher must approve the request before classroom access begins. | S / Must | Planned | — |
+| T13.59 | Create rejection screen | Tell the guest when the teacher rejects their request and keep classroom content inaccessible. | S / Must | Planned | — |
+| T13.60 | Create full-class state | Show that the classroom is full when the server cannot allocate a seat. | S / Must | Planned | — |
+| T13.61 | Create invalid-code state | Explain that the join code is invalid or expired and let the guest enter a current code. | S / Must | Planned | — |
+| T13.62 | Create ended state | Tell the guest the class has ended and stop offering entry to that session. | S / Must | Planned | — |
+| T13.66 | Test guest admission states | Exercise the guest interface for approved, pending, rejected, full, invalid-code and ended outcomes. | M / Must | Planned | — |
 
 ## Realtime and basic broadcast
 
 Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T13.67 | Initialize Socket.IO server | M / Must | Planned | — |
-| T13.68 | Initialize Socket.IO client | M / Must | Planned | — |
-| T13.69 | Authenticate sockets | M / Must | Planned | — |
-| T13.70 | Authorize rooms | M / Must | Planned | — |
-| T13.71 | Emit admission events | M / Must | Planned | — |
-| T13.73 | Update guest status | M / Must | Planned | — |
-| T13.78 | Verify media authorization | M / Must | Planned | — |
-| T13.83 | Create guest player | S / Must | Planned | — |
-| T13.88 | Handle media failure | M / Must | Planned | — |
-| T13.89 | Preserve unresolved closing state | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Planned | — |
+| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Planned | — |
+| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Planned | — |
+| T13.70 | Authorize rooms | Let the server choose which event groups a connection may join. A pending guest may receive updates only about their own request. | M / Must | Planned | — |
+| T13.71 | Emit admission events | Send an event when admission is requested, approved or rejected so the authorized teacher or affected guest sees the change. | M / Must | Planned | — |
+| T13.73 | Update guest status | Update the guest’s waiting screen when a decision arrives and show either classroom access or rejection. | M / Must | Planned | — |
+| T13.78 | Verify media authorization | Verify that the owning teacher can publish and an admitted guest can view. Check that pending or rejected guests cannot receive viewing credentials. | M / Must | Planned | — |
+| T13.83 | Create guest player | Display the teacher’s live screen in the admitted guest’s browser using that guest’s viewing credential. | S / Must | Planned | — |
+| T13.88 | Handle media failure | If capture, publication or playback fails, tell the affected user what failed and how to recover. | M / Must | Planned | — |
+| T13.89 | Preserve unresolved closing state | If cleanup cannot be verified, keep the class marked as closing and record what needs recovery before reporting it ended. | M / Must | Planned | — |
 
 ## Review
 
 Prerequisite from the roadmap — Sprint 1 integrated build.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T14.03 | Review acceptance evidence | S / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T14.03 | Review acceptance evidence | Compare each delivered workflow with its acceptance criteria. Link supporting tests or demos and record gaps for follow-up. | S / Must | Planned | — |
+
+## Your part in the shared tasks
+
+| Task | What you do with the team |
+| --- | --- |
+| T11.38 | Estimate the effort for work that is ready to start. Flag dependencies that could change the estimate. |
+| T13.90 | Admit two viewers, confirm both receive the teacher’s screen, then end the class and check that both lose access. |
+| T14.01 | Rerun the main Sprint 1 workflows on the integrated build and demonstrate them. Record the results and any failures. |
+| T14.04 | Discuss what helped or slowed the team and agree on one improvement to try next sprint. |
+
+Update shared progress in the [team checklist](../README.md#shared-sprint-01).
 
 ## Review and carry-over
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
+
+Task assignments follow roadmap pages 9–20. For behavior, see the API design sections on [staff authentication](../../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pdf#page=6), [classrooms and admission](../../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pdf#page=9), [media](../../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pdf#page=16) and [Socket.IO events](../../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pdf#page=24).
