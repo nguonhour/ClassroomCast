@@ -49,6 +49,8 @@ model User {
   scopeRevocationsBy UserScopeGrant[]   @relation("UserScopeGrantRevokedBy")
   classroomSessions  ClassroomSession[]
   auditEvents        AuditEvent[]
+  admissionDecisions AdmissionRequest[]
+  mediaGrants        MediaGrant[]
 
   @@map("users")
 }
@@ -158,14 +160,17 @@ model ClassroomSession {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  teacher         User               @relation(fields: [teacherId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_teacher_fk")
-  scope           EnforcementScope   @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_scope_fk")
-  policyProfile   PolicyProfile?     @relation(fields: [policyProfileId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_policy_profile_fk")
-  participants    Participant[]
-  broadcasts      BroadcastSession[]
-  policyLeases    PolicyLease[]
-  classOperations ClassOperation[]
-  auditEvents     AuditEvent[]
+  teacher             User                 @relation(fields: [teacherId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_teacher_fk")
+  scope               EnforcementScope     @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_scope_fk")
+  policyProfile       PolicyProfile?       @relation(fields: [policyProfileId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "classroom_session_policy_profile_fk")
+  participants        Participant[]
+  admissionRequests   AdmissionRequest[]
+  participantSessions ParticipantSession[]
+  mediaGrants         MediaGrant[]
+  broadcasts          BroadcastSession[]
+  policyLeases        PolicyLease[]
+  classOperations     ClassOperation[]
+  auditEvents         AuditEvent[]
 
   @@index([joinCodeHash], map: "classroom_session_join_code_idx")
   @@index([teacherId, createdAt(sort: Desc)], map: "classroom_session_teacher_recent_idx")
@@ -190,14 +195,76 @@ model Participant {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  classroomSession ClassroomSession @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "participant_classroom_fk")
-  classOperations  ClassOperation[]
+  classroomSession    ClassroomSession     @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "participant_classroom_fk")
+  classOperations     ClassOperation[]
+  admissionRequests   AdmissionRequest[]
+  participantSessions ParticipantSession[]
+  mediaGrants         MediaGrant[]
 
-  // Target key for the same-classroom composite FK from class_operations.
+  // Target key for the same-classroom composite FKs from class_operations,
+  // admission_requests and participant_sessions.
   @@unique([classroomSessionId, id], map: "participant_classroom_id_uq")
   @@index([classroomSessionId, admissionState, requestedAt], map: "participant_roster_idx")
   @@index([classroomSessionId, identityReference], map: "participant_identity_idx")
   @@map("participants")
+}
+
+// T13.36, added at the team member's instruction on 11 December 2026. It is
+// outside the 16-entity MVP of D25 and not approved: see
+// docs/database/cr-02-admission-requests-and-participant-sessions.md.
+// Participant still holds the current admission state; nothing writes here
+// yet. One row per join request: the information the student gave and the
+// decision on it.
+model AdmissionRequest {
+  id                 String    @id @default(uuid()) @db.Uuid
+  classroomSessionId String    @map("classroom_session_id") @db.Uuid
+  participantId      String    @map("participant_id") @db.Uuid
+  // The name given with this request; never blank (CHECK in migration SQL).
+  displayName        String    @map("display_name") @db.VarChar(200)
+  // TODO(D02): the request vocabulary (PENDING/ADMITTED/REJECTED, plus any
+  // cancelled or timed-out state) is unresolved; no CHECK yet.
+  requestState       String    @map("request_state") @db.Text
+  requestedAt        DateTime  @map("requested_at") @db.Timestamptz(6)
+  decidedAt          DateTime? @map("decided_at") @db.Timestamptz(6)
+  // The teacher who decided; NULL for automatic admission or no decision.
+  decidedBy          String?   @map("decided_by") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  classroomSession ClassroomSession @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "admission_request_classroom_fk")
+  participant      Participant      @relation(fields: [classroomSessionId, participantId], references: [classroomSessionId, id], onDelete: Restrict, onUpdate: Restrict, map: "admission_request_class_participant_fk")
+  decidedByUser    User?            @relation(fields: [decidedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "admission_request_decided_by_fk")
+
+  @@index([classroomSessionId, requestState, requestedAt], map: "admission_request_queue_idx")
+  @@index([participantId, requestedAt], map: "admission_request_participant_idx")
+  @@map("admission_requests")
+}
+
+// T13.38, added at the team member's instruction on 11 December 2026. It is
+// outside the 16-entity MVP of D25 and not approved: see
+// docs/database/cr-02-admission-requests-and-participant-sessions.md.
+// Participant state stays authoritative for access; nothing writes here
+// yet. One row per session of an admitted student, from connect to end.
+// TODO(D03): no credential or token is stored; how a student session is
+// identified is unresolved. Whether a student may hold several open
+// sessions is unresolved too, so there is no one-open-session index.
+model ParticipantSession {
+  id                 String    @id @default(uuid()) @db.Uuid
+  classroomSessionId String    @map("classroom_session_id") @db.Uuid
+  participantId      String    @map("participant_id") @db.Uuid
+  startedAt          DateTime  @map("started_at") @db.Timestamptz(6)
+  lastSeenAt         DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  // NULL while the session is open; never before startedAt (CHECK in SQL).
+  endedAt            DateTime? @map("ended_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  classroomSession ClassroomSession @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "participant_session_classroom_fk")
+  participant      Participant      @relation(fields: [classroomSessionId, participantId], references: [classroomSessionId, id], onDelete: Restrict, onUpdate: Restrict, map: "participant_session_class_participant_fk")
+
+  @@index([participantId, startedAt], map: "participant_session_participant_idx")
+  @@index([classroomSessionId, endedAt], map: "participant_session_open_idx")
+  @@map("participant_sessions")
 }
 
 model BroadcastSession {
@@ -215,11 +282,49 @@ model BroadcastSession {
 
   classroomSession ClassroomSession @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "broadcast_session_classroom_fk")
   classOperations  ClassOperation[]
+  mediaGrants      MediaGrant[]
 
-  // Target key for the same-classroom composite FK from class_operations.
+  // Target key for the same-classroom composite FKs from class_operations
+  // and media_grants.
   @@unique([classroomSessionId, id], map: "broadcast_session_classroom_id_uq")
   @@index([classroomSessionId, startedAt(sort: Desc)], map: "broadcast_session_history_idx")
   @@map("broadcast_sessions")
+}
+
+// T13.75, added at the team member's instruction on 11 December 2026. It is
+// outside the 16-entity MVP of D25 and not approved: see
+// docs/database/cr-02-admission-requests-and-participant-sessions.md.
+// One row per media permission given for one broadcast: a student's
+// subscribe grant or a teacher's publish or preview grant. The signed
+// LiveKit token is never stored, only the record that it was issued.
+// Revoking a row does not revoke LiveKit access: the SFU must still be told
+// and the result verified (ClassOperation). Nothing writes here yet.
+model MediaGrant {
+  id                 String    @id @default(uuid()) @db.Uuid
+  classroomSessionId String    @map("classroom_session_id") @db.Uuid
+  broadcastSessionId String    @map("broadcast_session_id") @db.Uuid
+  // Exactly one grantee (CHECK in migration SQL): a student or a teacher.
+  participantId      String?   @map("participant_id") @db.Uuid
+  teacherId          String?   @map("teacher_id") @db.Uuid
+  // PUBLISH or SUBSCRIBE; a student only ever SUBSCRIBE (CHECKs in SQL).
+  permission         String    @db.Text
+  // The LiveKit participant identity, e.g. student:<participant id>.
+  sfuIdentity        String    @map("sfu_identity") @db.Text
+  issuedAt           DateTime  @map("issued_at") @db.Timestamptz(6)
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  classroomSession ClassroomSession @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "media_grant_classroom_fk")
+  broadcastSession BroadcastSession @relation(fields: [classroomSessionId, broadcastSessionId], references: [classroomSessionId, id], onDelete: Restrict, onUpdate: Restrict, map: "media_grant_class_broadcast_fk")
+  participant      Participant?     @relation(fields: [classroomSessionId, participantId], references: [classroomSessionId, id], onDelete: Restrict, onUpdate: Restrict, map: "media_grant_class_participant_fk")
+  teacher          User?            @relation(fields: [teacherId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "media_grant_teacher_fk")
+
+  @@index([classroomSessionId, revokedAt, expiresAt], map: "media_grant_active_idx")
+  @@index([participantId, issuedAt], map: "media_grant_participant_idx")
+  @@index([teacherId, issuedAt], map: "media_grant_teacher_idx")
+  @@map("media_grants")
 }
 
 // ─── Network policy ─────────────────────────────────────────────────────────
