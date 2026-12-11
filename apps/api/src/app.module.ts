@@ -6,10 +6,14 @@ import { AppController } from './app.controller';
 import { StaffAuthGuard } from './modules/auth/staff-auth.guard';
 import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
 import { StaffSessionsService } from './modules/auth/staff-sessions.service';
+import { AdmissionApprovalService } from './modules/classroom/admission-approval.service';
 import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
+import { ParticipantActionController } from './modules/classroom/participant-action.controller';
+import { PendingRequestService } from './modules/classroom/pending-request.service';
 import { SeatAllocationService } from './modules/classroom/seat-allocation.service';
+import { StudentJoinService } from './modules/classroom/student-join.service';
 import { HealthService } from './health.service';
 import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
 import { BroadcastController } from './modules/media/broadcast.controller';
@@ -77,10 +81,12 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     BroadcastController,
     MediaClosureController,
     MediaTokenController,
+    ParticipantActionController,
     StaffAuthController,
     StudentStreamController,
   ],
   providers: [
+    AdmissionApprovalService,
     AdmittedParticipantGuard,
     BroadcastService,
     StaffAuthGuard,
@@ -94,9 +100,11 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     LiveKitTokenService,
     MediaClosureService,
     MediaTokenService,
+    PendingRequestService,
     PrismaService,
     RedisService,
     SeatAllocationService,
+    StudentJoinService,
     StudentStreamService,
     TeacherSessionGuard,
   ],

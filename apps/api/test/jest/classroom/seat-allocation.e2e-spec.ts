@@ -217,6 +217,78 @@ describe('SeatAllocationService (database, T13.41)', () => {
     });
   });
 
+  describe('final recheck of the code and block (BR03, T13.44)', () => {
+    it('reports code_expired once the class join code has expired and leaves the student waiting', async () => {
+      // Issued at 07:55 for 5 minutes: the code stops working at 08:00.
+      const classroom = await createClassroom({ validityMinutes: 5 });
+      const participantId = await createParticipant(classroom.id);
+
+      await expect(
+        service.admit({ classroomSessionId: classroom.id, participantId, now }),
+      ).resolves.toEqual({ status: 'code_expired' });
+      expect(await stateOf(participantId)).toEqual({
+        admissionState: 'PENDING',
+        admittedAt: null,
+      });
+    });
+
+    it('admits while the class join code still works', async () => {
+      const classroom = await createClassroom({ validityMinutes: 6 });
+      const participantId = await createParticipant(classroom.id);
+
+      await expect(
+        service.admit({ classroomSessionId: classroom.id, participantId, now }),
+      ).resolves.toMatchObject({ status: 'admitted' });
+    });
+
+    it('reports blocked when the same browser is blocked in this class and leaves the student waiting', async () => {
+      const classroom = await createClassroom();
+      const identityReference = `ref-${randomUUID()}`;
+      await fixtures.createParticipant({
+        classroomSessionId: classroom.id,
+        identityReference,
+        admissionState: 'BLOCKED',
+        requestedAt,
+      });
+      const participantId = await fixtures.createParticipant({
+        classroomSessionId: classroom.id,
+        identityReference,
+        admissionState: 'PENDING',
+        requestedAt,
+      });
+
+      await expect(
+        service.admit({ classroomSessionId: classroom.id, participantId, now }),
+      ).resolves.toEqual({ status: 'blocked' });
+      expect(await stateOf(participantId)).toEqual({
+        admissionState: 'PENDING',
+        admittedAt: null,
+      });
+    });
+
+    it('ignores a block in another class', async () => {
+      const classroom = await createClassroom();
+      const otherClassroom = await createClassroom();
+      const identityReference = `ref-${randomUUID()}`;
+      await fixtures.createParticipant({
+        classroomSessionId: otherClassroom.id,
+        identityReference,
+        admissionState: 'BLOCKED',
+        requestedAt,
+      });
+      const participantId = await fixtures.createParticipant({
+        classroomSessionId: classroom.id,
+        identityReference,
+        admissionState: 'PENDING',
+        requestedAt,
+      });
+
+      await expect(
+        service.admit({ classroomSessionId: classroom.id, participantId, now }),
+      ).resolves.toMatchObject({ status: 'admitted' });
+    });
+  });
+
   describe('concurrent admissions', () => {
     it('never admits more students than there are seats', async () => {
       const classroom = await createClassroom({ capacity: 3 });

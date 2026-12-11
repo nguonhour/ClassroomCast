@@ -9,6 +9,10 @@ export type SeatAllocation =
   | { status: 'class_not_open' }
   /** The student is no longer waiting (already admitted, rejected, ...). */
   | { status: 'not_pending' }
+  /** The class join code has expired; the student keeps waiting. */
+  | { status: 'code_expired' }
+  /** This browser is blocked in this class; the student keeps waiting. */
+  | { status: 'blocked' }
   /** Admitted students fill every seat; the student keeps waiting. */
   | { status: 'class_full' };
 
@@ -22,9 +26,10 @@ export type SeatAllocation =
  * than the capacity. Every path that admits a student must come through
  * here, or take the same lock.
  *
- * This is the capacity and state part of the final recheck in the
- * "Teacher admitting a student" flow of the detailed database design.
- * Teacher ownership is checked by the caller. A seat is not media access.
+ * This is the final recheck of BR03 and the "Teacher admitting a
+ * student" flow of the detailed database design: class state, pending
+ * state, join code, block and capacity, under one lock (T13.44). Teacher
+ * ownership is checked by the caller. A seat is not media access.
  */
 @Injectable()
 export class SeatAllocationService {
@@ -39,9 +44,13 @@ export class SeatAllocationService {
       // Locks the class row until commit; the reads below run after the
       // lock, so they see every admission committed before it.
       const [classroom] = await tx.$queryRaw<
-        { capacity: number; classroom_state: string }[]
+        {
+          capacity: number;
+          classroom_state: string;
+          join_code_expires_at: Date;
+        }[]
       >`
-        SELECT capacity, classroom_state
+        SELECT capacity, classroom_state, join_code_expires_at
         FROM classroom_sessions
         WHERE id = ${params.classroomSessionId}::uuid
         FOR UPDATE`;
@@ -50,7 +59,7 @@ export class SeatAllocationService {
           id: params.participantId,
           classroomSessionId: params.classroomSessionId,
         },
-        select: { admissionState: true },
+        select: { admissionState: true, identityReference: true },
       });
       if (!classroom || !participant) {
         return { status: 'not_found' };
@@ -62,6 +71,27 @@ export class SeatAllocationService {
       }
       if (participant.admissionState !== 'PENDING') {
         return { status: 'not_pending' };
+      }
+
+      const now = params.now ?? new Date();
+      // TODO: the student may have joined with a code that was rotated
+      // since; no field records which code they used, so only the class's
+      // current code is checked (D29).
+      if (classroom.join_code_expires_at <= now) {
+        return { status: 'code_expired' };
+      }
+
+      // TODO(D03): a block reaches only rows that share this browser's
+      // identity reference; reference reuse is unresolved.
+      const blocked = await tx.participant.count({
+        where: {
+          classroomSessionId: params.classroomSessionId,
+          identityReference: participant.identityReference,
+          admissionState: 'BLOCKED',
+        },
+      });
+      if (blocked > 0) {
+        return { status: 'blocked' };
       }
 
       // TODO(D02): seats are not reserved for waiting students; whether
@@ -76,12 +106,11 @@ export class SeatAllocationService {
         return { status: 'class_full' };
       }
 
-      const admittedAt = params.now ?? new Date();
       await tx.participant.update({
         where: { id: params.participantId },
-        data: { admissionState: 'ADMITTED', admittedAt },
+        data: { admissionState: 'ADMITTED', admittedAt: now },
       });
-      return { status: 'admitted', admittedAt };
+      return { status: 'admitted', admittedAt: now };
     });
   }
 }
