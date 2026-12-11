@@ -9,7 +9,7 @@ import { ClassroomFixtures } from './classroom-fixtures';
 
 // Runs against the development database (docker compose up, migrations
 // applied). Rows are removed in afterAll.
-describe('AdmissionApprovalService (database, T13.44)', () => {
+describe('AdmissionApprovalService (database, T13.44, T13.45)', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let service: AdmissionApprovalService;
@@ -43,6 +43,12 @@ describe('AdmissionApprovalService (database, T13.44)', () => {
     prisma.participant.findUniqueOrThrow({
       where: { id: participantId },
       select: { admissionState: true, admittedAt: true },
+    });
+
+  const decisionOf = async (participantId: string) =>
+    prisma.participant.findUniqueOrThrow({
+      where: { id: participantId },
+      select: { admissionState: true, admittedAt: true, rejectedAt: true },
     });
 
   const stillWaiting = { admissionState: 'PENDING', admittedAt: null };
@@ -213,6 +219,158 @@ describe('AdmissionApprovalService (database, T13.44)', () => {
         }),
       ).resolves.toEqual({ status: 'class_full' });
       expect(await stateOf(participantId)).toEqual(stillWaiting);
+    });
+  });
+
+  describe('rejection (T13.45)', () => {
+    it('rejects a waiting student when the owning teacher decides so', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id);
+
+      await expect(
+        service.reject({
+          teacherId,
+          classroomSessionId: classroom.id,
+          participantId,
+          now,
+        }),
+      ).resolves.toEqual({ status: 'rejected', rejectedAt: now });
+      expect(await decisionOf(participantId)).toEqual({
+        admissionState: 'REJECTED',
+        admittedAt: null,
+        rejectedAt: now,
+      });
+    });
+
+    it('refuses another teacher and leaves the student waiting', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id);
+
+      await expect(
+        service.reject({
+          teacherId: otherTeacherId,
+          classroomSessionId: classroom.id,
+          participantId,
+          now,
+        }),
+      ).resolves.toEqual({ status: 'not_owner' });
+      expect(await decisionOf(participantId)).toEqual({
+        ...stillWaiting,
+        rejectedAt: null,
+      });
+    });
+
+    it('reports not_found for a class that does not exist', async () => {
+      await expect(
+        service.reject({
+          teacherId,
+          classroomSessionId: randomUUID(),
+          participantId: randomUUID(),
+          now,
+        }),
+      ).resolves.toEqual({ status: 'not_found' });
+    });
+
+    it('reports not_found for a student of another class and leaves them waiting', async () => {
+      const classroom = await createClassroom();
+      const otherClassroom = await createClassroom();
+      const participantId = await createParticipant(otherClassroom.id);
+
+      await expect(
+        service.reject({
+          teacherId,
+          classroomSessionId: classroom.id,
+          participantId,
+          now,
+        }),
+      ).resolves.toEqual({ status: 'not_found' });
+      expect(await decisionOf(participantId)).toEqual({
+        ...stillWaiting,
+        rejectedAt: null,
+      });
+    });
+
+    it.each(['ADMITTED', 'REJECTED', 'REMOVED', 'BLOCKED'])(
+      'reports not_pending for a %s student and changes nothing',
+      async (admissionState) => {
+        const classroom = await createClassroom();
+        const participantId = await createParticipant(
+          classroom.id,
+          admissionState,
+        );
+        const before = await decisionOf(participantId);
+
+        await expect(
+          service.reject({
+            teacherId,
+            classroomSessionId: classroom.id,
+            participantId,
+            now,
+          }),
+        ).resolves.toEqual({ status: 'not_pending' });
+        expect(await decisionOf(participantId)).toEqual(before);
+      },
+    );
+
+    it('stops a later approval of the rejected student', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id);
+      const decision = {
+        teacherId,
+        classroomSessionId: classroom.id,
+        participantId,
+        now,
+      };
+      await service.reject(decision);
+
+      await expect(service.approve(decision)).resolves.toEqual({
+        status: 'not_pending',
+      });
+      expect(await decisionOf(participantId)).toMatchObject({
+        admissionState: 'REJECTED',
+        admittedAt: null,
+      });
+    });
+
+    it('lets only one decision win when approval and rejection arrive at once', async () => {
+      const classroom = await createClassroom({ capacity: 150 });
+      const participantIds = await Promise.all(
+        Array.from({ length: 20 }, () => createParticipant(classroom.id)),
+      );
+
+      const outcomes = await Promise.all(
+        participantIds.map(async (participantId) => {
+          const decision = {
+            teacherId,
+            classroomSessionId: classroom.id,
+            participantId,
+            now,
+          };
+          const [approval, rejection] = await Promise.all([
+            service.approve(decision),
+            service.reject(decision),
+          ]);
+          return { participantId, approval, rejection };
+        }),
+      );
+
+      for (const { participantId, approval, rejection } of outcomes) {
+        const state = await decisionOf(participantId);
+        if (approval.status === 'admitted') {
+          expect(rejection).toEqual({ status: 'not_pending' });
+          expect(state).toMatchObject({
+            admissionState: 'ADMITTED',
+            rejectedAt: null,
+          });
+        } else {
+          expect(approval).toEqual({ status: 'not_pending' });
+          expect(rejection).toEqual({ status: 'rejected', rejectedAt: now });
+          expect(state).toMatchObject({
+            admissionState: 'REJECTED',
+            admittedAt: null,
+          });
+        }
+      }
     });
   });
 });
