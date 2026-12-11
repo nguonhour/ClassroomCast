@@ -34,6 +34,7 @@ The repository scaffolding declares PostgreSQL and Prisma, but the canonical ent
 6. **[MVP database readiness review](mvp-database-readiness-review.md)** — implementation-readiness gaps and recommendations; not an approved physical schema.
 7. **[CR-01: roster and attendance change request](cr-01-roster-and-attendance.md)** — what the V1.0 UI needs beyond the 16 entities; proposed, not approved, conflicts with D25.
 8. **[CR-02: admission requests, participant sessions and media grants](cr-02-admission-requests-and-participant-sessions.md)** — three tables built for T13.36, T13.38 and T13.75 at the team member's instruction; implemented, not approved, conflicts with D25.
+9. **[What the database records when a student joins](student-join-records.md)** — the `participants` row written at each step of joining, what is not recorded, and the open decisions that affect it.
 
 The [detailed design](detailed-database-design.md) is authoritative for entity and relationship definitions; the [ERD](database-erd.md) is the diagram reference. The PostgreSQL physical design is a proposal that maps the logical baseline but does not approve or implement PostgreSQL/Prisma choices. The readiness review is an audit/recommendation, not an approved physical schema. These are maintained design documents, not implementation evidence. The historical review is context only and must not be used as a competing specification.
 
