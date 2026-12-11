@@ -10,3 +10,4 @@ export interface HealthResponse {
 }
 
 export * from './media.js';
+export * from './admission.js';

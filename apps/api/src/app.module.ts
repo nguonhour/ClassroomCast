@@ -10,6 +10,7 @@ import { AdmissionApprovalService } from './modules/classroom/admission-approval
 import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
+import { ParticipantActionController } from './modules/classroom/participant-action.controller';
 import { PendingRequestService } from './modules/classroom/pending-request.service';
 import { SeatAllocationService } from './modules/classroom/seat-allocation.service';
 import { StudentJoinService } from './modules/classroom/student-join.service';
@@ -80,6 +81,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     BroadcastController,
     MediaClosureController,
     MediaTokenController,
+    ParticipantActionController,
     StaffAuthController,
     StudentStreamController,
   ],
