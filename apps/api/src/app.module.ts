@@ -9,6 +9,7 @@ import { StaffSessionsService } from './modules/auth/staff-sessions.service';
 import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
 import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
+import { SeatAllocationService } from './modules/classroom/seat-allocation.service';
 import { HealthService } from './health.service';
 import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
 import { BroadcastController } from './modules/media/broadcast.controller';
@@ -95,6 +96,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     MediaTokenService,
     PrismaService,
     RedisService,
+    SeatAllocationService,
     StudentStreamService,
     TeacherSessionGuard,
   ],
