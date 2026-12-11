@@ -42,10 +42,15 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
     return { pair, value: pair.slice(name.length + 1), line };
   }
 
-  const join = (code: string, displayName: string, cookie?: string) => {
+  const join = (
+    code: string,
+    displayName: string,
+    cookie?: string,
+    requestKey?: string,
+  ) => {
     const call = request(server())
       .post('/api/sessions/join')
-      .send({ code, displayName });
+      .send({ code, displayName, ...(requestKey ? { requestKey } : {}) });
     return cookie ? call.set('Cookie', cookie) : call;
   };
 
@@ -437,6 +442,190 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
         await expect(rowsIn(classroom.id)).resolves.toHaveLength(1);
         await expect(admittedIn(classroom.id)).resolves.toBe(1);
       }
+    });
+  });
+
+  // The first join reaches the server and is saved, but the browser never
+  // gets the response or its cookie (Wi-Fi drops), so the retry carries no
+  // credential. The browser made a request key before the first submit and
+  // sends the same one again.
+  describe('retry after a lost first response (T13.49)', () => {
+    const admittedIn = async (classroomSessionId: string) =>
+      (await rowsIn(classroomSessionId)).filter(
+        (row) => row.admissionState === 'ADMITTED',
+      ).length;
+
+    it('shows the teacher one waiting student in a manual class', async () => {
+      const classroom = await createClassroom({ admissionMode: 'MANUAL' });
+      const requestKey = randomUUID();
+
+      const lost = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        requestKey,
+      ).expect(200);
+      const retry = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        requestKey,
+      ).expect(200);
+
+      expect(retry.body).toMatchObject({
+        participantId: (lost.body as JoinResponse).participantId,
+        admissionState: 'PENDING',
+        requestedAt: (lost.body as { requestedAt: string }).requestedAt,
+      });
+      // Either response's cookie works: they carry the same credential.
+      expect(cookieFrom(retry, 'student_pending')!.value).toBe(
+        cookieFrom(lost, 'student_pending')!.value,
+      );
+      const rows = await rowsIn(classroom.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].admissionState).toBe('PENDING');
+    });
+
+    it('uses one seat in an automatic class', async () => {
+      const classroom = await createClassroom({
+        admissionMode: 'AUTO',
+        capacity: 2,
+      });
+      const requestKey = randomUUID();
+
+      const lost = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        requestKey,
+      ).expect(200);
+      const retry = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        requestKey,
+      ).expect(200);
+
+      expect(retry.body).toMatchObject({
+        participantId: (lost.body as JoinResponse).participantId,
+        admissionState: 'ADMITTED',
+      });
+      await expect(rowsIn(classroom.id)).resolves.toHaveLength(1);
+      await expect(admittedIn(classroom.id)).resolves.toBe(1);
+      // The second seat is still free for someone else.
+      const other = await join(classroom.code, 'Sokha Chan').expect(200);
+      expect(other.body).toMatchObject({ admissionState: 'ADMITTED' });
+    });
+
+    it('lets the cookie from the retry open the admitted session', async () => {
+      const classroom = await createClassroom({ admissionMode: 'AUTO' });
+      const requestKey = randomUUID();
+      await join(classroom.code, 'Dara Kim', undefined, requestKey).expect(200);
+
+      const retry = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        requestKey,
+      ).expect(200);
+
+      await exchange(
+        classroom.id,
+        cookieFrom(retry, 'student_pending')!.pair,
+      ).expect(200);
+    });
+
+    it.each(['MANUAL', 'AUTO'])(
+      'adds one row and uses at most one seat when ten retries arrive at once (%s)',
+      async (admissionMode) => {
+        const classrooms = await Promise.all(
+          Array.from({ length: 8 }, () =>
+            createClassroom({ admissionMode, capacity: 3 }),
+          ),
+        );
+
+        const responses = await Promise.all(
+          classrooms.flatMap((classroom) => {
+            const requestKey = randomUUID();
+            return Array.from({ length: 10 }, () =>
+              join(classroom.code, 'Dara Kim', undefined, requestKey),
+            );
+          }),
+        );
+
+        expect(responses.every((r) => r.status === 200)).toBe(true);
+        for (const classroom of classrooms) {
+          await expect(rowsIn(classroom.id)).resolves.toHaveLength(1);
+          await expect(admittedIn(classroom.id)).resolves.toBe(
+            admissionMode === 'AUTO' ? 1 : 0,
+          );
+        }
+      },
+    );
+
+    it('keeps two browsers with different request keys apart', async () => {
+      const classroom = await createClassroom();
+
+      const first = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        randomUUID(),
+      ).expect(200);
+      const second = await join(
+        classroom.code,
+        'Dara Kim',
+        undefined,
+        randomUUID(),
+      ).expect(200);
+
+      expect((second.body as JoinResponse).participantId).not.toBe(
+        (first.body as JoinResponse).participantId,
+      );
+      await expect(rowsIn(classroom.id)).resolves.toHaveLength(2);
+    });
+
+    it('follows the cookie when the browser sends both', async () => {
+      const classroom = await createClassroom();
+      const student = await newStudent(classroom.code);
+
+      const again = await join(
+        classroom.code,
+        'Sokha Chan',
+        student.cookie,
+        randomUUID(),
+      ).expect(200);
+
+      expect(again.body).toMatchObject({
+        participantId: student.participantId,
+      });
+      await expect(rowsIn(classroom.id)).resolves.toHaveLength(1);
+    });
+
+    it.each(['not-a-uuid', '', 42])(
+      'refuses a malformed request key (%p) and saves nothing',
+      async (requestKey) => {
+        const classroom = await createClassroom();
+
+        const response = await request(server())
+          .post('/api/sessions/join')
+          .send({ code: classroom.code, displayName: 'Dara Kim', requestKey })
+          .expect(400);
+
+        expect(response.body).toMatchObject({ code: 'INVALID_REQUEST' });
+        await expect(rowsIn(classroom.id)).resolves.toHaveLength(0);
+      },
+    );
+
+    it('cannot recognise a retry that has no request key', async () => {
+      // Without a key or a cookie the server cannot tell a retry from a
+      // second student, so the frontend must always send one.
+      const classroom = await createClassroom();
+
+      await join(classroom.code, 'Dara Kim').expect(200);
+      await join(classroom.code, 'Dara Kim').expect(200);
+
+      await expect(rowsIn(classroom.id)).resolves.toHaveLength(2);
     });
   });
 

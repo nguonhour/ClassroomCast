@@ -38,6 +38,7 @@ import { errorBody } from '../auth/staff-auth.openapi';
 import {
   PENDING_COOKIE,
   SESSION_COOKIE,
+  isRequestKey,
   pendingCredentialFrom,
   studentCookie,
 } from './participant-credential';
@@ -60,18 +61,27 @@ const uuid = new ParseUUIDPipe({
   exceptionFactory: () => new BadRequestException(fail('INVALID_REQUEST')),
 });
 
-function parseJoin(body: unknown): { code: string; displayName: string } {
+function parseJoin(body: unknown): {
+  code: string;
+  displayName: string;
+  requestKey?: string;
+} {
   const fields =
     body && typeof body === 'object'
       ? (body as Record<string, unknown>)
       : undefined;
   if (
     typeof fields?.code !== 'string' ||
-    typeof fields.displayName !== 'string'
+    typeof fields.displayName !== 'string' ||
+    (fields.requestKey !== undefined && !isRequestKey(fields.requestKey))
   ) {
     throw new BadRequestException(fail('INVALID_REQUEST'));
   }
-  return { code: fields.code, displayName: fields.displayName };
+  return {
+    code: fields.code,
+    displayName: fields.displayName,
+    requestKey: fields.requestKey,
+  };
 }
 
 function requireCredential(cookies: string | undefined): string {
@@ -110,6 +120,12 @@ export class StudentAdmissionController {
       properties: {
         code: { type: 'string', example: 'K7Q-42M' },
         displayName: { type: 'string', minLength: 2, maxLength: 200 },
+        requestKey: {
+          type: 'string',
+          format: 'uuid',
+          description:
+            'Made by the browser before its first submit and sent again on every retry, so a retry whose first response was lost returns the same participant. Ignored when the request carries the `student_pending` cookie.',
+        },
       },
     },
   })
@@ -164,11 +180,12 @@ export class StudentAdmissionController {
     @Headers('cookie') cookies: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<JoinResponse> {
-    const { code, displayName } = parseJoin(body);
+    const { code, displayName, requestKey } = parseJoin(body);
     const result = await this.joins.join({
       code,
       displayName,
       credential: pendingCredentialFrom(cookies),
+      requestKey,
     });
 
     switch (result.status) {

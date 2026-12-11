@@ -1,4 +1,6 @@
+import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   JoinEligibilityService,
   type JoinEligibility,
@@ -7,6 +9,7 @@ import {
   isCredential,
   newCredential,
   participantReference,
+  requestKeyCredential,
 } from './participant-credential';
 import { PrismaService } from '../../prisma.service';
 
@@ -62,22 +65,40 @@ export type PendingRequest =
  * waits again for the teacher, keeping its first request time. Requests
  * from one browser run one at a time, so a double submit adds one row.
  *
+ * A browser with no credential yet sends a request key instead, and keeps
+ * sending the same one until it gets an answer. Its credential is derived
+ * from the key, so a retry after a lost first response (cookie never
+ * arrived) is the same browser too. A sent credential wins over a key.
+ *
  * TODO(D03): provisional. A browser that lost its credential is a new
  * student, and the database does not enforce one row per reference (D28
  * keeps that index for D03).
  */
 @Injectable()
 export class PendingRequestService {
+  /** Keys request-key credentials; derived like the participant session key. */
+  private readonly requestKeySecret: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly eligibility: JoinEligibilityService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.requestKeySecret = createHmac(
+      'sha256',
+      config.getOrThrow<string>('STAFF_JWT_SECRET'),
+    )
+      .update('classroomcast:join-request-key')
+      .digest('base64url');
+  }
 
   async request(params: {
     code: string;
     displayName: string;
     /** The pending credential the browser sent, if any (T13.46). */
     credential?: string;
+    /** A well-formed join request key, used when no credential was sent. */
+    requestKey?: string;
     now?: Date;
   }): Promise<PendingRequest> {
     const displayName = params.displayName.trim();
@@ -91,7 +112,9 @@ export class PendingRequestService {
     const now = params.now ?? new Date();
     const credential = isCredential(params.credential)
       ? params.credential
-      : newCredential();
+      : params.requestKey
+        ? requestKeyCredential(params.requestKey, this.requestKeySecret)
+        : newCredential();
     const eligibility = await this.eligibility.check({
       code: params.code,
       credential,

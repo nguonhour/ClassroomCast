@@ -40,6 +40,36 @@ export function isCredential(value: unknown): value is string {
   return typeof value === 'string' && CREDENTIAL_PATTERN.test(value);
 }
 
+/**
+ * The join request key: a UUID the browser makes before its first join
+ * submit and sends again on every retry (`requestKey` in the API design).
+ */
+const REQUEST_KEY_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isRequestKey(value: unknown): value is string {
+  return typeof value === 'string' && REQUEST_KEY_PATTERN.test(value);
+}
+
+/**
+ * The pending credential for a browser that sent a request key but no
+ * cookie. The same key always gives the same credential, so a retry whose
+ * first response and cookie were lost finds the participant the first
+ * request saved instead of adding another (T13.49). The key is never
+ * stored. `secret` is server-side, so the credential cannot be worked out
+ * from the key without asking the server.
+ *
+ * TODO(D03): provisional, like the credential itself.
+ */
+export function requestKeyCredential(
+  requestKey: string,
+  secret: string,
+): string {
+  return createHmac('sha256', secret)
+    .update(requestKey.toLowerCase())
+    .digest('base64url');
+}
+
 /** The value stored as `identity_reference` for this browser in one class. */
 export function participantReference(
   credential: string,

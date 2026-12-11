@@ -42,6 +42,14 @@ export type ClassState = 'NOT_STARTED' | 'OPEN' | 'ENDED';
 export interface JoinRequest {
   code: string;
   displayName: string;
+  /**
+   * A UUID the browser makes before its first submit (`crypto.randomUUID()`)
+   * and sends again, unchanged, on every retry until it gets an answer. A
+   * retry whose first response and cookie were lost then returns the same
+   * participant instead of a second one. Ignored when the browser already
+   * sends the `student_pending` cookie.
+   */
+  requestKey?: string;
 }
 
 /**

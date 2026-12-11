@@ -40,6 +40,8 @@ export class StudentJoinService {
     displayName: string;
     /** The pending credential the browser sent, if any (T13.46). */
     credential?: string;
+    /** The browser's join request key, if it sent one (T13.49). */
+    requestKey?: string;
     now?: Date;
   }): Promise<StudentJoin> {
     const now = params.now ?? new Date();
