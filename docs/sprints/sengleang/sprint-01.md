@@ -8,7 +8,7 @@ Database, REST APIs, admission and attendance
 
 ## Current position
 
-Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41), pending request (T13.43), automatic admission (T13.42), approval with final recheck (T13.44) and rejection (T13.45) present on the admission-flow branch. The teacher approve and reject endpoint for T13.64–T13.65 is in the same branch. The last-seat race test (T13.52) and the rejected-request tests (T13.53) are there too. Next: review of that branch (#25). T13.53 stays blocked until D02 sets the request timeout. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
+Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41) and the admission flow (T13.42–T13.45, with the teacher approve and reject endpoint) are merged with their tests (T13.52, T13.53) in #25. The admission_requests, participant_sessions and media_grants tables (T13.36, T13.38, T13.75) are on their own branch and need the database owner's decision on CR-02. Next: that decision, then session persistence tests (T12.17) once their scope is agreed. T13.53 stays blocked until D02 sets the request timeout. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
 
 ## Authentication database and API
 
@@ -43,9 +43,9 @@ Prerequisite from the roadmap — Classroom state and code validation.
 
 | Task | Deliverable | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T13.36 | Create admission_requests table | S / Must | Planned | — |
+| T13.36 | Create admission_requests table | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
 | T13.37 | Create participants table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.38 | Create participant_sessions table | S / Must | Planned | — |
+| T13.38 | Create participant_sessions table | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
 | T13.39 | Validate join code | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
 | T13.40 | Validate active class and eligibility | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
 | T13.41 | Allocate seats atomically | M / Must | Test added | [fe1d911](https://github.com/nguonhour/ClassroomCast/commit/fe1d911) |
@@ -67,7 +67,7 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 | Task | Deliverable | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | T13.74 | Create broadcast_sessions table | S / Must | Implemented | [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
-| T13.75 | Create media_grants table | S / Must | Planned | — |
+| T13.75 | Create media_grants table | S / Must | Implemented | [789dede](https://github.com/nguonhour/ClassroomCast/commit/789dede) |
 
 ## Review and carry-over
 
@@ -83,7 +83,7 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
 - **T13.52** · 3 database tests pass locally for TC-ADM06, each over ten classes with one free seat: two teacher approvals, two students joining an `AUTO` class, and an approval racing an automatic join. Every class ends with exactly its capacity admitted. All three fail when the class-row lock is removed from the seat allocation.
 - **T13.53 (Blocked by D02)** · 6 database tests pass locally for TC-ADM03: students go through the real join and teacher decisions, then ask the guard that protects every student media route. Waiting and rejected students are refused; a rejected student cannot be approved later; a student whose join code expires while waiting cannot be approved until the code is replaced; an approved student is let in. Four tests fail when the guard stops checking for `ADMITTED`. The guard is called directly because no middleware puts a student session on a request yet (D03). Timed-out requests cannot be tested until D02 sets the timeout.
 - **Test tooling** · ecd765c adds `apps/api/test/tsconfig.json`, so editors and ESLint see the Jest types in integration tests. It shows that `test/media-termination.e2e-spec.ts` (765ce35) imports a moved fixture and sits outside `test/jest`, so Jest never runs it; moved and fixed, it needs `LIVEKIT_API_SECRET` to match in `apps/api/.env` and `infrastructure/docker/.env`. For the media owner.
-- **T13.36, T13.38, T13.75** · Not needed in the MVP (D25). `Participant` holds admission state and requests, and the backend issues short-lived LiveKit credentials instead of storing media grants; `ClassOperation` tracks revocation. Do not add these tables without an approved change.
+- **T13.36, T13.38, T13.75** · Built at the member's instruction although D25 leaves them out of the MVP; [CR-02](../../database/cr-02-admission-requests-and-participant-sessions.md) records the tables for the database owner to approve, change or reject. `pnpm db:test` passes with 25 new constraint checks. No application code writes the tables yet: `Participant` keeps admission and connection state, and the media token service does not record grants. `media_grants` never stores the signed token, and setting `revoked_at` does not revoke LiveKit access.
 - **Blocked by D03 (student identity, pending)** · T13.46 pending credential, T13.47 admitted-session exchange, T13.48 status API (needs T13.46) and T13.49 duplicate-request rule.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
