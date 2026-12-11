@@ -8,7 +8,7 @@ Database, REST APIs, admission and attendance
 
 ## Current position
 
-Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41) and pending request (T13.43) present. Next: automatic admission (T13.42), approval with final recheck (T13.44) and rejection (T13.45) on the admission-flow branch. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
+Auth schema, join-code lifecycle, eligibility, atomic seat allocation (T13.41), pending request (T13.43) and automatic admission (T13.42) present. Next: approval with final recheck (T13.44) and rejection (T13.45) on the admission-flow branch. Pending credential and admitted-session exchange (T13.46–T13.48) wait on student identity (D03).
 
 ## Authentication database and API
 
@@ -49,7 +49,7 @@ Prerequisite from the roadmap — Classroom state and code validation.
 | T13.39 | Validate join code | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
 | T13.40 | Validate active class and eligibility | M / Must | Implemented | [6666e20](https://github.com/nguonhour/ClassroomCast/commit/6666e20) |
 | T13.41 | Allocate seats atomically | M / Must | Test added | [fe1d911](https://github.com/nguonhour/ClassroomCast/commit/fe1d911) |
-| T13.42 | Implement automatic admission | M / Must | Planned | — |
+| T13.42 | Implement automatic admission | M / Must | Test added | [7bbeeba](https://github.com/nguonhour/ClassroomCast/commit/7bbeeba) |
 | T13.43 | Implement pending request | M / Must | Test added | [f82fb73](https://github.com/nguonhour/ClassroomCast/commit/f82fb73) |
 | T13.44 | Implement approval with final recheck | M / Must | Planned | — |
 | T13.45 | Implement rejection | M / Must | Planned | — |
@@ -76,6 +76,7 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
 - **T13.01, T13.02** · `enforcement_scopes`, `policy_profiles` and `policy_versions` were created with the MVP schema in 1548758.
 - **T13.41** · 18 database tests pass locally, including ten concurrent admissions into three seats and one approval sent five times at once. Both race tests fail when the class-row lock is removed. Awaiting review.
 - **T13.43** · 14 database tests pass locally: a valid request saves a `PENDING` participant with a trimmed 2–200 character name and its own random identity reference; nothing is saved for a bad name, unknown or expired code, ended class or full class. Assumed, pending approval: the 2-character name minimum from UI12 (MVP-D02). Requests do not expire (D02), and every request adds a new participant until D03 settles reference reuse (T13.49). No HTTP endpoint yet: returning the reference to the browser is T13.46 (D03).
+- **T13.42** · 6 database tests pass locally: an `AUTO` class admits a joining student through the seat allocation (T13.41), a `MANUAL` class keeps them waiting, and ten students joining three seats at once always gives exactly three admitted; the race test fails when the seat lock is bypassed. Students waiting in an `AUTO` class (not started, or the last seat just went) are not admitted later: that needs the start-class operation, and seat reservation and timeout wait on D02. [Roles and permissions](../../requirements/roles-and-permissions.md) says "no automatic admission" for requesting admission, which conflicts with `AUTO` mode (D25) and TC-ADM01; the wording needs clarifying.
 - **T13.36, T13.38, T13.75** · Not needed in the MVP (D25). `Participant` holds admission state and requests, and the backend issues short-lived LiveKit credentials instead of storing media grants; `ClassOperation` tracks revocation. Do not add these tables without an approved change.
 - **Blocked by D03 (student identity, pending)** · T13.46 pending credential, T13.47 admitted-session exchange, T13.48 status API (needs T13.46) and T13.49 duplicate-request rule.
 
