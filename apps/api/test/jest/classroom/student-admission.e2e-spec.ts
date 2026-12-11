@@ -380,6 +380,64 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
       const stranger = await join(classroom.code, 'Dara Kim').expect(409);
       expect(stranger.body).toMatchObject({ code: 'CLASS_FULL' });
     });
+
+    const admittedIn = async (classroomSessionId: string) =>
+      (await rowsIn(classroomSessionId)).filter(
+        (row) => row.admissionState === 'ADMITTED',
+      ).length;
+
+    it('takes no extra seat when an admitted browser retries', async () => {
+      const classroom = await createClassroom({
+        admissionMode: 'AUTO',
+        capacity: 2,
+      });
+      const student = await newStudent(classroom.code);
+
+      const retries = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          join(classroom.code, 'Sokha Chan', student.cookie),
+        ),
+      );
+
+      expect(
+        retries.every(
+          (r) =>
+            r.status === 200 &&
+            (r.body as JoinResponse).participantId === student.participantId,
+        ),
+      ).toBe(true);
+      await expect(rowsIn(classroom.id)).resolves.toHaveLength(1);
+      await expect(admittedIn(classroom.id)).resolves.toBe(1);
+      // The second seat is still free for someone else.
+      const other = await join(classroom.code, 'Dara Kim').expect(200);
+      expect(other.body).toMatchObject({ admissionState: 'ADMITTED' });
+    });
+
+    it('takes one seat when a first request arrives ten times at once', async () => {
+      // A browser holding a credential from another class, so every copy
+      // carries the same one. Repeated over eight automatic classes.
+      const earlier = await createClassroom();
+      const student = await newStudent(earlier.code);
+      const classrooms = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          createClassroom({ admissionMode: 'AUTO', capacity: 3 }),
+        ),
+      );
+
+      const responses = await Promise.all(
+        classrooms.flatMap((classroom) =>
+          Array.from({ length: 10 }, () =>
+            join(classroom.code, 'Sokha Chan', student.cookie),
+          ),
+        ),
+      );
+
+      expect(responses.every((r) => r.status === 200)).toBe(true);
+      for (const classroom of classrooms) {
+        await expect(rowsIn(classroom.id)).resolves.toHaveLength(1);
+        await expect(admittedIn(classroom.id)).resolves.toBe(1);
+      }
+    });
   });
 
   describe('admission status (T13.48)', () => {
