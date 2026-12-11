@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import Joi from 'joi';
 import { AppController } from './app.controller';
+import { StaffRoleGuard } from './modules/auth/staff-role.guard';
 import { StaffAuthGuard } from './modules/auth/staff-auth.guard';
 import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
 import { StaffSessionsService } from './modules/auth/staff-sessions.service';
@@ -90,6 +91,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     AdmittedParticipantGuard,
     BroadcastService,
     StaffAuthGuard,
+    StaffRoleGuard,
     StaffCredentialsService,
     StaffSessionsService,
     ClassroomCodeService,
