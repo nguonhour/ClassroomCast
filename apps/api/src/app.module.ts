@@ -11,6 +11,7 @@ import { JoinCodeService } from './modules/classroom/join-code.service';
 import { JoinEligibilityService } from './modules/classroom/join-eligibility.service';
 import { PendingRequestService } from './modules/classroom/pending-request.service';
 import { SeatAllocationService } from './modules/classroom/seat-allocation.service';
+import { StudentJoinService } from './modules/classroom/student-join.service';
 import { HealthService } from './health.service';
 import { AdmittedParticipantGuard } from './modules/media/admitted-participant.guard';
 import { BroadcastController } from './modules/media/broadcast.controller';
@@ -99,6 +100,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     PrismaService,
     RedisService,
     SeatAllocationService,
+    StudentJoinService,
     StudentStreamService,
     TeacherSessionGuard,
   ],
