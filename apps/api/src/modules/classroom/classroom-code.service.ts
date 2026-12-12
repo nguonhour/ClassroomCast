@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { IssuedJoinCode, JoinCodeService } from './join-code.service';
 import { PrismaService } from '../../prisma.service';
@@ -102,51 +103,53 @@ export class ClassroomCodeService {
     now?: Date;
   }): Promise<RotateResult> {
     const now = params.now ?? new Date();
-    const issued = await this.issueUnused(now, params.validityMinutes);
+    return this.prisma.$transaction(async (tx): Promise<RotateResult> => {
+      const issued = await this.issueUnused(tx, now, params.validityMinutes);
 
-    // One conditional update, so a class that ends at the same moment
-    // cannot get a new code.
-    const { count } = await this.prisma.classroomSession.updateMany({
-      where: {
-        id: params.classroomSessionId,
-        teacherId: params.teacherId,
-        classroomState: { in: ACTIVE_STATES },
-      },
-      data: {
-        joinCodeHash: issued.hash,
-        joinCodeExpiresAt: issued.expiresAt,
-      },
-    });
-    if (count === 1) {
-      return {
-        status: 'rotated',
-        code: issued.code,
-        expiresAt: issued.expiresAt,
-      };
-    }
+      // One conditional update, so a class that ends at the same moment
+      // cannot get a new code.
+      const { count } = await tx.classroomSession.updateMany({
+        where: {
+          id: params.classroomSessionId,
+          teacherId: params.teacherId,
+          classroomState: { in: ACTIVE_STATES },
+        },
+        data: {
+          joinCodeHash: issued.hash,
+          joinCodeExpiresAt: issued.expiresAt,
+        },
+      });
+      if (count === 1) {
+        return {
+          status: 'rotated',
+          code: issued.code,
+          expiresAt: issued.expiresAt,
+        };
+      }
 
-    const owned = await this.prisma.classroomSession.findFirst({
-      where: { id: params.classroomSessionId, teacherId: params.teacherId },
-      select: { id: true },
+      const owned = await tx.classroomSession.findFirst({
+        where: { id: params.classroomSessionId, teacherId: params.teacherId },
+        select: { id: true },
+      });
+      return owned ? { status: 'closed' } : { status: 'not_found' };
     });
-    return owned ? { status: 'closed' } : { status: 'not_found' };
   }
 
   /**
    * Issue a code that no active, unexpired classroom is using, so a code
    * always finds one classroom.
    *
-   * TODO(D02): active-code uniqueness is checked here, not by a unique
-   * index, so two requests in the same instant could still draw the same
-   * code. The odds are about one in 887 million per pair.
+   * Hold the candidate lock until the caller commits the new verifier.
    */
-  private async issueUnused(
+  async issueUnused(
+    tx: Prisma.TransactionClient,
     now: Date,
     validityMinutes?: number,
   ): Promise<IssuedJoinCode> {
     for (let attempt = 0; attempt < MAX_ISSUE_ATTEMPTS; attempt++) {
       const issued = this.joinCodes.issue(now, validityMinutes);
-      const inUse = await this.prisma.classroomSession.count({
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${issued.hash}, 0))`;
+      const inUse = await tx.classroomSession.count({
         where: {
           joinCodeHash: issued.hash,
           classroomState: { in: ACTIVE_STATES },

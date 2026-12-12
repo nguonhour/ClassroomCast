@@ -26,7 +26,7 @@ export type ListClassroomsResult =
   | { status: 'not_implemented' }
   | { status: 'error' };
 
-/** Calls GET /api/sessions (awaits backend T13.05). */
+/** Calls GET /api/sessions. */
 export async function listClassroomsApi(): Promise<ListClassroomsResult> {
   try {
     const response = await apiFetch('/sessions');
@@ -51,7 +51,7 @@ export type GetClassroomResult =
   | { status: 'ok'; classroom: ClassroomRecord }
   | { status: 'unauthorized' | 'not_found' | 'error' };
 
-/** Calls GET /api/sessions/:id (awaits backend T13.06). */
+/** Calls GET /api/sessions/:id. */
 export async function getClassroomApi(id: string): Promise<GetClassroomResult> {
   try {
     const response = await apiFetch(`/sessions/${id}`);
@@ -107,7 +107,7 @@ export type CreateClassroomResult =
   | { status: 'unauthorized' }
   | { status: 'error'; message: string };
 
-/** Calls POST /api/sessions (awaits backend T13.04). */
+/** Calls POST /api/sessions. */
 export async function createClassroomApi(
   input: CreateClassroomRequest,
 ): Promise<CreateClassroomResult> {
@@ -147,7 +147,7 @@ export type MutateClassroomResult =
   | { status: 'ok'; classroom: ClassroomRecord }
   | { status: 'unauthorized' | 'not_implemented' | 'error'; message?: string };
 
-/** Calls PATCH /api/sessions/:id (awaits backend T13.07). */
+/** Calls PATCH /api/sessions/:id. */
 export async function updateClassroomApi(
   id: string,
   patch: UpdateClassroomRequest,
@@ -176,7 +176,7 @@ export async function updateClassroomApi(
   }
 }
 
-/** Calls DELETE /api/sessions/:id (awaits backend T13.08). */
+/** Calls DELETE /api/sessions/:id. */
 export async function cancelClassroomApi(
   id: string,
 ): Promise<'ok' | 'unauthorized' | 'not_implemented' | 'error'> {
@@ -235,7 +235,7 @@ export async function endClassroomApi(
   }
 }
 
-/** Calls POST /api/sessions/:id/join-code/rotate (awaits backend join-code controller). */
+/** Calls POST /api/sessions/:id/join-code/rotate. */
 export async function rotateJoinCodeApi(
   id: string,
 ): Promise<

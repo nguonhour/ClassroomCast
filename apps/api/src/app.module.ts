@@ -1,3 +1,5 @@
+import { ClassroomManagementController } from './modules/classroom/classroom-management.controller';
+import { ClassroomManagementService } from './modules/classroom/classroom-management.service';
 import {
   type MiddlewareConsumer,
   Module,
@@ -93,6 +95,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
   ],
   controllers: [
     AppController,
+    ClassroomManagementController,
     BroadcastController,
     MediaClosureController,
     MediaTokenController,
@@ -111,6 +114,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     StaffCredentialsService,
     StaffSessionsService,
     ClassroomCodeService,
+    ClassroomManagementService,
     HealthService,
     JoinCodeService,
     JoinEligibilityService,

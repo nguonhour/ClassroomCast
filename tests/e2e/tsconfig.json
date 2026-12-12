@@ -7,6 +7,8 @@
   "include": [
     "**/*.ts",
     "../../playwright.config.ts",
+    "../../playwright.api.config.ts",
+    "../api/**/*.ts",
     "../../apps/web/node_modules/vite/client.d.ts"
   ]
 }

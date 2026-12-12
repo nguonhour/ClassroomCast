@@ -10,6 +10,8 @@ Representative, backend, guest UI and integration
 
 Staff login, logout, profile and guard tested locally. Staff login rate limiting, credential rejection, and the teacher-only participant decisions passed their local HTTP tests (T12.16, T12.18, T12.19).
 
+T13.04–T13.08 passed local HTTP and PostgreSQL tests. The teacher form requires an active network scope. Cancellation records an end time for an unstarted class and releases its scope.
+
 ## Sprint planning
 
 Prerequisite from the roadmap — Design baseline for selected work.
@@ -44,11 +46,11 @@ Prerequisite from the roadmap — Auth guards and schema.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.04 | Implement create API | Let a teacher create a classroom with a title, network scope, admission settings and capacity. Return its ID and joining information. | S / Must | Planned | — |
-| T13.05 | Implement list API | Return the classrooms the signed-in user may see so the dashboard can list them. | M / Must | Planned | — |
-| T13.06 | Implement detail API | Load one authorized classroom by ID so the teacher can see its settings and current state. | M / Must | Planned | — |
-| T13.07 | Implement edit API | Let the owning teacher update permitted classroom settings and reject edits the current state disallows. | M / Must | Planned | — |
-| T13.08 | Implement cancel API | Let the owning teacher cancel an unstarted classroom so it cannot open for guests. | M / Must | Planned | — |
+| T13.04 | Implement create API | Let a teacher create a classroom with a title, network scope, admission settings and capacity. Return its ID and joining information. | S / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.05 | Implement list API | Return the classrooms the signed-in user may see so the dashboard can list them. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.06 | Implement detail API | Load one authorized classroom by ID so the teacher can see its settings and current state. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.07 | Implement edit API | Let the owning teacher update permitted classroom settings and reject edits the current state disallows. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.08 | Implement cancel API | Let the owning teacher cancel an unstarted classroom so it cannot open for guests. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 | T13.09 | Implement ownership checks | Check who owns the classroom before allowing teacher actions. Knowing another classroom’s ID gives a teacher no control over it. | M / Must | Planned | — |
 | T13.13 | Implement start API | Accept the teacher’s start request and mark the classroom active after readiness checks pass. Screen sharing starts separately. | M / Must | Planned | — |
 | T13.14 | Implement lifecycle transitions | Define which classroom states may follow one another. For example, reject a request to restart an ended classroom. | M / Must | Planned | — |
