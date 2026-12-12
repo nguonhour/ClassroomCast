@@ -3,6 +3,7 @@ import {
   FileText,
   History,
   LayoutGrid,
+  MonitorUp,
   Network,
   Radio,
   Settings,
@@ -10,46 +11,17 @@ import {
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link, Outlet, useNavigate } from 'react-router';
+import {
+  ClassroomProvider,
+  useClassrooms,
+} from '@/features/classroom/classroom-context';
 import { en } from '@/shared/i18n/en';
 import { AppShell, type AppNavItem } from '@/shared/layout/app-shell';
 import { Button, Card, CardContent } from '@/shared/ui';
 import { useAuth } from './auth-context';
 import { getStaffRoles } from './roles';
-
-const TEACHER_NAV_ITEMS: readonly AppNavItem[] = [
-  { to: '/teacher', label: en.nav.myClasses, icon: LayoutGrid, end: true },
-  {
-    to: '/teacher/live',
-    label: en.nav.liveClass,
-    icon: Radio,
-    disabled: true,
-  },
-  {
-    to: '/teacher/participants',
-    label: en.nav.participants,
-    icon: Users,
-    disabled: true,
-  },
-  {
-    to: '/teacher/restrictions',
-    label: en.nav.websiteRestrictions,
-    icon: Shield,
-    disabled: true,
-  },
-  {
-    to: '/teacher/history',
-    label: en.nav.classHistory,
-    icon: History,
-    disabled: true,
-  },
-  {
-    to: '/teacher/status',
-    label: en.nav.systemStatus,
-    icon: Activity,
-  },
-];
 
 const SYS_NAV_ITEMS: readonly AppNavItem[] = [
   { to: '/sys', label: en.nav.sysDashboard, icon: LayoutGrid, end: true },
@@ -119,15 +91,78 @@ function usePortalSignOut() {
   return { handleSignOut, signingOut };
 }
 
+export function TeacherClassroomScope() {
+  return (
+    <ClassroomProvider>
+      <Outlet />
+    </ClassroomProvider>
+  );
+}
+
 export function TeacherPortalLayout() {
   const { user } = useAuth();
+  const { classrooms } = useClassrooms();
   const { handleSignOut, signingOut } = usePortalSignOut();
   const hasMultipleRoles = user ? getStaffRoles(user.roles).length > 1 : false;
+
+  const activeOpenClass = classrooms.find((c) => c.classroomState === 'OPEN');
+  const waitingCount = activeOpenClass
+    ? activeOpenClass.participants.filter((p) => p.admissionState === 'PENDING')
+        .length
+    : 0;
+
+  const teacherNavItems = useMemo<readonly AppNavItem[]>(
+    () => [
+      { to: '/teacher', label: en.nav.myClasses, icon: LayoutGrid, end: true },
+      activeOpenClass
+        ? {
+            to: `/teacher/classes/${activeOpenClass.id}/live`,
+            label: en.nav.liveClass,
+            icon: Radio,
+            badge: waitingCount > 0 ? String(waitingCount) : undefined,
+          }
+        : {
+            to: '/teacher/live',
+            label: en.nav.liveClass,
+            icon: Radio,
+            disabled: true,
+          },
+      {
+        to: '/teacher/screen-share',
+        label: en.nav.screenShare,
+        icon: MonitorUp,
+      },
+      {
+        to: '/teacher/participants',
+        label: en.nav.participants,
+        icon: Users,
+        disabled: true,
+      },
+      {
+        to: '/teacher/restrictions',
+        label: en.nav.websiteRestrictions,
+        icon: Shield,
+        disabled: true,
+      },
+      {
+        to: '/teacher/history',
+        label: en.nav.classHistory,
+        icon: History,
+        disabled: true,
+      },
+      {
+        to: '/teacher/status',
+        label: en.nav.systemStatus,
+        icon: Activity,
+      },
+    ],
+    [activeOpenClass, waitingCount],
+  );
 
   return (
     <AppShell
       homeTo="/teacher"
-      navItems={TEACHER_NAV_ITEMS}
+      navItems={teacherNavItems}
       navLabel={en.nav.teacherLabel}
       onSignOut={handleSignOut}
       signingOut={signingOut}

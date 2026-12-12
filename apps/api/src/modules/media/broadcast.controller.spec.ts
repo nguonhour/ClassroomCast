@@ -2,6 +2,8 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../prisma.service';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import { BroadcastController } from './broadcast.controller';
 import { BroadcastService } from './broadcast.service';
 import {
@@ -36,25 +38,36 @@ describe('BroadcastController', () => {
         { provide: BroadcastService, useValue: broadcasts },
         { provide: PrismaService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(RequestOriginGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(StaffAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .compile();
 
     controller = moduleRef.get(BroadcastController);
   });
 
-  it('protects all broadcast endpoints with TeacherSessionGuard', () => {
-    for (const method of [
-      'applyBroadcastAction',
-      'stopBroadcast',
-      'getBroadcastStatus',
-      'verifyBroadcastPublication',
-    ] as const) {
+  it('authenticates staff before checking teacher access on all endpoints', () => {
+    const expectedGuards = {
+      applyBroadcastAction: [
+        RequestOriginGuard,
+        StaffAuthGuard,
+        TeacherSessionGuard,
+      ],
+      stopBroadcast: [RequestOriginGuard, StaffAuthGuard, TeacherSessionGuard],
+      getBroadcastStatus: [StaffAuthGuard, TeacherSessionGuard],
+      verifyBroadcastPublication: [StaffAuthGuard, TeacherSessionGuard],
+    } as const;
+    for (const [method, guards] of Object.entries(expectedGuards) as [
+      keyof typeof expectedGuards,
+      (typeof expectedGuards)[keyof typeof expectedGuards],
+    ][]) {
       const handler = Object.getOwnPropertyDescriptor(
         BroadcastController.prototype,
         method,
       )?.value as object;
-      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
-        TeacherSessionGuard,
-      );
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual(guards);
     }
   });
 

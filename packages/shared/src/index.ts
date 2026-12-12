@@ -44,3 +44,4 @@ export interface ApiErrorResponse {
 
 export * from './media.js';
 export * from './admission.js';
+export * from './classroom.js';

@@ -107,6 +107,31 @@ describe('Local landing and staff auth flow', () => {
     expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 
+  it('shows the retry delay when login is rate limited', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ code: 'SESSION_EXPIRED' }, 401))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: 'RATE_LIMITED' }), {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': '30',
+          },
+        }),
+      );
+
+    renderAppAt('/login');
+
+    await user.type(screen.getByLabelText('Username or email'), 'teacher');
+    await user.type(screen.getByLabelText('Password'), 'valid-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(
+      await screen.findByText(/try again in 30 seconds/i),
+    ).toBeInTheDocument();
+  });
+
   it('shows server unavailable alert when the login request fails', async () => {
     const user = userEvent.setup();
     fetchMock
@@ -133,15 +158,28 @@ describe('Local landing and staff auth flow', () => {
       roles: ['TCH'],
     };
 
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse({ code: 'SESSION_EXPIRED' }, 401))
-      .mockResolvedValueOnce(
-        jsonResponse({
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) {
+        return jsonResponse({ code: 'SESSION_EXPIRED' }, 401);
+      }
+      if (url.endsWith('/auth/login')) {
+        return jsonResponse({
           ...teacherProfile,
           expiresAt: '2026-12-11T00:00:00.000Z',
-        }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+        });
+      }
+      if (url.endsWith('/auth/logout')) {
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith('/health')) {
+        return jsonResponse({
+          status: 'ok',
+          checks: { database: 'up', redis: 'up', livekit: 'up' },
+        });
+      }
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
 
     renderAppAt('/login');
 
@@ -150,7 +188,7 @@ describe('Local landing and staff auth flow', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'My classes' }),
+      await screen.findByRole('heading', { name: 'Welcome, Dev Teacher' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Dev Teacher')).toBeInTheDocument();
 

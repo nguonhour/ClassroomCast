@@ -18,6 +18,8 @@ import type {
   BroadcastStatusResponse,
   BroadcastVerificationResponse,
 } from '@classroomcast/shared';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import { BroadcastService, VALID_BROADCAST_ACTIONS } from './broadcast.service';
 import {
   TeacherSessionGuard,
@@ -130,7 +132,7 @@ export class BroadcastController {
 
   @Post(':id/actions')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(TeacherSessionGuard)
+  @UseGuards(RequestOriginGuard, StaffAuthGuard, TeacherSessionGuard)
   async applyBroadcastAction(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Body() body: unknown,
@@ -153,7 +155,7 @@ export class BroadcastController {
 
   @Post(':id/broadcast/stop')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(TeacherSessionGuard)
+  @UseGuards(RequestOriginGuard, StaffAuthGuard, TeacherSessionGuard)
   async stopBroadcast(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Body() body: unknown,
@@ -173,7 +175,7 @@ export class BroadcastController {
   }
 
   @Get(':id/broadcast')
-  @UseGuards(TeacherSessionGuard)
+  @UseGuards(StaffAuthGuard, TeacherSessionGuard)
   async getBroadcastStatus(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Req() request: RequestWithTeacher,
@@ -189,7 +191,7 @@ export class BroadcastController {
   }
 
   @Get(':id/broadcast/verify')
-  @UseGuards(TeacherSessionGuard)
+  @UseGuards(StaffAuthGuard, TeacherSessionGuard)
   async verifyBroadcastPublication(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Req() request: RequestWithTeacher,

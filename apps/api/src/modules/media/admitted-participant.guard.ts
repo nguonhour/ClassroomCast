@@ -22,9 +22,9 @@ export interface AuthenticatedParticipant {
 
 export interface RequestWithParticipant extends Request {
   /**
-   * Populated by upstream student join/session middleware once D03 settles
-   * how classroom-scoped student identity is carried. Never populated from
-   * untrusted request body or query fields.
+   * Populated by `ParticipantSessionMiddleware` from the admitted
+   * participant session cookie (T13.47; provisional until D03). Never
+   * populated from untrusted request body or query fields.
    */
   participantSession?: {
     participantId?: string;

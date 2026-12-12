@@ -20,8 +20,9 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
   let otherTeacher: { id: string; cookie: string };
   let staffWithoutRole: { id: string; cookie: string };
 
-  /** A signed-in staff user, with the TCH role unless `teacher` is false. */
-  async function signIn(options: { teacher: boolean }) {
+  let networkAdmin: { id: string; cookie: string };
+
+  async function signIn(code?: 'TCH' | 'NET') {
     const username = `e2e-admission-${randomUUID()}`;
     const password = randomUUID();
     const user = await db.user.create({
@@ -33,11 +34,15 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
       },
     });
     staffIds.push(user.id);
-    if (options.teacher) {
+    if (code) {
       const role = await db.role.upsert({
-        where: { code: 'TCH' },
+        where: { code },
         update: {},
-        create: { code: 'TCH', name: 'Teacher', status: 'ACTIVE' },
+        create: {
+          code,
+          name: code === 'TCH' ? 'Teacher' : 'IT / Network Administrator',
+          status: 'ACTIVE',
+        },
       });
       await db.userRole.create({
         data: { userId: user.id, roleId: role.id, assignedBy: user.id },
@@ -109,9 +114,10 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
     await app.init();
     db = app.get(PrismaService);
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
-    teacher = await signIn({ teacher: true });
-    otherTeacher = await signIn({ teacher: true });
-    staffWithoutRole = await signIn({ teacher: false });
+    teacher = await signIn('TCH');
+    otherTeacher = await signIn('TCH');
+    staffWithoutRole = await signIn();
+    networkAdmin = await signIn('NET');
   });
 
   afterAll(async () => {
@@ -149,7 +155,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
     expect(response.body).toEqual({
       participantId,
       admissionState: 'ADMITTED',
-      admittedAt: expect.any(String),
+      admittedAt: expect.any(String) as unknown,
     });
     expect(await stateOf(participantId)).toBe('ADMITTED');
   });
@@ -168,7 +174,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
     expect(response.body).toEqual({
       participantId,
       admissionState: 'REJECTED',
-      rejectedAt: expect.any(String),
+      rejectedAt: expect.any(String) as unknown,
     });
     expect(await stateOf(participantId)).toBe('REJECTED');
   });
@@ -181,6 +187,24 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
       await act(classroom.id, participantId, { action: 'APPROVE' }).expect(401);
       expect(await stateOf(participantId)).toBe('PENDING');
     });
+
+    it.each(['APPROVE', 'REJECT'])(
+      'denies %s to a network administrator who owns the fixture classroom',
+      async (action) => {
+        const classroom = await fixtures.createClassroom({
+          teacherId: networkAdmin.id,
+          issuedAt: new Date(),
+        });
+        const participantId = await createParticipant(classroom.id);
+        await act(
+          classroom.id,
+          participantId,
+          { action },
+          networkAdmin.cookie,
+        ).expect(403, { code: 'ACCESS_DENIED' });
+        expect(await stateOf(participantId)).toBe('PENDING');
+      },
+    );
 
     it('refuses signed-in staff who are not teachers', async () => {
       const classroom = await createClassroom();

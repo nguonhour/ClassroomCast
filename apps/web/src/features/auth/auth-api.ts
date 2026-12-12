@@ -16,7 +16,22 @@ export type LoginStaffResult =
   | { status: 'invalid_credentials' }
   | { status: 'invalid_request' }
   | { status: 'access_denied' }
+  | { status: 'rate_limited'; retryAfterSeconds: number | null }
   | { status: 'unavailable' };
+
+function parseRetryAfterSeconds(value: string | null): number | null {
+  if (!value) return null;
+
+  if (/^\d+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds) ? seconds : null;
+  }
+
+  const retryAt = Date.parse(value);
+  return Number.isNaN(retryAt)
+    ? null
+    : Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+}
 
 async function readErrorCode(response: Response): Promise<string | undefined> {
   try {
@@ -74,6 +89,14 @@ export async function loginStaff(
     }
     if (response.status === 403 || code === 'ACCESS_DENIED') {
       return { status: 'access_denied' };
+    }
+    if (response.status === 429 || code === 'RATE_LIMITED') {
+      return {
+        status: 'rate_limited',
+        retryAfterSeconds: parseRetryAfterSeconds(
+          response.headers.get('Retry-After'),
+        ),
+      };
     }
     return { status: 'unavailable' };
   } catch {

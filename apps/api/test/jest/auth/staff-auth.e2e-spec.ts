@@ -1,5 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Express } from 'express';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { hash } from '@node-rs/argon2';
@@ -20,6 +22,11 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
       imports: [AppModule],
     }).compile();
     app = mod.createNestApplication();
+    // Supertest connects over loopback. Give each run its own test client addresses.
+    (app.getHttpAdapter().getInstance() as Express).set(
+      'trust proxy',
+      'loopback',
+    );
     app.setGlobalPrefix('api');
     await app.init();
     db = app.get(PrismaService);
@@ -48,8 +55,12 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
     }
   });
 
-  const login = (body: object) =>
-    request(app.getHttpServer()).post('/api/auth/login').send(body);
+  const clientIp = `fd00::${randomUUID().slice(0, 4)}:${randomUUID().slice(0, 4)}`;
+  const login = (body: object, ip = clientIp) =>
+    request(app.getHttpServer())
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', ip)
+      .send(body);
 
   async function loginForExpiryTest() {
     const response = await login({ username, password }).expect(200);
@@ -71,20 +82,20 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
 
   it('validates request shape and rejects invalid credentials without a session', async () => {
     await login({ username, password: [] }).expect(400);
-    await login({ username, password: 'wrong' }).expect(401, {
-      code: 'INVALID_CREDENTIALS',
-    });
-    await login({ username: randomUUID(), password }).expect(401, {
-      code: 'INVALID_CREDENTIALS',
-    });
+    const denied = async (body: object) => {
+      const response = await login(body).expect(401, {
+        code: 'INVALID_CREDENTIALS',
+      });
+      expect(response.get('Set-Cookie')).toBeUndefined();
+    };
+    await denied({ username, password: 'wrong' });
+    await denied({ username: randomUUID(), password });
     await db.user.update({
       where: { id: userId },
       data: { accountStatus: 'DISABLED' },
     });
     try {
-      await login({ username, password }).expect(401, {
-        code: 'INVALID_CREDENTIALS',
-      });
+      await denied({ username, password });
     } finally {
       await db.user.update({
         where: { id: userId },
@@ -94,6 +105,39 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
     expect(await db.authSession.count({ where: { userId } })).toBe(0);
   });
 
+  it('limits concurrent login attempts and allows login again after the window', async () => {
+    const config = app.get(ConfigService);
+    const limit = config.getOrThrow<number>('STAFF_LOGIN_MAX_ATTEMPTS');
+    const window = config.getOrThrow<number>('STAFF_LOGIN_WINDOW_SECONDS');
+    const ip = `${clientIp}:1`;
+    const sessionsBefore = await db.authSession.count({ where: { userId } });
+    try {
+      config.set('STAFF_LOGIN_MAX_ATTEMPTS', 1);
+      config.set('STAFF_LOGIN_WINDOW_SECONDS', 2);
+      const responses = await Promise.all([
+        login({ username, password: 'wrong' }, ip),
+        login({ username: randomUUID(), password }, ip),
+      ]);
+      expect(responses.map(({ status }) => status).sort()).toEqual([401, 429]);
+      const blocked = await login({ username, password }, ip).expect(429, {
+        code: 'RATE_LIMITED',
+      });
+      const retryAfter = Number(blocked.get('Retry-After'));
+      expect(retryAfter).toBeGreaterThanOrEqual(1);
+      expect(retryAfter).toBeLessThanOrEqual(2);
+      expect(blocked.get('Set-Cookie')).toBeUndefined();
+      expect(await db.authSession.count({ where: { userId } })).toBe(
+        sessionsBefore,
+      );
+      await login({ username, password }, `${clientIp}:2`).expect(200);
+      await new Promise((resolve) => setTimeout(resolve, 2100));
+      await login({ username, password }, ip).expect(200);
+    } finally {
+      config.set('STAFF_LOGIN_MAX_ATTEMPTS', limit);
+      config.set('STAFF_LOGIN_WINDOW_SECONDS', window);
+    }
+  });
+
   it('rejects login from an untrusted origin without creating a session', async () => {
     const sessionsBefore = await db.authSession.count({ where: { userId } });
     const response = await login({ username, password })
@@ -101,7 +145,9 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
       .expect(403, { code: 'ACCESS_DENIED' });
 
     expect(response.get('Set-Cookie')).toBeUndefined();
-    expect(await db.authSession.count({ where: { userId } })).toBe(sessionsBefore);
+    expect(await db.authSession.count({ where: { userId } })).toBe(
+      sessionsBefore,
+    );
   });
 
   it('issues protected cookies and revokes only the presenting device', async () => {

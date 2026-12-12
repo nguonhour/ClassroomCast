@@ -1,9 +1,16 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   JoinEligibilityService,
   type JoinEligibility,
 } from './join-eligibility.service';
+import {
+  isCredential,
+  newCredential,
+  participantReference,
+  requestKeyCredential,
+} from './participant-credential';
 import { PrismaService } from '../../prisma.service';
 
 /** The V1.0 student join screen (UI12) asks for at least 2 characters. */
@@ -16,13 +23,27 @@ export type PendingRequest =
       status: 'pending';
       participantId: string;
       classroomSessionId: string;
-      /** Opaque classroom-scoped reference for this browser to keep. */
+      /**
+       * The pending credential (T13.46) for this browser to keep: the one
+       * it sent, or a new one. Never stored.
+       */
+      credential: string;
+      /** The classroom-scoped digest stored for this browser. */
       identityReference: string;
       /** `AUTO` classes admit the student next (T13.42); `MANUAL` waits. */
       admissionMode: string;
       /** False while the class is created but not started (UI35). */
       classStarted: boolean;
+      /** When this browser first asked; asking again keeps it (UI12, UI35). */
       requestedAt: Date;
+    }
+  /** This browser already holds a seat in the class (T13.49). */
+  | {
+      status: 'already_admitted';
+      participantId: string;
+      classroomSessionId: string;
+      credential: string;
+      admittedAt: Date;
     }
   /** Blank, under 2 characters or over 200 after trimming. */
   | { status: 'invalid_name' }
@@ -36,17 +57,48 @@ export type PendingRequest =
  *
  * The join code, class state, seat limit and block are checked by
  * `JoinEligibilityService` first, and nothing is saved when they fail.
+ *
+ * One participant per browser per class (T13.49), as in the V1.0
+ * prototype: a browser that sends its pending credential gets its own row
+ * back instead of a new one. Still waiting, it keeps waiting under the
+ * new name; already admitted, nothing changes; declined or removed, it
+ * waits again for the teacher, keeping its first request time. Requests
+ * from one browser run one at a time, so a double submit adds one row.
+ *
+ * A browser with no credential yet sends a request key instead, and keeps
+ * sending the same one until it gets an answer. Its credential is derived
+ * from the key, so a retry after a lost first response (cookie never
+ * arrived) is the same browser too. A sent credential wins over a key.
+ *
+ * TODO(D03): provisional. A browser that lost its credential is a new
+ * student, and the database does not enforce one row per reference (D28
+ * keeps that index for D03).
  */
 @Injectable()
 export class PendingRequestService {
+  /** Keys request-key credentials; derived like the participant session key. */
+  private readonly requestKeySecret: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly eligibility: JoinEligibilityService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.requestKeySecret = createHmac(
+      'sha256',
+      config.getOrThrow<string>('STAFF_JWT_SECRET'),
+    )
+      .update('classroomcast:join-request-key')
+      .digest('base64url');
+  }
 
   async request(params: {
     code: string;
     displayName: string;
+    /** The pending credential the browser sent, if any (T13.46). */
+    credential?: string;
+    /** A well-formed join request key, used when no credential was sent. */
+    requestKey?: string;
     now?: Date;
   }): Promise<PendingRequest> {
     const displayName = params.displayName.trim();
@@ -58,43 +110,92 @@ export class PendingRequestService {
     }
 
     const now = params.now ?? new Date();
+    const credential = isCredential(params.credential)
+      ? params.credential
+      : params.requestKey
+        ? requestKeyCredential(params.requestKey, this.requestKeySecret)
+        : newCredential();
     const eligibility = await this.eligibility.check({
       code: params.code,
+      credential,
       now,
     });
     if (eligibility.status !== 'eligible') {
       return eligibility;
     }
+    const { classroomSessionId } = eligibility;
+    const identityReference = participantReference(
+      credential,
+      classroomSessionId,
+    );
 
-    // TODO(D03): how the reference reaches and stays with the browser
-    // (T13.46), and whether a browser that already holds one reuses its
-    // row instead of adding another (T13.49), is unresolved. Until then
-    // every request adds a new participant, so a block can be bypassed by
-    // asking again from a browser without its reference.
-    const identityReference = randomBytes(32).toString('base64url');
+    return this.prisma.$transaction(async (tx) => {
+      // Serialises requests from this browser in this class only, so
+      // other students joining are not held up.
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${identityReference}, 0))`;
+      const existing = await tx.participant.findFirst({
+        where: { classroomSessionId, identityReference },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          admissionState: true,
+          requestedAt: true,
+          admittedAt: true,
+        },
+      });
 
-    // TODO(D02): pending-request timeout is unresolved; requests do not
-    // expire.
-    const participant = await this.prisma.participant.create({
-      data: {
-        classroomSessionId: eligibility.classroomSessionId,
-        identityReference,
-        displayName,
-        admissionState: 'PENDING',
-        connectionState: 'DISCONNECTED',
-        requestedAt: now,
-      },
-      select: { id: true },
+      const pending = (participantId: string, requestedAt: Date) =>
+        ({
+          status: 'pending',
+          participantId,
+          classroomSessionId,
+          credential,
+          identityReference,
+          admissionMode: eligibility.admissionMode,
+          classStarted: eligibility.classStarted,
+          requestedAt,
+        }) as const;
+
+      switch (existing?.admissionState) {
+        case undefined:
+          break;
+        case 'ADMITTED':
+          return {
+            status: 'already_admitted',
+            participantId: existing.id,
+            classroomSessionId,
+            credential,
+            admittedAt: existing.admittedAt ?? existing.requestedAt,
+          };
+        case 'BLOCKED':
+          return { status: 'blocked' };
+        case 'PENDING':
+        case 'REJECTED':
+        case 'REMOVED':
+          // TODO(D02): no request timeout or cancel state yet. The time of
+          // the decline or removal stays on the row.
+          await tx.participant.update({
+            where: { id: existing.id },
+            data: { displayName, admissionState: 'PENDING' },
+          });
+          return pending(existing.id, existing.requestedAt);
+      }
+
+      // TODO(D02): pending-request timeout is unresolved; requests do not
+      // expire.
+      const participant = await tx.participant.create({
+        data: {
+          classroomSessionId,
+          identityReference,
+          displayName,
+          admissionState: 'PENDING',
+          connectionState: 'DISCONNECTED',
+          requestedAt: now,
+        },
+        select: { id: true },
+      });
+      return pending(participant.id, now);
     });
-
-    return {
-      status: 'pending',
-      participantId: participant.id,
-      classroomSessionId: eligibility.classroomSessionId,
-      identityReference,
-      admissionMode: eligibility.admissionMode,
-      classStarted: eligibility.classStarted,
-      requestedAt: now,
-    };
   }
 }

@@ -9,6 +9,7 @@ async function bootstrap() {
   app.enableCors({
     credentials: true,
     origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
+    exposedHeaders: ['Retry-After'],
   });
   if (app.get(ConfigService).get<string>('NODE_ENV') === 'development') {
     const config = new DocumentBuilder()
