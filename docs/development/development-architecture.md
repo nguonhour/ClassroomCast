@@ -10,7 +10,7 @@
 | LiveKit      | Docker                        | `ws://localhost:7880`       |
 | Redis        | Docker                        | `localhost:6380`            |
 
-The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home, Nginx, and the future enforcement adapter are intentionally not part of this initial runtime.
+The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home has a separate, optional [standalone test deployment](../../infrastructure/adguard/README.md); it is not part of the main development stack. Nginx and the future enforcement adapter are also not part of this initial runtime.
 
 ## Workspace setup
 
