@@ -55,6 +55,8 @@ flowchart LR
     USER -- "1:N" --> AUTH_SESSION
     AUTH_SESSION -- "1:N token generations" --> AUTH_SESSION_TOKEN
     USER -- "1:N owns" --> CLASSROOM_SESSION
+    ENFORCEMENT_SCOPE -- "1:N, one active" --> CLASSROOM_SESSION
+    POLICY_PROFILE -- "0..1:N chosen" --> CLASSROOM_SESSION
     USER -- "0:N human actor when actorKind=USER" --> AUDIT_EVENT
     CLASSROOM_SESSION -- "1:N" --> PARTICIPANT
     CLASSROOM_SESSION -- "1:N over time" --> BROADCAST_SESSION
@@ -144,7 +146,13 @@ erDiagram
     CLASSROOM_SESSION {
         uuid id PK
         uuid teacherId FK
+        string title
+        string description "optional"
+        int capacity "1-150"
+        uuid scopeId FK
+        uuid policyProfileId FK "optional"
         string joinCodeHash
+        datetime joinCodeExpiresAt
         string classroomState
         string admissionMode "AUTO or MANUAL"
         datetime openedAt
@@ -289,6 +297,8 @@ erDiagram
     USER ||--o{ AUTH_SESSION : has
     AUTH_SESSION ||--o{ AUTH_SESSION_TOKEN : rotates
     USER ||--o{ CLASSROOM_SESSION : owns
+    ENFORCEMENT_SCOPE ||--o{ CLASSROOM_SESSION : hosts
+    POLICY_PROFILE |o--o{ CLASSROOM_SESSION : chosen_by
     USER o|--o{ AUDIT_EVENT : may_generate
     CLASSROOM_SESSION ||--o{ PARTICIPANT : contains
     CLASSROOM_SESSION ||--o{ BROADCAST_SESSION : broadcasts_over_time

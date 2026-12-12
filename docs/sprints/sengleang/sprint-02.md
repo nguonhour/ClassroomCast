@@ -1,0 +1,96 @@
+# Sprint 02 — Sengleang
+
+Database, REST APIs, admission and attendance
+
+**Planned window** · 14–25 December 2026  
+**Team goal** · Integrate attendance, participant controls, verified restrictions and restoration.  
+**Assignments** · 30 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
+
+## Current position
+
+Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
+
+## Participant management
+
+Prerequisite from the roadmap — Admission and media grants.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must | Planned | — |
+| T16.02 | Implement detail API | Return one participant’s identity and current classroom status to an authorized caller. | M / Must | Planned | — |
+| T16.03 | Implement remove API | Let the teacher remove a participant and end their current classroom access. | M / Must | Planned | — |
+| T16.04 | Implement block API | Let the teacher block a participant from joining this classroom again. | M / Must | Planned | — |
+| T16.05 | Enforce class-scoped block | Apply the block to the affected class whenever that guest tries to join or reconnect. | M / Must | Planned | — |
+
+## Attendance
+
+Prerequisite from the roadmap — Confirmed attendance rules; admission.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.18 | Create expected_roster table | Store the students expected in a classroom and the references used to match them. | S / Must | Planned | — |
+| T16.19 | Create attendance_records table | Keep attendance outcomes and the timestamps or corrections that explain each result. | S / Must | Planned | — |
+| T16.20 | Implement roster list API | Return the expected roster for a classroom to its authorized teacher. | M / Must | Planned | — |
+| T16.21 | Implement add entry | Let the teacher add one expected student to a classroom roster. | M / Must | Planned | — |
+| T16.22 | Implement edit entry | Let the teacher correct an existing roster entry while retaining its identity. | M / Must | Planned | — |
+| T16.23 | Implement remove entry | Remove an eligible roster entry under the agreed rules for existing attendance records. | M / Must | Planned | — |
+| T16.24 | Implement CSV import | Read roster entries from a CSV file and report invalid rows to the importer. | M / Must | Planned | — |
+| T16.25 | Implement roster matching | Associate a joining guest with an expected student using the agreed matching and teacher-verification rules. | M / Must | Planned | — |
+| T16.26 | Implement present classification | Classify a matched student as present when the agreed qualifying time is within the on-time window. | M / Must | Planned | — |
+| T16.27 | Implement late classification | Classify a matched student as late when their qualifying time exceeds the agreed threshold. | M / Must | Planned | — |
+| T16.28 | Implement absent finalization | When attendance is finalized, mark eligible unmatched expected students absent. | M / Must | Planned | — |
+| T16.29 | Implement teacher correction | Let an authorized teacher correct an attendance result and supply the reason. | M / Must | Planned | — |
+| T16.37 | Test threshold and unmatched guests | Check the exact late boundary and verify an unmatched guest does not silently count for another student. | M / Must | Planned | — |
+| T16.38 | Test duplicate attendance and finalization | Repeat a join or finalization and verify each expected student retains a single consistent result. | M / Must | Planned | — |
+
+## Restriction profiles
+
+Prerequisite from the roadmap — Policy authority confirmed.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.55 | Finalize profile schema | Confirm how restriction profiles and their versions are stored and referenced by classrooms. | M / Must | Planned | — |
+| T16.56 | Create restriction_rules table | Store each domain rule with its profile and whether it blocks a domain or allows an exception. | S / Must | Planned | — |
+
+## Policy apply and restore
+
+Prerequisite from the roadmap — Profiles; isolated DNS spike.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.72 | Create policy_leases table | Record which classroom operation holds the right to change DNS policy on a network scope. | S / Must | Planned | — |
+| T16.73 | Create policy_operations table | Store apply, verify, restore and recovery operations with their current state and outcome. | S / Must | Planned | — |
+| T16.77 | Implement exclusive lease | Grant only one active policy lease per scope so two classes cannot overwrite each other’s changes. | M / Must | Planned | — |
+| T16.79 | Persist baseline and desired snapshots | Save the original settings and intended settings so changes can be compared and recovered after a restart. | M / Must | Planned | — |
+| T16.87 | Persist owned changes | Record which settings this classroom actually changed so cleanup can target those settings. | M / Must | Planned | — |
+
+## Administration
+
+Prerequisite from the roadmap — Auth and audit schema.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.104 | Create settings table | Store supported application settings so changes survive a service restart. | S / Must | Planned | — |
+
+## Integration tests
+
+Prerequisite from the roadmap — Each feature ready before its tests.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must | Planned | — |
+| T17.02 | Test admission regression | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes. | M / Must | Planned | — |
+
+## Midterm demo
+
+Prerequisite from the roadmap — Integrated core features.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T18.05 | Prepare attendance demo | Use sample roster and guest data to demonstrate matching, attendance outcomes and corrections. | S / Must | Planned | — |
+
+## Review and carry-over
+
+Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+
+[Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

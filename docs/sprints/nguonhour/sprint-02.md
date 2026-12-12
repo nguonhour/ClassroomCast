@@ -1,0 +1,101 @@
+# Sprint 02 — Nguonhour
+
+Representative, backend, guest UI and integration
+
+**Planned window** · 14–25 December 2026  
+**Team goal** · Integrate attendance, participant controls, verified restrictions and restoration.  
+**Assignments** · 28 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
+
+## Current position
+
+Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
+
+## Participant management
+
+Prerequisite from the roadmap — Admission and media grants.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.14 | Create removed screen | Tell a removed guest that the teacher ended their current classroom access. | S / Must | Planned | — |
+| T16.15 | Create blocked screen | Tell a blocked guest that they cannot re-enter the affected classroom. | S / Must | Planned | — |
+| T16.16 | Emit participant events | Notify authorized clients when a participant joins, disconnects, is removed or becomes blocked. | M / Must | Planned | — |
+
+## Attendance
+
+Prerequisite from the roadmap — Confirmed attendance rules; admission.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.30 | Audit corrections | Record the old and new result, who changed it, when and why. | M / Must | Planned | — |
+| T16.36 | Emit attendance events | Notify authorized screens when attendance changes so the displayed roster stays current. | M / Must | Planned | — |
+
+## Broadcast controls
+
+Prerequisite from the roadmap — Basic broadcast verified.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.48 | Create fullscreen control | Let a guest expand the viewing area to fullscreen and return to the page. | S / Must | Planned | — |
+| T16.49 | Create volume control | Let each guest adjust their own playback volume. | S / Must | Planned | — |
+| T16.50 | Create paused state | Tell viewers that the teacher paused sharing while they remain connected to the classroom. | S / Must | Planned | — |
+| T16.51 | Create waiting state | Show a waiting message when an admitted guest has no active stream to watch yet. | S / Must | Planned | — |
+| T16.53 | Verify authorization during resume | Before restarting publication, check that the caller still has permission and the class is open. | M / Must | Planned | — |
+
+## Restriction profiles
+
+Prerequisite from the roadmap — Policy authority confirmed.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.63 | Enforce profile permissions | Enforce who may read or change a profile and which network scopes they control. | M / Must | Planned | — |
+
+## Policy apply and restore
+
+Prerequisite from the roadmap — Profiles; isolated DNS spike.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.76 | Enforce network scope authority | Check that the requester is authorized to change policy on the particular portable network. | M / Must | Planned | — |
+| T16.92 | Persist unresolved operation state | Save unresolved work so a restart does not erase the need for recovery or release its lease prematurely. | M / Must | Planned | — |
+| T16.96 | Integrate class start policy gate | Check the required policy readiness conditions during classroom startup before reporting the resulting state. | M / Must | Planned | — |
+| T16.97 | Integrate end restoration | Start restoration during classroom closure and track its outcome separately from media shutdown. | M / Must | Planned | — |
+
+## Administration
+
+Prerequisite from the roadmap — Auth and audit schema.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.99 | Implement create staff API | Let an authorized administrator create a staff account with the permitted role assignments. | S / Must | Planned | — |
+| T16.100 | Implement list staff API | Return staff accounts and their current status to an authorized administrator. | M / Must | Planned | — |
+| T16.101 | Implement edit staff API | Let an authorized administrator update permitted fields on an existing staff account. | M / Must | Planned | — |
+| T16.102 | Implement disable staff API | Disable a staff account so it can no longer use staff access. | M / Must | Planned | — |
+| T16.103 | Enforce authorized role assignment | Check each requested role assignment against the administrator’s actual authority. | M / Must | Planned | — |
+| T16.105 | Implement audit service | Write consistent audit records for important staff, classroom and policy actions. | M / Must | Planned | — |
+| T16.106 | Implement audit list API | Return audit records within the requesting user’s permitted scope. | M / Must | Planned | — |
+| T16.107 | Implement settings API | Let authorized administrators read and update supported settings with validation. | M / Must | Planned | — |
+| T16.114 | Test privilege escalation denial | Verify the server refuses a request to grant a role outside the caller’s authority. | M / Must | Planned | — |
+
+## Integration tests
+
+Prerequisite from the roadmap — Each feature ready before its tests.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T17.08 | Test lease conflict and closure race | Try competing policy operations while a class closes and verify only the lease holder changes the network. | M / Must | Planned | — |
+| T17.09 | Test unauthorized role assignment | Attempt an out-of-scope role change and verify the target account keeps its original permissions. | M / Must | Planned | — |
+
+## Midterm demo
+
+Prerequisite from the roadmap — Integrated core features.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T18.03 | Prepare guest demo | Prepare a guest walkthrough from entering the code to receiving the teacher’s stream. | S / Must | Planned | — |
+| T18.07 | Record feedback | Record reviewer comments and turn actionable feedback into assigned follow-up items. | S / Must | Planned | — |
+
+## Review and carry-over
+
+Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+
+[Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

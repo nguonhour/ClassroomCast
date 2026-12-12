@@ -1,4 +1,4 @@
-// Development seed: the three staff roles and one staff user per role.
+// Development seed: the three staff roles and one staff user per role, and a classroom scope for the teacher.
 //
 // Usage: pnpm db:seed (after pnpm db:migrate:deploy)
 // The password for every seeded user comes from SEED_USER_PASSWORD in
@@ -74,14 +74,18 @@ async function seedRoles(prisma: PrismaClient): Promise<Map<RoleCode, string>> {
 
 async function seed(prisma: PrismaClient, password: string): Promise<void> {
   const roleIds = await seedRoles(prisma);
-  const passwordHash = await hash(password);
   let assignedBy: string | undefined;
 
   for (const { username, fullName, role } of SEED_USERS) {
     const user = await prisma.user.upsert({
       where: { username },
       update: {},
-      create: { username, fullName, passwordHash, accountStatus: 'ACTIVE' },
+      create: {
+        username,
+        fullName,
+        passwordHash: await hash(password),
+        accountStatus: 'ACTIVE',
+      },
     });
 
     // TODO(D14): how the first SYS account is created is unresolved.
@@ -108,6 +112,37 @@ async function seed(prisma: PrismaClient, password: string): Promise<void> {
   }
 }
 
+async function seedClassroomScope(prisma: PrismaClient): Promise<void> {
+  const scopeId = 'f9c19484-8bd8-4506-b97e-4709776c201f';
+  await prisma.$transaction(async (tx) => {
+    const teacher = await tx.user.findUniqueOrThrow({
+      where: { username: 'teacher' },
+    });
+    const admin = await tx.user.findUniqueOrThrow({
+      where: { username: 'netadmin' },
+    });
+    await tx.enforcementScope.upsert({
+      where: { id: scopeId },
+      update: {},
+      create: {
+        id: scopeId,
+        name: 'Development classroom network',
+        adapterType: 'TEST',
+        networkSelector: '192.0.2.0/24',
+        status: 'ACTIVE',
+      },
+    });
+    const grant = { userId: teacher.id, scopeId };
+    // Preserve a deliberate revocation when development data is seeded again.
+    if (!(await tx.userScopeGrant.findFirst({ where: grant }))) {
+      await tx.userScopeGrant.createMany({
+        data: [{ ...grant, grantedBy: admin.id }],
+        skipDuplicates: true,
+      });
+    }
+  });
+}
+
 async function main(): Promise<void> {
   loadEnv();
   if (process.env.NODE_ENV === 'production') {
@@ -120,6 +155,7 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient();
   try {
     await seed(prisma, password);
+    await seedClassroomScope(prisma);
   } finally {
     await prisma.$disconnect();
   }
