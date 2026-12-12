@@ -1,0 +1,14 @@
+name: classroomcast-adguard-test
+
+services:
+  adguard-home:
+    image: adguard/adguardhome:v1.0.2
+    restart: unless-stopped
+    ports:
+      - '${ADGUARD_DNS_BIND_IP:?Set ADGUARD_DNS_BIND_IP in infrastructure/adguard/.env}:53:53/tcp'
+      - '${ADGUARD_DNS_BIND_IP:?Set ADGUARD_DNS_BIND_IP in infrastructure/adguard/.env}:53:53/udp'
+      - '127.0.0.1:${ADGUARD_SETUP_PORT:-3000}:3000/tcp'
+      - '127.0.0.1:${ADGUARD_ADMIN_PORT:-8080}:80/tcp'
+    volumes:
+      - ./work:/opt/adguardhome/work
+      - ./conf:/opt/adguardhome/conf

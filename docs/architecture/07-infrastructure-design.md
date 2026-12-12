@@ -2,18 +2,18 @@
 
 **Version:** 0.1 · **Prepared:** 9 November 2026 · **Status:** Proposed review draft; no teacher approval or product test execution claimed.
 
-## 1. Intended host and missing inventory
+## 1. Selected MVP host and missing inventory
 
-Latest user context specifies an existing school server on Ubuntu/Linux. Confirm actual OS/version, CPU, RAM, storage, NIC, virtualization/container permissions, existing workloads, admin contact, maintenance window and backup location. No hardware minimum or successful installation is established here.
+Deployment B selects a teacher-owned router and a ClassroomCast mini PC/server for the MVP. Confirm the actual host's OS/version, CPU, RAM, storage, NIC, Docker permissions, existing workloads, administrator, maintenance window and backup location. The existing school Ubuntu/Linux server is not assumed to be this mini PC. No hardware minimum or successful installation is established here.
 
 ## 2. Network modes
 
-| Mode | Preparation | Evidence |
-|---|---|---|
-| Campus | Approved hostname/address, client trust, server/media paths, isolation, DNS/gateway scope | CN01–CN10; written IT approval and client-path tests |
-| Portable | Suitable router/APs, SSID/security, DHCP, stable host, wired uplink where possible, power and local runtime | OR01–OR12; measured setup and WAN-off tests |
+| Mode                    | Preparation                                                                                                                                                                                                  | Evidence                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Campus                  | Outside Deployment B; broader source obligations remain, and any campus network changes require separate approval, approved hostname/address, client trust, server/media paths, isolation, DNS/gateway scope | CN01–CN10; written campus IT approval and client-path tests               |
+| Portable / Deployment B | Teacher-owned router, Wi-Fi, DHCP, stable mini PC host, wired uplink where possible, power and local runtime                                                                                                 | User-confirmed MVP direction; OR01–OR12; measured setup and WAN-off tests |
 
-Portable inclusion remains in source scope until D18 approves a change. Use the same application with mode-specific configuration; teachers should not edit router rules per class.
+Deployment B resolves the MVP topology in D18, but does not remove broader source obligations, including CC-017's both-mode validation. Campus mode requires separate written authorization. The [Deployment B design](deployment-b-mvp.md) describes the selected topology; the [standalone AdGuard Home guide](../../infrastructure/adguard/README.md) is not part of the main development stack. Teachers should not edit router rules per class.
 
 ## 3. Deployment checklist proposal
 
