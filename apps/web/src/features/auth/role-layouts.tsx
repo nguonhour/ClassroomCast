@@ -54,6 +54,11 @@ const SYS_NAV_ITEMS: readonly AppNavItem[] = [
     label: en.nav.systemStatus,
     icon: Activity,
   },
+  {
+    to: '/account/sessions',
+    label: en.nav.staffSessions,
+    icon: History,
+  },
 ];
 
 const NET_NAV_ITEMS: readonly AppNavItem[] = [
@@ -74,6 +79,11 @@ const NET_NAV_ITEMS: readonly AppNavItem[] = [
     label: en.nav.networkScopes,
     icon: Shield,
     disabled: true,
+  },
+  {
+    to: '/account/sessions',
+    label: en.nav.staffSessions,
+    icon: History,
   },
 ];
 
@@ -154,6 +164,11 @@ export function TeacherPortalLayout() {
         to: '/teacher/status',
         label: en.nav.systemStatus,
         icon: Activity,
+      },
+      {
+        to: '/account/sessions',
+        label: en.nav.staffSessions,
+        icon: History,
       },
     ],
     [activeOpenClass, waitingCount],

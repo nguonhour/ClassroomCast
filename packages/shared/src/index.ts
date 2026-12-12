@@ -26,15 +26,37 @@ export interface StaffLoginRequest {
   password: string;
 }
 
-export interface StaffLoginResponse extends StaffUser {
-  expiresAt: string;
+export interface StaffAuthMetadata {
+  accessExpiresAt: string;
+  sessionExpiresAt: string;
+  serverTime: string;
 }
+
+export type StaffSessionStatus = 'active' | 'expired' | 'revoked';
+
+export interface StaffSessionRecord {
+  id: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  revokedAt: string | null;
+  status: StaffSessionStatus;
+  isCurrent: boolean;
+}
+
+export type StaffProfileResponse = StaffUser & StaffAuthMetadata;
+
+export type StaffLoginResponse = StaffProfileResponse;
+
+export type StaffRefreshResponse = StaffAuthMetadata;
 
 export type AuthErrorCode =
   | 'INVALID_REQUEST'
   | 'INVALID_CREDENTIALS'
   | 'SESSION_EXPIRED'
-  | 'ACCESS_DENIED';
+  | 'ACCESS_DENIED'
+  | 'CURRENT_SESSION'
+  | 'SESSION_NOT_FOUND';
 
 export interface ApiErrorResponse {
   code?: string;

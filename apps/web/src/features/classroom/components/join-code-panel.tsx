@@ -15,7 +15,9 @@ export function buildJoinUrl(joinCode: string): string {
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
       : 'http://localhost:5173';
-  return `${origin}/join?code=${encodeURIComponent(joinCode)}`;
+  return joinCode
+    ? `${origin}/join?code=${encodeURIComponent(joinCode)}`
+    : `${origin}/join`;
 }
 
 export function buildShortJoinHost(): string {
@@ -96,10 +98,15 @@ export function JoinCodePanel({ classroom, onRotateCode }: JoinCodePanelProps) {
                 className="font-mono text-[40px] leading-none font-bold tracking-[0.06em] text-ink sm:text-[56px] md:text-[72px]"
                 data-testid="join-code-value"
               >
-                {classroom.joinCode}
+                {classroom.joinCode || en.classroom.detail.codeUnavailable}
               </span>
 
-              <Button onClick={handleCopy} size="sm" variant="secondary">
+              <Button
+                disabled={!classroom.joinCode}
+                onClick={handleCopy}
+                size="sm"
+                variant="secondary"
+              >
                 {copied ? (
                   <>
                     <Check
@@ -137,7 +144,8 @@ export function JoinCodePanel({ classroom, onRotateCode }: JoinCodePanelProps) {
           <p className="text-xs leading-relaxed text-ink-3">
             {en.classroom.detail.qrCaptionPrefix}{' '}
             <span className="font-mono text-ink-2">
-              {shortHost}?code={classroom.joinCode}
+              {shortHost}?code=
+              {classroom.joinCode || en.classroom.detail.codeUnavailable}
             </span>{' '}
             {en.classroom.detail.qrCaptionSuffix}
           </p>

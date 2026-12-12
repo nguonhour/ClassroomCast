@@ -140,7 +140,7 @@ export function ProjectorViewPage() {
               {en.classroom.projector.stepCode}
             </p>
             <p className="font-mono text-6xl leading-none font-bold tracking-[0.06em] text-saffron-light sm:text-[96px]">
-              {classroom.joinCode}
+              {classroom.joinCode || '—'}
             </p>
           </li>
 

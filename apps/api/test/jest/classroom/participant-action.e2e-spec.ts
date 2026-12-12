@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../../../src/app.module';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import { PrismaService } from '../../../src/prisma.service';
@@ -14,6 +15,7 @@ import { ClassroomFixtures } from './classroom-fixtures';
 describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL, T13.44, T13.45)', () => {
   let app: INestApplication<App>;
   let db: PrismaService;
+  let webOrigin: string;
   let fixtures: ClassroomFixtures;
   const staffIds: string[] = [];
   let teacher: { id: string; cookie: string };
@@ -50,6 +52,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
     }
     const response = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('Origin', webOrigin)
       .send({ username, password })
       .expect(200);
     const cookie = response
@@ -101,6 +104,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
       .post(
         `/api/sessions/${classroomSessionId}/participants/${participantId}/actions`,
       )
+      .set('Origin', webOrigin)
       .send(body as object);
     return cookie ? call.set('Cookie', cookie) : call;
   };
@@ -113,6 +117,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
     app.setGlobalPrefix('api');
     await app.init();
     db = app.get(PrismaService);
+    webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
     teacher = await signIn('TCH');
     otherTeacher = await signIn('TCH');

@@ -14,6 +14,7 @@ import {
   Post,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -35,6 +36,7 @@ import type {
 } from '@classroomcast/shared';
 import type { Response } from 'express';
 import { errorBody } from '../auth/staff-auth.openapi';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
 import {
   PENDING_COOKIE,
   SESSION_COOKIE,
@@ -105,6 +107,7 @@ function requireCredential(cookies: string | undefined): string {
  * TODO: join requests are not rate limited yet (05-api-design.md).
  */
 @ApiTags('Student admission')
+@UseGuards(RequestOriginGuard)
 @Controller('sessions')
 export class StudentAdmissionController {
   constructor(

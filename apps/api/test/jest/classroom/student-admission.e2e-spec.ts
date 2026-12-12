@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import type {
   AdmissionStatusResponse,
   JoinResponse,
@@ -21,6 +22,7 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
   let db: PrismaService;
   let fixtures: ClassroomFixtures;
   let teacherId: string;
+  let webOrigin: string;
 
   const server = () => app.getHttpServer();
 
@@ -50,6 +52,7 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
   ) => {
     const call = request(server())
       .post('/api/sessions/join')
+      .set('Origin', webOrigin)
       .send({ code, displayName, ...(requestKey ? { requestKey } : {}) });
     return cookie ? call.set('Cookie', cookie) : call;
   };
@@ -87,7 +90,7 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
   const exchange = (classroomSessionId: string, cookie?: string) => {
     const call = request(server()).post(
       `/api/sessions/${classroomSessionId}/participant-session`,
-    );
+    ).set('Origin', webOrigin);
     return cookie ? call.set('Cookie', cookie) : call;
   };
 
@@ -120,6 +123,7 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
     app.setGlobalPrefix('api');
     await app.init();
     db = app.get(PrismaService);
+    webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
     teacherId = await fixtures.createTeacher();
   });
@@ -133,6 +137,23 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
   });
 
   describe('pending credential (T13.46)', () => {
+    it('rejects cross-origin and missing-origin join submissions', async () => {
+      const classroom = await createClassroom();
+      const body = { code: classroom.code, displayName: 'Sokha Chan' };
+
+      await request(server())
+        .post('/api/sessions/join')
+        .set('Origin', 'https://other.invalid')
+        .send(body)
+        .expect(403, { code: 'ACCESS_DENIED' });
+      await request(server())
+        .post('/api/sessions/join')
+        .send(body)
+        .expect(403, { code: 'ACCESS_DENIED' });
+
+      await expect(rowsIn(classroom.id)).resolves.toHaveLength(0);
+    });
+
     it('saves a waiting student and gives the browser an HttpOnly credential', async () => {
       const classroom = await createClassroom();
 
@@ -219,6 +240,7 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
     ])('refuses a request with %s', async (_, body) => {
       const response = await request(server())
         .post('/api/sessions/join')
+        .set('Origin', webOrigin)
         .send(body as object)
         .expect(400);
       expect(response.body).toMatchObject({ code: 'INVALID_REQUEST' });
@@ -609,6 +631,7 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
 
         const response = await request(server())
           .post('/api/sessions/join')
+          .set('Origin', webOrigin)
           .send({ code: classroom.code, displayName: 'Dara Kim', requestKey })
           .expect(400);
 

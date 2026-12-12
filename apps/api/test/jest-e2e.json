@@ -3,6 +3,7 @@
   "rootDir": ".",
   "roots": ["<rootDir>/jest"],
   "testEnvironment": "node",
+  "setupFiles": ["<rootDir>/jest/setup-env.ts"],
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"

@@ -3,15 +3,15 @@ import { ConflictException } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RoomServiceClient, TokenVerifier } from 'livekit-server-sdk';
-import { JoinCodeService } from '../src/modules/classroom/join-code.service';
-import { BroadcastService } from '../src/modules/media/broadcast.service';
-import { LiveKitRoomService } from '../src/modules/media/livekit-room.service';
-import { LiveKitTokenService } from '../src/modules/media/livekit-token.service';
-import { MediaClosureService } from '../src/modules/media/media-closure.service';
-import { MediaTokenService } from '../src/modules/media/media-token.service';
-import { StudentStreamService } from '../src/modules/media/student-stream.service';
-import { PrismaService } from '../src/prisma.service';
-import { ClassroomFixtures } from './classroom-fixtures';
+import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { BroadcastService } from '../../../src/modules/media/broadcast.service';
+import { LiveKitRoomService } from '../../../src/modules/media/livekit-room.service';
+import { LiveKitTokenService } from '../../../src/modules/media/livekit-token.service';
+import { MediaClosureService } from '../../../src/modules/media/media-closure.service';
+import { MediaTokenService } from '../../../src/modules/media/media-token.service';
+import { StudentStreamService } from '../../../src/modules/media/student-stream.service';
+import { PrismaService } from '../../../src/prisma.service';
+import { ClassroomFixtures } from '../classroom/classroom-fixtures';
 
 function toHttpLiveKitUrl(rawUrl: string): string {
   const url = new URL(rawUrl);

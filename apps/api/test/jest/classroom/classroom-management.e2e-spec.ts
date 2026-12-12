@@ -1,0 +1,404 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { hash } from '@node-rs/argon2';
+import request from 'supertest';
+import type { App } from 'supertest/types';
+import { ConfigService } from '@nestjs/config';
+import type { ClassroomRecord } from '@classroomcast/shared';
+import { AppModule } from '../../../src/app.module';
+import { PrismaService } from '../../../src/prisma.service';
+import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { ClassroomCodeService } from '../../../src/modules/classroom/classroom-code.service';
+import { ClassroomFixtures } from './classroom-fixtures';
+
+describe('Teacher classroom management (T13.04–T13.08)', () => {
+  let app: INestApplication<App>;
+  let db: PrismaService;
+  let fixtures: ClassroomFixtures;
+  let webOrigin: string;
+  let owner: string, other: string, admin: string;
+  let ownerCredentials: { username: string; password: string } | undefined;
+  const ids: string[] = [];
+  const http = () => request(app.getHttpServer());
+
+  async function login(code: 'TCH' | 'NET') {
+    const id = await fixtures.createTeacher();
+    ids.push(id);
+    const password = randomUUID();
+    const user = await db.user.update({
+      where: { id },
+      data: { passwordHash: await hash(password) },
+    });
+    const role = await db.role.upsert({
+      where: { code },
+      update: {},
+      create: { code, name: code, status: 'ACTIVE' },
+    });
+    await db.userRole.create({
+      data: { userId: id, roleId: role.id, assignedBy: id },
+    });
+    const res = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send({ username: user.username, password })
+      .expect(200);
+    if (ids.length === 1) {
+      ownerCredentials = { username: user.username, password };
+    }
+    return res
+      .get('Set-Cookie')!
+      .find((c) => c.startsWith('staff_access='))!
+      .split(';')[0];
+  }
+  beforeAll(async () => {
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = mod.createNestApplication();
+    app.setGlobalPrefix('api');
+    await app.init();
+    db = app.get(PrismaService);
+    webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
+    fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
+    owner = await login('TCH');
+    other = await login('TCH');
+    admin = await login('NET');
+  });
+  afterAll(async () => {
+    try {
+      if (db) {
+        await db.authSessionToken.deleteMany({
+          where: { authSession: { userId: { in: ids } } },
+        });
+        await db.authSession.deleteMany({ where: { userId: { in: ids } } });
+        await db.userRole.deleteMany({ where: { userId: { in: ids } } });
+        await db.userScopeGrant.deleteMany({ where: { userId: { in: ids } } });
+        await fixtures.cleanup();
+      }
+    } finally {
+      await app?.close();
+    }
+  });
+  const input = async () => {
+    const scopeId = await fixtures.createScope();
+    await db.userScopeGrant.create({
+      data: { scopeId, userId: ids[0], grantedBy: ids[2] },
+    });
+    return {
+      title: 'Physics',
+      description: 'Room 2',
+      capacity: 20,
+      admissionMode: 'MANUAL',
+      scopeId,
+      policyProfileId: null,
+    };
+  };
+  const postPath = (path: string) => http().post(path).set('Origin', webOrigin);
+  const patchPath = (path: string) =>
+    http().patch(path).set('Origin', webOrigin);
+  const deletePath = (path: string) =>
+    http().delete(path).set('Origin', webOrigin);
+  const post = (body: object) =>
+    postPath('/api/sessions').set('Cookie', owner).send(body);
+  it('creates, lists, reads, edits and cancels an owned class, and releases its scope', async () => {
+    const data = await input();
+    const options = await http()
+      .get('/api/scopes')
+      .set('Cookie', owner)
+      .expect(200);
+    expect(options.body).toContainEqual(
+      expect.objectContaining({ id: data.scopeId }),
+    );
+    await http().get('/api/policy-profiles').set('Cookie', owner).expect(200);
+    const res = await post(data).expect(201);
+    const created = res.body as ClassroomRecord & { joinUrl: string };
+    expect(created).toMatchObject({
+      ...data,
+      classroomState: 'CREATED',
+      participants: [],
+    });
+    expect(new URL(created.joinUrl).searchParams.get('code')).toBe(
+      created.joinCode,
+    );
+    const codes = app.get(ClassroomCodeService);
+    expect(await codes.findByCode(created.joinCode)).toMatchObject({
+      status: 'found',
+      classroomSessionId: created.id,
+    });
+    const path = '/api/sessions/' + created.id;
+    const occupied = await http()
+      .get('/api/scopes')
+      .set('Cookie', owner)
+      .expect(200);
+    expect(occupied.body).not.toContainEqual(
+      expect.objectContaining({ id: data.scopeId }),
+    );
+    await post(data).expect(409);
+    const list = await http()
+      .get('/api/sessions')
+      .set('Cookie', owner)
+      .expect(200);
+    expect(list.body).toContainEqual(
+      expect.objectContaining({ id: created.id, joinCode: '' }),
+    );
+    const detail = await http().get(path).set('Cookie', owner).expect(200);
+    expect(detail.body).not.toHaveProperty('joinCodeHash');
+    const changed = await patchPath(path)
+      .set('Cookie', owner)
+      .send({ title: 'Physics lab', capacity: 12 })
+      .expect(200);
+    expect(changed.body).toMatchObject({ title: 'Physics lab', capacity: 12 });
+    await deletePath(path).set('Cookie', owner).expect(204);
+    expect(await codes.findByCode(created.joinCode)).toEqual({
+      status: 'closed',
+    });
+    await patchPath(path)
+      .set('Cookie', owner)
+      .send({ capacity: 5 })
+      .expect(409);
+    await post(data).expect(201);
+  });
+
+  it('renews during a broadcast and reauthenticates into the same owned classroom without creating another', async () => {
+    const data = await input();
+    const created = (await post(data).expect(201)).body as ClassroomRecord;
+    if (!ownerCredentials)
+      throw new Error('Expected the owner login fixture to be initialized.');
+    const startedAt = new Date();
+    await db.classroomSession.update({
+      where: { id: created.id },
+      data: { classroomState: 'OPEN', openedAt: startedAt },
+    });
+    const broadcast = await db.broadcastSession.create({
+      data: {
+        classroomSessionId: created.id,
+        sfuRoomReference: `classroom-${created.id}`,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt,
+      },
+    });
+    const freshLogin = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(200);
+    const refreshCookie = freshLogin
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_refresh='))!
+      .split(';')[0];
+    const session = await db.authSession.findFirstOrThrow({
+      where: { userId: ids[0] },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const renewed = await postPath('/api/auth/refresh')
+      .set('Cookie', refreshCookie)
+      .expect(200);
+    const renewedAccess = renewed
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_access='))!
+      .split(';')[0];
+    await postPath(`/api/sessions/${created.id}/media-token`)
+      .set('Cookie', renewedAccess)
+      .expect(200);
+    expect(
+      await db.broadcastSession.findUniqueOrThrow({
+        where: { id: broadcast.id },
+      }),
+    ).toMatchObject({ broadcastState: 'BROADCASTING', endedAt: null });
+
+    await db.authSession.update({
+      where: { id: session.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await http()
+      .get(`/api/sessions/${created.id}`)
+      .set('Cookie', renewedAccess)
+      .expect(401, { code: 'SESSION_EXPIRED' });
+
+    const classesBeforeReauthentication = await db.classroomSession.count({
+      where: { teacherId: ids[0] },
+    });
+    const teacherRole = await db.role.findUniqueOrThrow({
+      where: { code: 'TCH' },
+    });
+    const assignment = await db.userRole.findFirstOrThrow({
+      where: { userId: ids[0], roleId: teacherRole.id, revokedAt: null },
+    });
+    await db.userRole.update({
+      where: { id: assignment.id },
+      data: { revokedAt: new Date(), revokedBy: ids[2] },
+    });
+    const withoutRole = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(200);
+    expect(withoutRole.body.roles).toEqual([]);
+    const withoutRoleAccess = withoutRole
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_access='))!
+      .split(';')[0];
+    await http()
+      .get(`/api/sessions/${created.id}`)
+      .set('Cookie', withoutRoleAccess)
+      .expect(403, { code: 'ACCESS_DENIED' });
+
+    await db.user.update({
+      where: { id: ids[0] },
+      data: { accountStatus: 'DISABLED' },
+    });
+    await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(401, { code: 'INVALID_CREDENTIALS' });
+    await db.user.update({
+      where: { id: ids[0] },
+      data: { accountStatus: 'ACTIVE' },
+    });
+    await db.userRole.update({
+      where: { id: assignment.id },
+      data: { revokedAt: null, revokedBy: null },
+    });
+
+    const signedIn = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(200);
+    const newAccess = signedIn
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_access='))!
+      .split(';')[0];
+    const recovered = await http()
+      .get(`/api/sessions/${created.id}`)
+      .set('Cookie', newAccess)
+      .expect(200);
+
+    expect(recovered.body).toMatchObject({ id: created.id, title: 'Physics' });
+    expect(
+      await db.classroomSession.count({ where: { teacherId: ids[0] } }),
+    ).toBe(classesBeforeReauthentication);
+    expect(
+      await db.broadcastSession.findUniqueOrThrow({
+        where: { id: broadcast.id },
+      }),
+    ).toMatchObject({ broadcastState: 'BROADCASTING', endedAt: null });
+  });
+  it('requires an active scope and a current grant for listing and creation', async () => {
+    const data = await input();
+    const unavailable = async (cookie: string) => {
+      const result = await http()
+        .get('/api/scopes')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(result.body).not.toContainEqual(
+        expect.objectContaining({ id: data.scopeId }),
+      );
+      await postPath('/api/sessions')
+        .set('Cookie', cookie)
+        .send(data)
+        .expect(400);
+    };
+    await unavailable(other);
+    await db.enforcementScope.update({
+      where: { id: data.scopeId },
+      data: { status: 'INACTIVE' },
+    });
+    await unavailable(owner);
+    await db.enforcementScope.update({
+      where: { id: data.scopeId },
+      data: { status: 'ACTIVE' },
+    });
+    await db.userScopeGrant.updateMany({
+      where: { scopeId: data.scopeId, userId: ids[0] },
+      data: { revokedAt: new Date(), revokedBy: ids[2] },
+    });
+    await unavailable(owner);
+  });
+  it('protects ownership, rejects forged fields and invalid input, and enforces role and origin', async () => {
+    const data = await input();
+    await postPath('/api/sessions').send(data).expect(401);
+    await postPath('/api/sessions').set('Cookie', admin).send(data).expect(403);
+    await postPath('/api/sessions')
+      .set('Cookie', owner)
+      .set('Origin', 'https://other.invalid')
+      .send(data)
+      .expect(403);
+    await http()
+      .post('/api/sessions')
+      .set('Cookie', owner)
+      .send(data)
+      .expect(403);
+    await post({ ...data, teacherId: ids[1] }).expect(400);
+    await post({ ...data, capacity: 151 }).expect(400);
+    await post({ ...data, title: ' ' }).expect(400);
+    await post({ ...data, scopeId: randomUUID() }).expect(400);
+    const res = await post(data).expect(201);
+    const { id } = res.body as ClassroomRecord;
+    const path = '/api/sessions/' + id;
+    await http().get('/api/sessions').set('Cookie', other).expect(200, []);
+    await http().get(path).set('Cookie', other).expect(404);
+    await patchPath(path)
+      .set('Cookie', other)
+      .send({ capacity: 2 })
+      .expect(404);
+    await deletePath(path).set('Cookie', other).expect(404);
+    await patchPath(path)
+      .set('Cookie', owner)
+      .send({ classroomState: 'OPEN' })
+      .expect(400);
+    await patchPath(path).set('Cookie', owner).send({}).expect(400);
+  });
+  it('keeps admitted seats and prevents profile changes and cancellation after start', async () => {
+    const res = await post(await input()).expect(201);
+    const { id } = res.body as ClassroomRecord;
+    await db.classroomSession.update({
+      where: { id },
+      data: { classroomState: 'OPEN', openedAt: new Date() },
+    });
+    for (let i = 0; i < 2; i++)
+      await fixtures.createParticipant({
+        classroomSessionId: id,
+        identityReference: randomUUID(),
+        admissionState: 'ADMITTED',
+        requestedAt: new Date(),
+      });
+    const path = '/api/sessions/' + id;
+    await patchPath(path)
+      .set('Cookie', owner)
+      .send({ capacity: 1 })
+      .expect(409);
+    await patchPath(path)
+      .set('Cookie', owner)
+      .send({ capacity: 2, policyProfileId: null })
+      .expect(200);
+    await patchPath(path)
+      .set('Cookie', owner)
+      .send({ policyProfileId: randomUUID() })
+      .expect(409);
+    await deletePath(path).set('Cookie', owner).expect(409);
+  });
+  it('requires an active broadcast to stop before cancelling a created class', async () => {
+    const res = await post(await input()).expect(201);
+    const { id } = res.body as ClassroomRecord;
+    const media = await db.broadcastSession.create({
+      data: {
+        classroomSessionId: id,
+        sfuRoomReference: id,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+      },
+    });
+    try {
+      await deletePath('/api/sessions/' + id)
+        .set('Cookie', owner)
+        .expect(409);
+    } finally {
+      await db.broadcastSession.delete({ where: { id: media.id } });
+    }
+  });
+});

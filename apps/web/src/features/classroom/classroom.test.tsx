@@ -24,6 +24,15 @@ const TEACHER_USER: StaffUser = {
   roles: ['TCH'],
 };
 
+function staffAuthMetadata() {
+  const now = Date.now();
+  return {
+    accessExpiresAt: new Date(now + 15 * 60_000).toISOString(),
+    sessionExpiresAt: new Date(now + 8 * 60 * 60_000).toISOString(),
+    serverTime: new Date(now).toISOString(),
+  };
+}
+
 const SAMPLE_SCOPES: EnforcementScopeOption[] = [
   {
     id: 'scope-kit-a',
@@ -101,7 +110,8 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
   it('shows honest API-not-ready state on dashboard when classroom list endpoint returns 404 (no fake data)', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/auth/me')) return jsonResponse(TEACHER_USER);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
       if (url.endsWith('/health')) {
         return jsonResponse({
           status: 'ok',
@@ -157,7 +167,8 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
 
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/auth/me')) return jsonResponse(TEACHER_USER);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
       if (url.endsWith('/health')) {
         return jsonResponse({
           status: 'ok',
@@ -196,7 +207,8 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
 
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.endsWith('/auth/me')) return jsonResponse(TEACHER_USER);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
       if (url.endsWith('/sessions') && init?.method === 'POST') {
         capturedBody = JSON.parse(String(init.body));
         return jsonResponse(created, 201);
@@ -256,7 +268,8 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
 
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.endsWith('/auth/me')) return jsonResponse(TEACHER_USER);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
       if (url.endsWith('/sessions')) return jsonResponse([current]);
       if (url.endsWith('/scopes')) return jsonResponse(SAMPLE_SCOPES);
       if (url.endsWith('/policy-profiles'))
@@ -344,7 +357,8 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
 
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.endsWith('/auth/me')) return jsonResponse(TEACHER_USER);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
       if (url.endsWith('/health')) {
         return jsonResponse({
           status: 'ok',
@@ -430,7 +444,8 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
 
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.endsWith('/auth/me')) return jsonResponse(TEACHER_USER);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
       if (url.endsWith('/sessions')) return jsonResponse([initialClass]);
       if (url.endsWith('/scopes')) return jsonResponse(SAMPLE_SCOPES);
       if (url.endsWith('/policy-profiles'))

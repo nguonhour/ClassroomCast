@@ -51,5 +51,8 @@ export function canAccessPath(
   if (pathname === '/portal') {
     return getStaffRoles(roles).length > 0;
   }
+  if (pathname === '/account/sessions') {
+    return true;
+  }
   return false;
 }

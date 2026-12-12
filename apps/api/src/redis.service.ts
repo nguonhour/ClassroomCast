@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient } from 'redis';
 
@@ -19,8 +20,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         port: config.getOrThrow<number>('REDIS_PORT'),
       },
     });
-    this.client.on('error', (error: Error) => {
-      this.logger.error(`Redis client error: ${error.message}`);
+    this.client.on('error', () => {
+      this.logger.error(
+        JSON.stringify({ event: 'infrastructure.redis.connection_error' }),
+      );
     });
   }
 
@@ -37,21 +40,55 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   // Reserve an attempt before password verification, across all API instances.
   async loginRetryAfter(
     ip: string,
-    limit: number,
-    seconds: number,
+    usernameKey: string,
+    ipLimit: number,
+    ipWindowSeconds: number,
+    usernameLimit: number,
+    usernameWindowSeconds: number,
   ): Promise<number> {
-    const delay = await this.client.eval(
-      `local count = redis.call('INCR', KEYS[1])
-       if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end
-       if count > tonumber(ARGV[1]) then return math.max(1, math.ceil(redis.call('PTTL', KEYS[1]) / 1000)) end
-       return 0`,
-      {
-        keys: [`classroomcast:staff-login:${ip}`],
-        arguments: [String(limit), String(seconds)],
-      },
-    );
-    if (typeof delay !== 'number')
-      throw new Error('Unexpected Redis login limit response');
+    let delay: unknown;
+    try {
+      delay = await this.client.eval(
+        `local function retry_after(key, limit, window)
+           local count = redis.call('INCR', key)
+           if count == 1 then redis.call('EXPIRE', key, window) end
+           if count > tonumber(limit) then
+             return math.max(1, math.ceil(redis.call('PTTL', key) / 1000))
+           end
+           return 0
+         end
+         local ip_delay = retry_after(KEYS[1], ARGV[1], ARGV[2])
+         local username_delay = retry_after(KEYS[2], ARGV[3], ARGV[4])
+         return math.max(ip_delay, username_delay)`,
+        {
+          keys: [
+            `classroomcast:staff-login:ip:${ip}`,
+            `classroomcast:staff-login:username:${usernameKey}`,
+          ],
+          arguments: [
+            String(ipLimit),
+            String(ipWindowSeconds),
+            String(usernameLimit),
+            String(usernameWindowSeconds),
+          ],
+        },
+      );
+    } catch {
+      this.logger.error(
+        JSON.stringify({ event: 'auth.login.rate_limit_unavailable' }),
+      );
+      throw new ServiceUnavailableException({
+        code: 'AUTH_SERVICE_UNAVAILABLE',
+      });
+    }
+    if (typeof delay !== 'number') {
+      this.logger.error(
+        JSON.stringify({ event: 'auth.login.rate_limit_unavailable' }),
+      );
+      throw new ServiceUnavailableException({
+        code: 'AUTH_SERVICE_UNAVAILABLE',
+      });
+    }
     return delay;
   }
 

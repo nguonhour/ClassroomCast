@@ -10,6 +10,33 @@ From the project root, run `pnpm install` and `pnpm exec playwright install --on
 
 Run `pnpm test:e2e`. Playwright starts and stops Vite on localhost:4173 and the API on localhost:4200. The test creates a temporary staff account and uses the web API client from a real Chromium page to sign in, read the profile, sign out, and confirm that profile access is denied. Teardown removes the account and its session records. The test covers browser cookie behavior; the login form can be exercised once it is implemented.
 
+## Classroom Management Playwright API tests
+
+From the project root, use the local development or test PostgreSQL database and Redis configured for the API. Run the project setup, Prisma generation, migrations and development seed first. The fixture requires an active `TCH` role. Port 4210 must be free. The suite starts its own Nest instance with development Swagger enabled and temporary signing keys. It uses Playwright's HTTP request context, so these tests can run without Vite or a browser installation.
+
+```sh
+pnpm test:api
+pnpm exec playwright show-report playwright-report/classroom-api
+```
+
+The HTML report is generated locally at `playwright-report/classroom-api/index.html`. Each test provisions two teachers, one granted test scope, an active profile with a version, and a second profile without a version. Teardown removes the fixture users, sessions, classrooms, scope, profiles and versions. The QA run does not provision a permanent profile for manual Swagger sessions.
+
+### Verification on 12 December 2026
+
+**9 passed, 0 failed, 0 skipped** against the local Nest API with PostgreSQL and Redis. The suite is in [classroom-management.spec.ts](../../tests/api/classroom-management.spec.ts).
+
+| Swagger step | Verified through HTTP |
+| --- | --- |
+| 1. Authentication | Valid teacher profile and role, protected access and refresh cookies, invalid password, anonymous access denied. |
+| 2. Options | The owner can list the granted scope. Another teacher cannot list or use it. The versioned profile appears and the versionless profile is excluded. |
+| 3. Create | Creation returns 201 both with and without a profile. A fresh GET confirms the initial states and profile selection. Capacities 1 and 150 succeed. Capacities 0 and 151 and unknown or unversioned profiles are rejected without creating a classroom. |
+| 4. List | The owner sees the classroom without the raw join code or its hash. A second teacher sees an empty list. |
+| 5. Details | The owner can read details. A missing ID and a different teacher's classroom produce the same 404. Anonymous access returns 401, and the second teacher cannot edit or cancel the classroom. |
+| 6. Edit | The five documented editable fields persist across a fresh GET. A PATCH containing `scopeId`, an invalid capacity, or an empty body returns 400. |
+| 7. Cancel | DELETE returns 204 with an empty body. A fresh GET shows ENDED and its timestamp. A guest using the original code gets 409 CLASS_ENDED, the classroom has zero participants, and its scope becomes available again. |
+
+**Findings and limits.** Swagger previously omitted `additionalProperties: false` from the PATCH request schema even though the API rejected unknown fields. The schema now states the runtime rule and is checked by the suite. The temporary versioned profile resolves the automated test-data blocker. Selecting a profile at creation does not apply a network policy. Adapter enforcement, per-scope policy approval, and restoration require separate verification. The join URL matched the configured non-loopback web origin and original join code. Opening that URL from a second device on the deployed LAN still requires a reachable host, DNS or IP configuration, and a device test.
+
 ## Recommended reading order
 
 - [Testing strategy](testing-strategy.md)

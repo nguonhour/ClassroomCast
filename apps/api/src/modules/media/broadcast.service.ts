@@ -359,6 +359,13 @@ export class BroadcastService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      if (action === 'START_BROADCAST') {
+        const [active] = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM classroom_sessions
+          WHERE id = ${classroom.id}::uuid AND classroom_state IN ('CREATED', 'OPEN') FOR UPDATE`;
+        if (!active)
+          throw new ConflictException('Classroom is closed to broadcasting');
+      }
       const activeBroadcast = await tx.broadcastSession.findFirst({
         where: {
           classroomSessionId: classroom.id,

@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router';
 import { AccessDeniedPage } from '@/features/auth/access-denied-page';
+import { SessionManagementPage } from '@/features/auth/session-management-page';
 import { LoginPage } from '@/features/auth/login-page';
 import { PortalSelectPage } from '@/features/auth/portal-select-page';
 import { ProtectedRoute } from '@/features/auth/protected-route';
@@ -33,6 +34,7 @@ export function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<PortalSelectPage />} path="/portal" />
         <Route element={<AccessDeniedPage />} path="/access-denied" />
+        <Route element={<SessionManagementPage />} path="/account/sessions" />
       </Route>
 
       {/* Teacher portal (TCH) */}

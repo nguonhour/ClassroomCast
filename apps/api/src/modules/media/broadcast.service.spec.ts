@@ -19,6 +19,7 @@ const NOW = new Date('2026-12-09T08:00:00.000Z');
 
 describe('BroadcastService', () => {
   let tx: {
+    $queryRaw: jest.Mock;
     broadcastSession: {
       findFirst: jest.Mock;
       create: jest.Mock;
@@ -41,6 +42,7 @@ describe('BroadcastService', () => {
 
   beforeEach(() => {
     tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: CLASSROOM_ID }]),
       broadcastSession: {
         findFirst: jest.fn(),
         create: jest.fn(),
