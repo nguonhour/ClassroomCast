@@ -14,6 +14,7 @@ import { StaffAuthGuard } from './modules/auth/staff-auth.guard';
 import { RequestOriginGuard } from './modules/auth/request-origin.guard';
 import { StaffCredentialsService } from './modules/auth/staff-credentials.service';
 import { StaffSessionsService } from './modules/auth/staff-sessions.service';
+import { StaffSessionCleanupService } from './modules/auth/staff-session-cleanup.service';
 import { AdmissionApprovalService } from './modules/classroom/admission-approval.service';
 import { ClassroomCodeService } from './modules/classroom/classroom-code.service';
 import { JoinCodeService } from './modules/classroom/join-code.service';
@@ -41,6 +42,15 @@ import { StudentStreamService } from './modules/media/student-stream.service';
 import { TeacherSessionGuard } from './modules/media/teacher-session.guard';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
+import { SecurityEventsService } from './security-events.service';
+import {
+  STAFF_JWT_AUDIENCE,
+  STAFF_JWT_ISSUER,
+} from './modules/auth/jwt-security';
+import {
+  securityConfigurationErrors,
+  type ProductionSecuritySettings,
+} from './config/production-security';
 
 import { StaffAuthController } from './modules/auth/staff-auth.controller';
 
@@ -53,13 +63,13 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .valid('development', 'test', 'production')
           .default('development'),
         PORT: Joi.number().port().default(4000),
-        WEB_ORIGIN: Joi.string().uri().default('http://localhost:5173'),
+        WEB_ORIGIN: Joi.string().uri().required(),
         DATABASE_URL: Joi.string().required(),
         LIVEKIT_URL: Joi.string()
           .uri({ scheme: ['http', 'https', 'ws', 'wss'] })
           .required(),
         LIVEKIT_API_KEY: Joi.string().required(),
-        LIVEKIT_API_SECRET: Joi.string().required(),
+        LIVEKIT_API_SECRET: Joi.string().min(32).required(),
         LIVEKIT_PUBLISH_TOKEN_TTL_SECONDS: Joi.number()
           .integer()
           .min(60)
@@ -70,11 +80,22 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .min(60)
           .max(3600)
           .default(300),
-        STAFF_LOGIN_MAX_ATTEMPTS: Joi.number().integer().positive().default(30),
+        STAFF_LOGIN_MAX_ATTEMPTS: Joi.number()
+          .integer()
+          .positive()
+          .default(120),
         STAFF_LOGIN_WINDOW_SECONDS: Joi.number()
           .integer()
           .positive()
           .default(60),
+        STAFF_LOGIN_USERNAME_MAX_ATTEMPTS: Joi.number()
+          .integer()
+          .positive()
+          .default(10),
+        STAFF_LOGIN_USERNAME_WINDOW_SECONDS: Joi.number()
+          .integer()
+          .positive()
+          .default(300),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
@@ -84,12 +105,24 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .min(1)
           .max(1440)
           .default(120),
-      }),
+      })
+        .custom((settings: ProductionSecuritySettings, helpers) => {
+          const errors = securityConfigurationErrors(settings);
+          return errors.length
+            ? helpers.error('any.custom', { errors: errors.join(' ') })
+            : settings;
+        })
+        .messages({ 'any.custom': '{{#errors}}' }),
     }),
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('STAFF_JWT_SECRET'),
+        signOptions: {
+          algorithm: 'HS256' as const,
+          issuer: STAFF_JWT_ISSUER,
+          audience: STAFF_JWT_AUDIENCE,
+        },
       }),
     }),
   ],
@@ -112,6 +145,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     RequestOriginGuard,
     StaffRoleGuard,
     StaffCredentialsService,
+    StaffSessionCleanupService,
     StaffSessionsService,
     ClassroomCodeService,
     ClassroomManagementService,
@@ -126,6 +160,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     PendingRequestService,
     PrismaService,
     RedisService,
+    SecurityEventsService,
     SeatAllocationService,
     StudentAdmissionService,
     StudentJoinService,

@@ -19,6 +19,7 @@ import {
   AdmittedParticipantGuard,
   type RequestWithParticipant,
 } from './admitted-participant.guard';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
 import { StudentStreamService } from './student-stream.service';
 
 /**
@@ -31,6 +32,7 @@ import { StudentStreamService } from './student-stream.service';
  * - `GET  /api/sessions/:id/stream/status`
  */
 @Controller('sessions')
+@UseGuards(RequestOriginGuard)
 export class StudentStreamController {
   constructor(private readonly studentStreams: StudentStreamService) {}
 

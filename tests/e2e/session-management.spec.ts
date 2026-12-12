@@ -1,0 +1,334 @@
+import { expect, test, type Page } from '@playwright/test';
+import { withBrowserStaff } from '../../apps/api/test/fixtures/browser-staff.mjs';
+
+const AUTH_METADATA_KEY = 'classroomcast.staff.auth-metadata';
+type BrowserStaffDatabase = Parameters<
+  Parameters<typeof withBrowserStaff>[0]
+>[1];
+
+async function signInThroughForm(
+  page: Page,
+  account: { username: string; password: string },
+) {
+  await page.goto('/login');
+  await page.getByLabel('Username or email').fill(account.username);
+  await page.getByLabel('Password', { exact: true }).fill(account.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
+async function synchronizeSessionMetadata(page: Page): Promise<void> {
+  const metadata = await page.evaluate(async () => {
+    const modulePath = '/src/shared/lib/api-client.ts';
+    const { apiFetch } = (await import(
+      modulePath
+    )) as typeof import('../../apps/web/src/shared/lib/api-client.js');
+    const response = await apiFetch('/auth/me');
+    if (!response.ok) {
+      throw new Error(`Profile request failed with ${response.status}.`);
+    }
+    const profile = (await response.json()) as {
+      accessExpiresAt: string;
+      sessionExpiresAt: string;
+      serverTime: string;
+    };
+    return {
+      accessExpiresAt: profile.accessExpiresAt,
+      sessionExpiresAt: profile.sessionExpiresAt,
+      serverTime: profile.serverTime,
+    };
+  });
+  await page.evaluate(
+    ({ key, metadata }) => {
+      const current = localStorage.getItem(key);
+      if (!current) throw new Error('Expected staff expiry metadata.');
+      const snapshot = JSON.parse(current) as {
+        metadata: typeof metadata;
+        revision: string;
+        receivedAt: number;
+      };
+      snapshot.metadata = metadata;
+      snapshot.revision = `phase5:${Date.now()}`;
+      snapshot.receivedAt = Date.now();
+      const next = JSON.stringify(snapshot);
+      localStorage.setItem(key, next);
+      window.dispatchEvent(
+        new StorageEvent('storage', { key, newValue: next }),
+      );
+    },
+    { key: AUTH_METADATA_KEY, metadata },
+  );
+}
+
+async function createClassroom(
+  page: Page,
+  scopeId: string,
+): Promise<{ id: string }> {
+  return page.evaluate(async (scopeId) => {
+    const modulePath = '/src/shared/lib/api-client.ts';
+    const { staffApiFetch } = (await import(
+      modulePath
+    )) as typeof import('../../apps/web/src/shared/lib/api-client.js');
+    const response = await staffApiFetch('/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Recovered classroom',
+        capacity: 24,
+        admissionMode: 'MANUAL',
+        scopeId,
+        policyProfileId: null,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`Classroom creation failed with ${response.status}.`);
+    }
+    return response.json() as Promise<{ id: string }>;
+  }, scopeId);
+}
+
+async function prepareTeacherAndScope(
+  db: BrowserStaffDatabase,
+  username: string,
+): Promise<{ userId: string; scopeId: string }> {
+  const user = await db.user.findUniqueOrThrow({ where: { username } });
+  const role = await db.role.upsert({
+    where: { code: 'TCH' },
+    update: {},
+    create: { code: 'TCH', name: 'Teacher', status: 'ACTIVE' },
+  });
+  await db.userRole.create({
+    data: { userId: user.id, roleId: role.id, assignedBy: user.id },
+  });
+  const scope = await db.enforcementScope.create({
+    data: {
+      name: `phase5-${user.id}`,
+      adapterType: 'TEST',
+      networkSelector: 'phase5-e2e',
+      status: 'ACTIVE',
+    },
+  });
+  await db.userScopeGrant.create({
+    data: { userId: user.id, scopeId: scope.id, grantedBy: user.id },
+  });
+  return { userId: user.id, scopeId: scope.id };
+}
+
+async function cleanupTeacherData(
+  db: BrowserStaffDatabase,
+  userId: string,
+  scopeId: string,
+  classroomId?: string,
+): Promise<void> {
+  if (classroomId) {
+    await db.broadcastSession.deleteMany({
+      where: { classroomSessionId: classroomId },
+    });
+    await db.classroomSession.deleteMany({ where: { id: classroomId } });
+  }
+  await db.userScopeGrant.deleteMany({ where: { userId, scopeId } });
+  await db.enforcementScope.delete({ where: { id: scopeId } });
+}
+
+test('session management revokes another active session and confirms the current one', async ({
+  page,
+}) => {
+  await withBrowserStaff(async (account, db) => {
+    await signInThroughForm(page, account);
+    await expect(page).toHaveURL(/\/access-denied$/);
+    await page.goto('/account/sessions');
+    await expect(
+      page.getByRole('heading', { name: 'Staff sessions' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'This session' }),
+    ).toBeVisible();
+
+    const user = await db.user.findUniqueOrThrow({
+      where: { username: account.username },
+    });
+    const first = await db.authSession.findFirstOrThrow({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const secondLogin = await page.evaluate(async (credentials) => {
+      const modulePath = '/src/features/auth/auth-api.ts';
+      const { loginStaff } = (await import(
+        modulePath
+      )) as typeof import('../../apps/web/src/features/auth/auth-api.js');
+      return loginStaff(credentials);
+    }, account);
+    expect(secondLogin.status).toBe('ok');
+    await page.reload();
+
+    await expect
+      .poll(async () =>
+        db.authSession.count({ where: { userId: user.id, revokedAt: null } }),
+      )
+      .toBeGreaterThanOrEqual(2);
+    await expect(
+      page.getByRole('button', { name: 'Revoke session' }),
+    ).toBeVisible();
+    expect(await page.getByText(first.id, { exact: true }).count()).toBe(0);
+
+    const revokeResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        response.url().includes('/api/auth/sessions/'),
+    );
+    await page.getByRole('button', { name: 'Revoke session' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Revoke session' }).click();
+    expect((await revokeResponse).status()).toBe(204);
+
+    await expect(page.getByRole('heading', { name: 'Revoked' })).toBeVisible();
+    const oldSession = await db.authSession.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(oldSession.revokedAt).not.toBeNull();
+  });
+});
+
+test('warning syncs across tabs and reauthentication returns to the existing classroom', async ({
+  page,
+  context,
+}) => {
+  await withBrowserStaff(async (account, db) => {
+    const { userId, scopeId } = await prepareTeacherAndScope(
+      db,
+      account.username,
+    );
+    let classroomId: string | undefined;
+    let second: Page | undefined;
+    try {
+      await signInThroughForm(page, account);
+      await expect(page).toHaveURL(/\/teacher$/);
+      const classroom = await createClassroom(page, scopeId);
+      classroomId = classroom.id;
+      const startedAt = new Date();
+      await db.classroomSession.update({
+        where: { id: classroom.id },
+        data: { classroomState: 'OPEN', openedAt: startedAt },
+      });
+      const broadcast = await db.broadcastSession.create({
+        data: {
+          classroomSessionId: classroom.id,
+          sfuRoomReference: `classroom-${classroom.id}`,
+          broadcastState: 'BROADCASTING',
+          publicationVersion: 1,
+          startedAt,
+        },
+      });
+      await page.goto(`/teacher/classes/${classroom.id}`);
+      await expect(
+        page.getByRole('heading', { name: 'Recovered classroom' }),
+      ).toBeVisible();
+
+      const session = await db.authSession.findFirstOrThrow({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+      });
+      await page.clock.install();
+      const deadline = new Date(Date.now() + 4 * 60_000 + 55_000);
+      await db.authSession.update({
+        where: { id: session.id },
+        data: { expiresAt: deadline },
+      });
+      await synchronizeSessionMetadata(page);
+
+      second = await context.newPage();
+      await second.goto(`/teacher/classes/${classroom.id}`);
+      await expect(
+        page.getByRole('region', { name: 'Your sign-in is ending soon' }),
+      ).toBeVisible();
+      await expect(
+        second.getByRole('region', { name: 'Your sign-in is ending soon' }),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: 'Sign in again' }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      await page.getByLabel('Username or email').fill(account.username);
+      await page.getByLabel('Password', { exact: true }).fill(account.password);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+      await page.waitForURL(`**/teacher/classes/${classroom.id}`);
+      await expect(
+        page.getByRole('heading', { name: 'Recovered classroom' }),
+      ).toBeVisible();
+      await expect(
+        second.getByRole('region', { name: 'Your sign-in is ending soon' }),
+      ).toBeHidden();
+      expect(
+        await db.classroomSession.count({ where: { teacherId: userId } }),
+      ).toBe(1);
+      expect(
+        await db.broadcastSession.findUniqueOrThrow({
+          where: { id: broadcast.id },
+        }),
+      ).toMatchObject({ broadcastState: 'BROADCASTING', endedAt: null });
+    } finally {
+      await second?.close();
+      await cleanupTeacherData(db, userId, scopeId, classroomId);
+    }
+  });
+});
+
+test('absolute session expiry synchronizes after simulated browser sleep and focus recovery', async ({
+  page,
+  context,
+}) => {
+  await withBrowserStaff(async (account, db) => {
+    await signInThroughForm(page, account);
+    await expect(page).toHaveURL(/\/access-denied$/);
+    await page.goto('/account/sessions');
+    await expect(
+      page.getByRole('heading', { name: 'Staff sessions' }),
+    ).toBeVisible();
+    const user = await db.user.findUniqueOrThrow({
+      where: { username: account.username },
+    });
+    const session = await db.authSession.findFirstOrThrow({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    await page.clock.install();
+    const deadline = new Date(Date.now() + 15_000);
+    await db.authSession.update({
+      where: { id: session.id },
+      data: { expiresAt: deadline },
+    });
+    await synchronizeSessionMetadata(page);
+    const second = await context.newPage();
+    await second.goto('/account/sessions');
+    await expect(
+      page.getByRole('region', { name: 'Your sign-in is ending soon' }),
+    ).toBeVisible();
+    await expect(
+      second.getByRole('region', { name: 'Your sign-in is ending soon' }),
+    ).toBeVisible();
+
+    await page.clock.fastForward(16_000);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('pageshow'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText('Your session ended.')).toBeVisible();
+    await expect(second).toHaveURL(/\/login$/);
+
+    await db.authSession.update({
+      where: { id: session.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await page.getByLabel('Username or email').fill(account.username);
+    await page.getByLabel('Password', { exact: true }).fill(account.password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL('**/account/sessions');
+    await expect(
+      page.getByRole('heading', { name: 'Staff sessions' }),
+    ).toBeVisible();
+    await second.close();
+  });
+});

@@ -87,6 +87,9 @@ export class ClassroomFixtures {
     await this.prisma.participant.deleteMany({
       where: { classroomSession: { teacherId } },
     });
+    await this.prisma.broadcastSession.deleteMany({
+      where: { classroomSession: { teacherId } },
+    });
     await this.prisma.classroomSession.deleteMany({ where: { teacherId } });
     await this.prisma.enforcementScope.deleteMany({
       where: { id: { in: this.scopeIds } },

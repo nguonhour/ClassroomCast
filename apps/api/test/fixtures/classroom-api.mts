@@ -94,6 +94,7 @@ export async function classroomFixture() {
     }
   }
   return {
+    db,
     owner,
     other,
     scopeId,

@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../../../src/app.module';
 import { PrismaService } from '../../../src/prisma.service';
+import { ConfigService } from '@nestjs/config';
 
 /**
  * T12.17: a staff session lives in PostgreSQL, not in the API process. It
@@ -16,6 +17,7 @@ import { PrismaService } from '../../../src/prisma.service';
 describe('staff session persistence (HTTP and PostgreSQL)', () => {
   let app: INestApplication<App>;
   let db: PrismaService;
+  let webOrigin: string;
   const userIds: string[] = [];
 
   async function startApp() {
@@ -27,6 +29,7 @@ describe('staff session persistence (HTTP and PostgreSQL)', () => {
     await next.init();
     app = next;
     db = next.get(PrismaService);
+    webOrigin = next.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
   }
 
   /** Stops the API and starts a fresh instance against the same database. */
@@ -63,6 +66,7 @@ describe('staff session persistence (HTTP and PostgreSQL)', () => {
   async function signIn(staff: { username: string; password: string }) {
     const response = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('Origin', webOrigin)
       .send({ username: staff.username, password: staff.password })
       .expect(200);
     const cookies = response.get('Set-Cookie')!;
@@ -89,6 +93,7 @@ describe('staff session persistence (HTTP and PostgreSQL)', () => {
   const logout = (refresh: string) =>
     request(app.getHttpServer())
       .post('/api/auth/logout')
+      .set('Origin', webOrigin)
       .set('Cookie', refresh);
 
   const sessionRow = (id: string) =>
@@ -123,11 +128,15 @@ describe('staff session persistence (HTTP and PostgreSQL)', () => {
 
     await restartApp();
 
-    await me(session.access).expect(200, {
+    const profile = await me(session.access).expect(200);
+    expect(profile.body).toMatchObject({
       id: staff.id,
       username: staff.username,
       fullName: 'Persistence test staff',
       roles: [],
+      accessExpiresAt: expect.any(String),
+      sessionExpiresAt: expect.any(String),
+      serverTime: expect.any(String),
     });
     const after = await sessionRow(session.sessionId);
     expect(after).toEqual(before);
@@ -146,7 +155,7 @@ describe('staff session persistence (HTTP and PostgreSQL)', () => {
     await restartApp();
 
     await me(session.access).expect(401, { code: 'SESSION_EXPIRED' });
-    await logout(session.refresh).expect(401, { code: 'SESSION_EXPIRED' });
+    await logout(session.refresh).expect(204);
     const row = await sessionRow(session.sessionId);
     expect(row.revokedAt).not.toBeNull();
     expect(row.revocationReason).toBe('LOGOUT');

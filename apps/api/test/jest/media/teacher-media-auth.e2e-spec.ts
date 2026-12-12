@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../../../src/app.module';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import { PrismaService } from '../../../src/prisma.service';
@@ -15,6 +16,7 @@ describe('teacher publish media token authentication (HTTP and PostgreSQL)', () 
   let fixtures: ClassroomFixtures;
   const staffIds: string[] = [];
   const classroomIds: string[] = [];
+  let webOrigin: string;
   let teacher: { id: string; cookie: string };
   let otherTeacher: { id: string; cookie: string };
   let networkAdmin: { id: string; cookie: string };
@@ -46,6 +48,7 @@ describe('teacher publish media token authentication (HTTP and PostgreSQL)', () 
 
     const response = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('Origin', webOrigin)
       .send({ username, password })
       .expect(200);
     const cookie = response
@@ -73,6 +76,7 @@ describe('teacher publish media token authentication (HTTP and PostgreSQL)', () 
     app.setGlobalPrefix('api');
     await app.init();
     db = app.get(PrismaService);
+    webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
     teacher = await signIn('TCH');
     otherTeacher = await signIn('TCH');
@@ -108,7 +112,7 @@ describe('teacher publish media token authentication (HTTP and PostgreSQL)', () 
   const issuePublishToken = (classroomSessionId: string, cookie?: string) => {
     const call = request(app.getHttpServer()).post(
       `/api/sessions/${classroomSessionId}/media-token`,
-    );
+    ).set('Origin', webOrigin);
     return cookie ? call.set('Cookie', cookie) : call;
   };
 

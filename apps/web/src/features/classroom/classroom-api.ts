@@ -10,7 +10,7 @@ import type {
   PolicyProfileOption,
   UpdateClassroomRequest,
 } from '@classroomcast/shared';
-import { apiFetch } from '@/shared/lib/api-client';
+import { staffApiFetch } from '@/shared/lib/api-client';
 
 async function readErrorBody(response: Response): Promise<ApiErrorResponse> {
   try {
@@ -29,7 +29,7 @@ export type ListClassroomsResult =
 /** Calls GET /api/sessions. */
 export async function listClassroomsApi(): Promise<ListClassroomsResult> {
   try {
-    const response = await apiFetch('/sessions');
+    const response = await staffApiFetch('/sessions');
     if (response.ok) {
       const data = (await response.json()) as
         | ClassroomRecord[]
@@ -54,7 +54,7 @@ export type GetClassroomResult =
 /** Calls GET /api/sessions/:id. */
 export async function getClassroomApi(id: string): Promise<GetClassroomResult> {
   try {
-    const response = await apiFetch(`/sessions/${id}`);
+    const response = await staffApiFetch(`/sessions/${id}`);
     if (response.ok) {
       const classroom = (await response.json()) as ClassroomRecord;
       return { status: 'ok', classroom };
@@ -79,8 +79,8 @@ export type ClassroomOptionsResult =
 export async function listClassroomOptionsApi(): Promise<ClassroomOptionsResult> {
   try {
     const [scopesRes, profilesRes] = await Promise.all([
-      apiFetch('/scopes'),
-      apiFetch('/policy-profiles'),
+      staffApiFetch('/scopes'),
+      staffApiFetch('/policy-profiles'),
     ]);
     if (scopesRes.status === 404 || profilesRes.status === 404) {
       return { status: 'not_implemented' };
@@ -112,7 +112,7 @@ export async function createClassroomApi(
   input: CreateClassroomRequest,
 ): Promise<CreateClassroomResult> {
   try {
-    const response = await apiFetch('/sessions', {
+    const response = await staffApiFetch('/sessions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -153,7 +153,7 @@ export async function updateClassroomApi(
   patch: UpdateClassroomRequest,
 ): Promise<MutateClassroomResult> {
   try {
-    const response = await apiFetch(`/sessions/${id}`, {
+    const response = await staffApiFetch(`/sessions/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -181,7 +181,9 @@ export async function cancelClassroomApi(
   id: string,
 ): Promise<'ok' | 'unauthorized' | 'not_implemented' | 'error'> {
   try {
-    const response = await apiFetch(`/sessions/${id}`, { method: 'DELETE' });
+    const response = await staffApiFetch(`/sessions/${id}`, {
+      method: 'DELETE',
+    });
     if (response.ok) return 'ok';
     if (response.status === 401) return 'unauthorized';
     if (response.status === 404) return 'not_implemented';
@@ -196,7 +198,7 @@ export async function startClassroomApi(
   id: string,
 ): Promise<MutateClassroomResult> {
   try {
-    const response = await apiFetch(`/sessions/${id}/start`, {
+    const response = await staffApiFetch(`/sessions/${id}/start`, {
       method: 'POST',
     });
     if (response.ok) {
@@ -218,7 +220,7 @@ export async function endClassroomApi(
   id: string,
 ): Promise<MutateClassroomResult> {
   try {
-    const response = await apiFetch(`/sessions/${id}/end`, {
+    const response = await staffApiFetch(`/sessions/${id}/end`, {
       method: 'POST',
     });
     if (response.ok) {
@@ -242,7 +244,7 @@ export async function rotateJoinCodeApi(
   { status: 'ok'; code: string; expiresAt: string } | { status: 'error' }
 > {
   try {
-    const response = await apiFetch(`/sessions/${id}/join-code/rotate`, {
+    const response = await staffApiFetch(`/sessions/${id}/join-code/rotate`, {
       method: 'POST',
     });
     if (response.ok) {
@@ -275,7 +277,7 @@ export async function decideParticipantApi(params: {
   const payload: ParticipantActionRequest = { action: params.action };
 
   try {
-    const response = await apiFetch(
+    const response = await staffApiFetch(
       `/sessions/${params.classroomId}/participants/${params.participantId}/actions`,
       {
         method: 'POST',

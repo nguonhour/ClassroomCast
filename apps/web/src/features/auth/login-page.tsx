@@ -13,8 +13,9 @@ import { useAuth } from './auth-context';
 import { canAccessPath, getDefaultPortalPath } from './roles';
 
 interface LoginLocationState {
-  from?: { pathname?: string };
+  from?: { pathname?: string; search?: string; hash?: string };
   expired?: boolean;
+  reauthenticate?: boolean;
 }
 
 type SubmitError = 'invalid' | 'rate_limited' | 'unavailable' | null;
@@ -33,8 +34,16 @@ function getLocalHostLabel(): string {
  * and unreachable local server).
  */
 export function LoginPage() {
-  const { status, user, sessionExpired, login, clearSessionExpired } =
-    useAuth();
+  const {
+    state,
+    status,
+    user,
+    sessionExpired,
+    login,
+    logout,
+    refreshSession,
+    clearSessionExpired,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -48,6 +57,7 @@ export function LoginPage() {
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(
     null,
   );
+  const [retryingLogout, setRetryingLogout] = useState(false);
 
   const locationState = (location.state as LoginLocationState | null) ?? null;
   const isExpiredNotice =
@@ -58,13 +68,61 @@ export function LoginPage() {
 
   const hostLabel = getLocalHostLabel();
 
-  if (status === 'authenticated' && user) {
+  if (
+    (status === 'authenticated' || status === 'refreshing') &&
+    user &&
+    !locationState?.reauthenticate
+  ) {
     const requestedPath = locationState?.from?.pathname;
     const destination =
       requestedPath && canAccessPath(user.roles, requestedPath)
         ? requestedPath
         : getDefaultPortalPath(user.roles);
     return <Navigate replace to={destination} />;
+  }
+
+  if (state.status === 'logout-pending') {
+    async function retrySignOut() {
+      setRetryingLogout(true);
+      await logout();
+      setRetryingLogout(false);
+    }
+
+    return (
+      <div className="flex min-h-screen flex-col bg-paper text-ink">
+        <SilkBand />
+        <main className="mx-auto flex w-full max-w-[520px] flex-1 items-center px-5 py-12">
+          <Card className="w-full px-5 py-5">
+            <div className="flex flex-col gap-3">
+              <h1 className="text-xl font-bold text-ink">
+                {en.login.logoutPendingTitle}
+              </h1>
+              <p className="text-sm leading-relaxed text-ink-2">
+                {state.failure === 'storage'
+                  ? en.login.logoutStorageFailure
+                  : en.login.logoutPendingBody}
+              </p>
+              {state.failure && state.failure !== 'storage' && (
+                <p className="text-sm text-danger" role="alert">
+                  {state.failure === 'unavailable'
+                    ? en.login.logoutUnavailable
+                    : en.login.logoutUnconfirmed}
+                </p>
+              )}
+              <Button
+                loading={retryingLogout}
+                onClick={() => void retrySignOut()}
+                variant="primary"
+              >
+                {retryingLogout
+                  ? en.login.logoutRetryingButton
+                  : en.login.logoutRetryButton}
+              </Button>
+            </div>
+          </Card>
+        </main>
+      </div>
+    );
   }
 
   const usernameError = triedSubmit && !username.trim();
@@ -95,7 +153,16 @@ export function LoginPage() {
         requestedPath && canAccessPath(result.user.roles, requestedPath)
           ? requestedPath
           : getDefaultPortalPath(result.user.roles);
-      void navigate(destination, { replace: true });
+      void navigate(
+        destination === requestedPath
+          ? {
+              pathname: destination,
+              search: locationState?.from?.search,
+              hash: locationState?.from?.hash,
+            }
+          : destination,
+        { replace: true },
+      );
       return;
     }
 
@@ -202,6 +269,43 @@ export function LoginPage() {
                   {en.login.expiredTitle}
                 </strong>{' '}
                 {en.login.expiredBody}
+              </Card>
+            )}
+
+            {state.status === 'unauthenticated' &&
+              state.notice === 'signed-out' && (
+                <Card
+                  className="px-3.5 py-3 text-sm leading-relaxed"
+                  role="status"
+                  variant="info"
+                >
+                  <strong className="font-semibold text-ink">
+                    {en.login.logoutSuccessTitle}
+                  </strong>{' '}
+                  {en.login.logoutSuccessBody}
+                </Card>
+              )}
+
+            {state.status === 'connection-unavailable' && (
+              <Card
+                className="flex flex-col gap-3 px-3.5 py-3 text-sm leading-relaxed"
+                role="status"
+                variant="alert"
+              >
+                <p>
+                  {state.reason === 'browser-unsupported'
+                    ? en.login.coordinationUnavailableBody
+                    : en.login.unavailableBody}
+                </p>
+                {state.reason !== 'browser-unsupported' && (
+                  <Button
+                    onClick={() => void refreshSession()}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    {en.common.tryAgain}
+                  </Button>
+                )}
               </Card>
             )}
 
