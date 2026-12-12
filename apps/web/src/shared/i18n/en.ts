@@ -426,6 +426,7 @@ export const en = {
       copyCodeButton: 'Copy code',
       copiedCodeButton: 'Copied',
       replaceCodeButton: 'Replace code',
+      codeUnavailable: 'Replace the code to show it again.',
       qrCaptionPrefix: 'The QR code opens',
       qrCaptionSuffix: '— the same page and code shown here.',
       joiningAsideEyebrow: 'Joining',
