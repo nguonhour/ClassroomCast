@@ -10,20 +10,20 @@ Teacher and administrator interface and UX
 
 Prerequisite from the roadmap — T6-T8.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T9.07 | Update teacher mockups | M / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T9.07 | Update teacher mockups | Show the teacher’s path from creating a class to managing guests and ending the session. | M / Must | Planned | — |
 
 ## Repository and tools
 
 Prerequisite from the roadmap — T9 scope baseline.
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| T11.07 | Configure lint and formatting | S / Must | Planned | — |
-| T11.14 | Configure Tailwind | S / Must | Planned | — |
-| T11.15 | Initialize shadcn/ui | M / Must | Planned | — |
-| T11.16 | Create shared layout | S / Must | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T11.07 | Configure lint and formatting | Give contributors consistent commands for catching code issues and formatting changes. | S / Must | Planned | — |
+| T11.14 | Configure Tailwind | Connect Tailwind to the web build and check that a utility class changes the rendered page. | S / Must | Planned | — |
+| T11.15 | Initialize shadcn/ui | Set up the component library so the team can add consistently styled interface elements. | M / Must | Planned | — |
+| T11.16 | Create shared layout | Build a common page frame that screens can reuse for navigation and content. | S / Must | Planned | — |
 
 ## Review and carry-over
 

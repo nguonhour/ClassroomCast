@@ -10,9 +10,9 @@
 
 ## Individual assignments
 
-| Task | Deliverable | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| [Roadmap ID] | [Expected output] | [Roadmap estimate] | Planned | — |
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| [Roadmap ID] | [Expected output] | [Explain the action and what someone should observe.] | [Roadmap estimate] | Planned | — |
 
 ## Shared work
 

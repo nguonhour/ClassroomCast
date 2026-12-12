@@ -1,28 +1,158 @@
+/* Self-hosted fonts for offline classroom operation (no CDN/Google Fonts). */
+@import '@fontsource/kantumruy-pro/400.css';
+@import '@fontsource/kantumruy-pro/500.css';
+@import '@fontsource/kantumruy-pro/600.css';
+@import '@fontsource/kantumruy-pro/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
 @import 'tailwindcss';
 
+/* ClassroomCast V1.0 design tokens (.agents/skills/classroomcast-ux-ui/references/tokens.json) */
+@theme {
+  /* Surfaces & lines */
+  --color-paper: #f7f3ea;
+  --color-surface: #ffffff;
+  --color-sand: #efe8da;
+  --color-line: #e2d9c6;
+
+  /* Text hierarchy (all pass 4.5:1 on paper and surface) */
+  --color-ink: #1b1f33;
+  --color-ink-2: #4a4f66;
+  --color-ink-3: #5e6275;
+
+  /* Brand & primary actions */
+  --color-indigo: #1f2a5c;
+  --color-indigo-strong: #151d45;
+  --color-indigo-soft: #e3e6f4;
+
+  /* Hero CTA (at most one saffron button per screen, ink text) */
+  --color-saffron: #e89b2d;
+  --color-saffron-strong: #d4861a;
+  --color-saffron-light: #f5c97a;
+
+  /* Decorative silk band accent */
+  --color-clay: #b5523b;
+  --color-clay-text: #a8472f;
+
+  /* Semantic statuses (green, amber, red, blue — info is blue #1D5FA8 since V1.0) */
+  --color-success: #1c7a45;
+  --color-success-soft: #dcf1e3;
+  --color-success-line: #b6dec3;
+
+  --color-warning: #8a5200;
+  --color-warning-soft: #fbeacc;
+  --color-warning-line: #f0d39a;
+
+  --color-danger: #b42318;
+  --color-danger-strong: #912018;
+  --color-danger-soft: #fbe0dc;
+  --color-danger-line: #f0b8af;
+
+  --color-info: #1d5fa8;
+  --color-info-soft: #e1ecf8;
+  --color-info-line: #bcd2ee;
+
+  /* Broadcast live chip and dark shared-screen stage */
+  --color-live: #d92d3a;
+  --color-stage: #0d1117;
+  --color-stage-ink: #c9d1d9;
+
+  /* Typography */
+  --font-sans: 'Kantumruy Pro', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  /* Elevation: dialogs only; cards use 1px borders, never shadows */
+  --shadow-dialog: 0 16px 40px rgba(0, 0, 0, 0.18);
+
+  /* Layout & control sizes */
+  --spacing-sidebar: 248px;
+  --spacing-control-md: 44px;
+  --spacing-control-sm: 36px;
+}
+
+/* Map shadcn/ui semantic CSS variables to ClassroomCast tokens */
 :root {
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  color: #0f172a;
-  background: #f5f7fb;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-indigo);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-sand);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-sand);
+  --muted-foreground: var(--color-ink-3);
+  --accent: var(--color-indigo-soft);
+  --accent-foreground: var(--color-indigo);
+  --destructive: var(--color-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--color-line);
+  --input: var(--color-line);
+  --ring: var(--color-saffron);
+  --radius: 8px;
 }
 
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* 3px saffron focus ring on every interactive element (SKILL.md §8) */
+  :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-saffron);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
-button {
-  cursor: pointer;
+/* Signature 6px decorative silk band across the top of app screens */
+.silk-band {
+  height: 6px;
+  width: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    #e89b2d 0 6px,
+    #1f2a5c 6px 12px,
+    #b5523b 12px 18px,
+    #1f2a5c 18px 24px
+  );
 }
