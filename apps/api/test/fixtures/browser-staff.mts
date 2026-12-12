@@ -5,7 +5,10 @@ import { PrismaClient } from '@prisma/client';
 import { hash } from '@node-rs/argon2';
 
 export async function withBrowserStaff(
-  run: (account: { username: string; password: string }) => Promise<void>,
+  run: (
+    account: { username: string; password: string },
+    db: PrismaClient,
+  ) => Promise<void>,
 ) {
   const datasourceUrl =
     process.env.DATABASE_URL ??
@@ -24,12 +27,13 @@ export async function withBrowserStaff(
       },
     });
     try {
-      await run({ username, password });
+      await run({ username, password }, db);
     } finally {
       const userId = account.id;
       await db.$transaction([
         db.authSessionToken.deleteMany({ where: { authSession: { userId } } }),
         db.authSession.deleteMany({ where: { userId } }),
+        db.userRole.deleteMany({ where: { userId } }),
         db.user.delete({ where: { id: userId } }),
       ]);
     }

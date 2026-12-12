@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { ConfigService } from '@nestjs/config';
 import type { ClassroomRecord } from '@classroomcast/shared';
 import { AppModule } from '../../../src/app.module';
 import { PrismaService } from '../../../src/prisma.service';
@@ -15,7 +16,9 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
   let app: INestApplication<App>;
   let db: PrismaService;
   let fixtures: ClassroomFixtures;
+  let webOrigin: string;
   let owner: string, other: string, admin: string;
+  let ownerCredentials: { username: string; password: string } | undefined;
   const ids: string[] = [];
   const http = () => request(app.getHttpServer());
 
@@ -37,8 +40,12 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
     });
     const res = await http()
       .post('/api/auth/login')
+      .set('Origin', webOrigin)
       .send({ username: user.username, password })
       .expect(200);
+    if (ids.length === 1) {
+      ownerCredentials = { username: user.username, password };
+    }
     return res
       .get('Set-Cookie')!
       .find((c) => c.startsWith('staff_access='))!
@@ -52,6 +59,7 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
     app.setGlobalPrefix('api');
     await app.init();
     db = app.get(PrismaService);
+    webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
     owner = await login('TCH');
     other = await login('TCH');
@@ -86,8 +94,13 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
       policyProfileId: null,
     };
   };
+  const postPath = (path: string) => http().post(path).set('Origin', webOrigin);
+  const patchPath = (path: string) =>
+    http().patch(path).set('Origin', webOrigin);
+  const deletePath = (path: string) =>
+    http().delete(path).set('Origin', webOrigin);
   const post = (body: object) =>
-    http().post('/api/sessions').set('Cookie', owner).send(body);
+    postPath('/api/sessions').set('Cookie', owner).send(body);
   it('creates, lists, reads, edits and cancels an owned class, and releases its scope', async () => {
     const data = await input();
     const options = await http()
@@ -131,22 +144,149 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
     );
     const detail = await http().get(path).set('Cookie', owner).expect(200);
     expect(detail.body).not.toHaveProperty('joinCodeHash');
-    const changed = await http()
-      .patch(path)
+    const changed = await patchPath(path)
       .set('Cookie', owner)
       .send({ title: 'Physics lab', capacity: 12 })
       .expect(200);
     expect(changed.body).toMatchObject({ title: 'Physics lab', capacity: 12 });
-    await http().delete(path).set('Cookie', owner).expect(204);
+    await deletePath(path).set('Cookie', owner).expect(204);
     expect(await codes.findByCode(created.joinCode)).toEqual({
       status: 'closed',
     });
-    await http()
-      .patch(path)
+    await patchPath(path)
       .set('Cookie', owner)
       .send({ capacity: 5 })
       .expect(409);
     await post(data).expect(201);
+  });
+
+  it('renews during a broadcast and reauthenticates into the same owned classroom without creating another', async () => {
+    const data = await input();
+    const created = (await post(data).expect(201)).body as ClassroomRecord;
+    if (!ownerCredentials)
+      throw new Error('Expected the owner login fixture to be initialized.');
+    const startedAt = new Date();
+    await db.classroomSession.update({
+      where: { id: created.id },
+      data: { classroomState: 'OPEN', openedAt: startedAt },
+    });
+    const broadcast = await db.broadcastSession.create({
+      data: {
+        classroomSessionId: created.id,
+        sfuRoomReference: `classroom-${created.id}`,
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt,
+      },
+    });
+    const freshLogin = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(200);
+    const refreshCookie = freshLogin
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_refresh='))!
+      .split(';')[0];
+    const session = await db.authSession.findFirstOrThrow({
+      where: { userId: ids[0] },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const renewed = await postPath('/api/auth/refresh')
+      .set('Cookie', refreshCookie)
+      .expect(200);
+    const renewedAccess = renewed
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_access='))!
+      .split(';')[0];
+    await postPath(`/api/sessions/${created.id}/media-token`)
+      .set('Cookie', renewedAccess)
+      .expect(200);
+    expect(
+      await db.broadcastSession.findUniqueOrThrow({
+        where: { id: broadcast.id },
+      }),
+    ).toMatchObject({ broadcastState: 'BROADCASTING', endedAt: null });
+
+    await db.authSession.update({
+      where: { id: session.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await http()
+      .get(`/api/sessions/${created.id}`)
+      .set('Cookie', renewedAccess)
+      .expect(401, { code: 'SESSION_EXPIRED' });
+
+    const classesBeforeReauthentication = await db.classroomSession.count({
+      where: { teacherId: ids[0] },
+    });
+    const teacherRole = await db.role.findUniqueOrThrow({
+      where: { code: 'TCH' },
+    });
+    const assignment = await db.userRole.findFirstOrThrow({
+      where: { userId: ids[0], roleId: teacherRole.id, revokedAt: null },
+    });
+    await db.userRole.update({
+      where: { id: assignment.id },
+      data: { revokedAt: new Date(), revokedBy: ids[2] },
+    });
+    const withoutRole = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(200);
+    expect(withoutRole.body.roles).toEqual([]);
+    const withoutRoleAccess = withoutRole
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_access='))!
+      .split(';')[0];
+    await http()
+      .get(`/api/sessions/${created.id}`)
+      .set('Cookie', withoutRoleAccess)
+      .expect(403, { code: 'ACCESS_DENIED' });
+
+    await db.user.update({
+      where: { id: ids[0] },
+      data: { accountStatus: 'DISABLED' },
+    });
+    await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(401, { code: 'INVALID_CREDENTIALS' });
+    await db.user.update({
+      where: { id: ids[0] },
+      data: { accountStatus: 'ACTIVE' },
+    });
+    await db.userRole.update({
+      where: { id: assignment.id },
+      data: { revokedAt: null, revokedBy: null },
+    });
+
+    const signedIn = await http()
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send(ownerCredentials)
+      .expect(200);
+    const newAccess = signedIn
+      .get('Set-Cookie')!
+      .find((cookie) => cookie.startsWith('staff_access='))!
+      .split(';')[0];
+    const recovered = await http()
+      .get(`/api/sessions/${created.id}`)
+      .set('Cookie', newAccess)
+      .expect(200);
+
+    expect(recovered.body).toMatchObject({ id: created.id, title: 'Physics' });
+    expect(
+      await db.classroomSession.count({ where: { teacherId: ids[0] } }),
+    ).toBe(classesBeforeReauthentication);
+    expect(
+      await db.broadcastSession.findUniqueOrThrow({
+        where: { id: broadcast.id },
+      }),
+    ).toMatchObject({ broadcastState: 'BROADCASTING', endedAt: null });
   });
   it('requires an active scope and a current grant for listing and creation', async () => {
     const data = await input();
@@ -158,8 +298,7 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
       expect(result.body).not.toContainEqual(
         expect.objectContaining({ id: data.scopeId }),
       );
-      await http()
-        .post('/api/sessions')
+      await postPath('/api/sessions')
         .set('Cookie', cookie)
         .send(data)
         .expect(400);
@@ -182,16 +321,16 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
   });
   it('protects ownership, rejects forged fields and invalid input, and enforces role and origin', async () => {
     const data = await input();
-    await http().post('/api/sessions').send(data).expect(401);
-    await http()
-      .post('/api/sessions')
-      .set('Cookie', admin)
+    await postPath('/api/sessions').send(data).expect(401);
+    await postPath('/api/sessions').set('Cookie', admin).send(data).expect(403);
+    await postPath('/api/sessions')
+      .set('Cookie', owner)
+      .set('Origin', 'https://other.invalid')
       .send(data)
       .expect(403);
     await http()
       .post('/api/sessions')
       .set('Cookie', owner)
-      .set('Origin', 'https://other.invalid')
       .send(data)
       .expect(403);
     await post({ ...data, teacherId: ids[1] }).expect(400);
@@ -203,18 +342,16 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
     const path = '/api/sessions/' + id;
     await http().get('/api/sessions').set('Cookie', other).expect(200, []);
     await http().get(path).set('Cookie', other).expect(404);
-    await http()
-      .patch(path)
+    await patchPath(path)
       .set('Cookie', other)
       .send({ capacity: 2 })
       .expect(404);
-    await http().delete(path).set('Cookie', other).expect(404);
-    await http()
-      .patch(path)
+    await deletePath(path).set('Cookie', other).expect(404);
+    await patchPath(path)
       .set('Cookie', owner)
       .send({ classroomState: 'OPEN' })
       .expect(400);
-    await http().patch(path).set('Cookie', owner).send({}).expect(400);
+    await patchPath(path).set('Cookie', owner).send({}).expect(400);
   });
   it('keeps admitted seats and prevents profile changes and cancellation after start', async () => {
     const res = await post(await input()).expect(201);
@@ -231,22 +368,19 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
         requestedAt: new Date(),
       });
     const path = '/api/sessions/' + id;
-    await http()
-      .patch(path)
+    await patchPath(path)
       .set('Cookie', owner)
       .send({ capacity: 1 })
       .expect(409);
-    await http()
-      .patch(path)
+    await patchPath(path)
       .set('Cookie', owner)
       .send({ capacity: 2, policyProfileId: null })
       .expect(200);
-    await http()
-      .patch(path)
+    await patchPath(path)
       .set('Cookie', owner)
       .send({ policyProfileId: randomUUID() })
       .expect(409);
-    await http().delete(path).set('Cookie', owner).expect(409);
+    await deletePath(path).set('Cookie', owner).expect(409);
   });
   it('requires an active broadcast to stop before cancelling a created class', async () => {
     const res = await post(await input()).expect(201);
@@ -260,8 +394,7 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
       },
     });
     try {
-      await http()
-        .delete('/api/sessions/' + id)
+      await deletePath('/api/sessions/' + id)
         .set('Cookie', owner)
         .expect(409);
     } finally {

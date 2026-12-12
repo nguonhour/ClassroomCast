@@ -11,7 +11,12 @@ export default defineConfig({
       command: 'node -r ts-node/register/transpile-only src/main.ts',
       cwd: './apps/api',
       port: 4200,
-      env: { NODE_ENV: 'test', PORT: '4200', WEB_ORIGIN: webOrigin },
+      env: {
+        NODE_ENV: 'test',
+        PORT: '4200',
+        WEB_ORIGIN: webOrigin,
+        STAFF_LOGIN_MAX_ATTEMPTS: '200',
+      },
     },
     {
       command: 'pnpm exec vite --host localhost --port 4173 --strictPort',

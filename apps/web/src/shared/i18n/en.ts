@@ -73,6 +73,7 @@ export const en = {
     diagnosticsAndRecovery: 'Diagnostics and recovery',
     networkScopes: 'Network scopes',
     systemStatus: 'System status',
+    staffSessions: 'Staff sessions',
     switchPortal: 'Switch portal',
     signOut: 'Sign out',
     signingOut: 'Signing out…',
@@ -177,6 +178,19 @@ export const en = {
     expiredTitle: 'Your session ended.',
     expiredBody:
       'Sign in again to carry on. Nothing in your class was changed.',
+    logoutPendingTitle: 'Sign-out is not confirmed yet.',
+    logoutPendingBody:
+      'Protected pages are locked while ClassroomCast confirms your sign-out. Retry to finish.',
+    logoutRetryButton: 'Retry sign-out',
+    logoutRetryingButton: 'Confirming sign-out…',
+    logoutUnconfirmed:
+      'The server did not confirm sign-out. Your protected pages remain locked.',
+    logoutUnavailable:
+      'The local server could not be reached. Sign-out is still pending; reconnect and retry.',
+    logoutStorageFailure:
+      'This browser could not save the pending sign-out state. Enable local storage, then retry.',
+    logoutSuccessTitle: 'You’re signed out.',
+    logoutSuccessBody: 'The server confirmed that your session is inactive.',
     invalidTitle: 'Username or password is wrong.',
     invalidBody:
       'Check both and try again. If you’ve forgotten your password, ask your system administrator to reset it.',
@@ -187,6 +201,8 @@ export const en = {
     unavailableTitle: 'Can’t reach the ClassroomCast server.',
     unavailableBody:
       'Check you’re connected to the classroom Wi-Fi and the local server is switched on, then try again.',
+    coordinationUnavailableBody:
+      'This browser cannot safely renew your staff session across tabs. Update to a browser that supports Web Locks and local storage, then reload and sign in again.',
     studentNotePrefix: 'Students don’t sign in. They join as guests at',
     studentNoteSuffix: 'with the class code.',
     backToLanding: 'Back to local landing page',
@@ -199,6 +215,40 @@ export const en = {
     authorityNote:
       'Network authority covers only the kits your infrastructure owner approved for you. You can switch portals from the sidebar.',
     checkingSession: 'Checking your sign-in…',
+  },
+  sessionWarning: {
+    title: 'Your sign-in is ending soon',
+    remaining: 'This session ends in {duration}.',
+    body: 'Sign in again to continue managing this classroom. Your current class will not be ended.',
+    reauthenticate: 'Sign in again',
+  },
+  sessionManagement: {
+    eyebrow: 'Account security',
+    title: 'Staff sessions',
+    description:
+      'Review active and recent sign-ins for this account. Last activity is approximate and may be up to five minutes old.',
+    current: 'This session',
+    active: 'Active',
+    expired: 'Expired',
+    revoked: 'Revoked',
+    created: 'Created',
+    lastActivity: 'Last activity',
+    noActivity: 'No activity recorded',
+    expires: 'Absolute expiry',
+    revoke: 'Revoke session',
+    revokeTitle: 'Revoke this session?',
+    revokeBody:
+      'That sign-in will lose access immediately and cannot renew. This action does not affect the current session.',
+    confirmRevoke: 'Revoke session',
+    loading: 'Loading sessions…',
+    loadFailure:
+      'Sessions could not be loaded. Check the local server and try again.',
+    revokeFailure:
+      'The session could not be revoked. Refresh the list and try again.',
+    empty: 'No current or recent sessions were found.',
+    backToWorkspace: 'Back to workspace',
+    devicePrivacy:
+      'Device and browser details are not collected for this list.',
   },
   accessDenied: {
     eyebrow: 'Access denied',

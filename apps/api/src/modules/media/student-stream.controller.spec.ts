@@ -2,6 +2,7 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../prisma.service';
+import { RequestOriginGuard } from '../auth/request-origin.guard';
 import {
   AdmittedParticipantGuard,
   type RequestWithParticipant,
@@ -34,12 +35,19 @@ describe('StudentStreamController', () => {
         { provide: StudentStreamService, useValue: studentStreams },
         { provide: PrismaService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(RequestOriginGuard)
+      .useValue({ canActivate: jest.fn() })
+      .compile();
 
     controller = moduleRef.get(StudentStreamController);
   });
 
   it('protects connect, disconnect, and getStatus with AdmittedParticipantGuard', () => {
+    expect(
+      Reflect.getMetadata(GUARDS_METADATA, StudentStreamController),
+    ).toContain(RequestOriginGuard);
+
     for (const method of ['connect', 'disconnect', 'getStatus'] as const) {
       const handler = Object.getOwnPropertyDescriptor(
         StudentStreamController.prototype,

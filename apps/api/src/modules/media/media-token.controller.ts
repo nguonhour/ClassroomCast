@@ -55,7 +55,7 @@ export class MediaTokenController {
 
   @Post(':id/media-token/subscribe')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(AdmittedParticipantGuard)
+  @UseGuards(RequestOriginGuard, AdmittedParticipantGuard)
   async issueStudentSubscribeToken(
     @Param('id', new ParseUUIDPipe()) classroomSessionId: string,
     @Req() request: RequestWithParticipant,

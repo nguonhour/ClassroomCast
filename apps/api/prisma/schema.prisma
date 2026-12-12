@@ -105,6 +105,7 @@ model AuthSession {
   tokens AuthSessionToken[]
 
   @@index([userId, revokedAt, expiresAt], map: "auth_session_user_active_idx")
+  @@index([expiresAt, revokedAt], map: "auth_session_cleanup_idx")
   @@map("auth_sessions")
 }
 

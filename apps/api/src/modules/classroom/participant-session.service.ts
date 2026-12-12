@@ -2,14 +2,19 @@ import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import {
+  PARTICIPANT_JWT_AUDIENCE,
+  PARTICIPANT_JWT_ISSUER,
+  PARTICIPANT_SESSION_TOKEN_PURPOSE,
+  PARTICIPANT_SESSION_TOKEN_TTL_SECONDS,
+} from '../auth/jwt-security';
+import { SecurityEventsService } from '../../security-events.service';
 
 /**
  * TODO(D03): provisional lifetime. The browser exchanges its pending
  * credential again (T13.47) while it is still admitted.
  */
-export const SESSION_SECONDS = 15 * 60;
-
-const AUDIENCE = 'classroomcast-participant';
+export const SESSION_SECONDS = PARTICIPANT_SESSION_TOKEN_TTL_SECONDS;
 
 export interface ParticipantSessionClaims {
   participantId: string;
@@ -32,6 +37,7 @@ export class ParticipantSessionService {
   constructor(
     private readonly jwt: JwtService,
     config: ConfigService,
+    private readonly securityEvents: SecurityEventsService,
   ) {
     this.secret = createHmac(
       'sha256',
@@ -48,11 +54,13 @@ export class ParticipantSessionService {
         sub: claims.participantId,
         cid: claims.classroomSessionId,
         iat: issuedAt,
+        token_use: PARTICIPANT_SESSION_TOKEN_PURPOSE,
       },
       {
         secret: this.secret,
         algorithm: 'HS256',
-        audience: AUDIENCE,
+        issuer: PARTICIPANT_JWT_ISSUER,
+        audience: PARTICIPANT_JWT_AUDIENCE,
         expiresIn: SESSION_SECONDS,
       },
     );
@@ -65,17 +73,50 @@ export class ParticipantSessionService {
   /** The claims of a valid, unexpired token, or null. */
   verify(token: string): ParticipantSessionClaims | null {
     try {
-      const claims = this.jwt.verify<{ sub?: unknown; cid?: unknown }>(token, {
+      const claims = this.jwt.verify<{
+        sub?: unknown;
+        cid?: unknown;
+        token_use?: unknown;
+      }>(token, {
         secret: this.secret,
         algorithms: ['HS256'],
-        audience: AUDIENCE,
+        issuer: PARTICIPANT_JWT_ISSUER,
+        audience: PARTICIPANT_JWT_AUDIENCE,
+        maxAge: SESSION_SECONDS,
       });
-      if (typeof claims.sub !== 'string' || typeof claims.cid !== 'string') {
+      if (
+        typeof claims.sub !== 'string' ||
+        typeof claims.cid !== 'string' ||
+        claims.token_use !== PARTICIPANT_SESSION_TOKEN_PURPOSE
+      ) {
+        if (claims.token_use !== PARTICIPANT_SESSION_TOKEN_PURPOSE) {
+          this.securityEvents.record({
+            event: 'security.jwt.rejected',
+            reason: 'invalid_token_purpose',
+          });
+        }
         return null;
       }
       return { participantId: claims.sub, classroomSessionId: claims.cid };
-    } catch {
+    } catch (error) {
+      this.logJwtClaimRejection(error);
       return null;
     }
+  }
+
+  private logJwtClaimRejection(error: unknown): void {
+    if (!(error instanceof Error)) return;
+    const message = error.message.toLowerCase();
+    const reason:
+      'invalid_issuer' | 'invalid_audience' | 'invalid_algorithm' | undefined =
+      message.includes('issuer')
+        ? 'invalid_issuer'
+        : message.includes('audience')
+          ? 'invalid_audience'
+          : message.includes('algorithm')
+            ? 'invalid_algorithm'
+            : undefined;
+    if (reason)
+      this.securityEvents.record({ event: 'security.jwt.rejected', reason });
   }
 }
