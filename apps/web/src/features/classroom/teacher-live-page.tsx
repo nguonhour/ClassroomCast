@@ -288,10 +288,10 @@ export function TeacherLivePage() {
                 {en.classroom.live.joiningCardHeading}
               </h2>
               <p className="font-mono text-2xl font-bold tracking-[0.06em] text-ink">
-                {classroom.joinCode}
+                {classroom.joinCode || en.classroom.dashboard.joinCodeHidden}
               </p>
               <p className="font-mono text-xs text-ink-2">
-                Wi-Fi {classroom.wifiSsid}
+                Wi-Fi {classroom.wifiSsid || classroom.scopeName}
               </p>
               <p className="text-[13px] text-ink-2">
                 {classroom.admissionMode === 'MANUAL'

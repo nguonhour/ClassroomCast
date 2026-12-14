@@ -124,16 +124,16 @@ export function ClassroomDetailPage() {
     if (!classroom) return;
     setActionError(null);
     const result = await cancelClassroom(classroom.id);
-    if (result === 'ok') {
+    if (result.status === 'ok') {
       void navigate('/teacher', { replace: true });
       return;
     }
-    if (result === 'not_implemented') {
-      setActionError(en.classroom.actionNotAvailableNote);
-    } else if (result === 'unauthorized') {
+    if (result.status === 'unauthorized') {
       setActionError(en.classroom.unauthorizedNote);
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
     } else {
-      setActionError(en.classroom.actionErrorNote);
+      setActionError(result.message ?? en.classroom.actionErrorNote);
     }
   }
 
@@ -153,9 +153,14 @@ export function ClassroomDetailPage() {
   async function handleRotateCode() {
     if (!classroom) return;
     setActionError(null);
-    const ok = await rotateJoinCode(classroom.id);
-    if (!ok) {
-      setActionError(en.classroom.actionNotAvailableNote);
+    const result = await rotateJoinCode(classroom.id);
+    if (result.status === 'ok') return;
+    if (result.status === 'unauthorized') {
+      setActionError(en.classroom.unauthorizedNote);
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
+    } else {
+      setActionError(result.message ?? en.classroom.actionErrorNote);
     }
   }
 
@@ -362,6 +367,9 @@ export function ClassroomDetailPage() {
           if (result.status === 'ok') return null;
           if (result.status === 'not_implemented') {
             return en.classroom.actionNotAvailableNote;
+          }
+          if (result.status === 'not_found') {
+            return result.message ?? en.classroom.detail.notFoundActionError;
           }
           if (result.status === 'unauthorized') {
             return en.classroom.unauthorizedNote;

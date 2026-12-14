@@ -145,7 +145,10 @@ export async function createClassroomApi(
 
 export type MutateClassroomResult =
   | { status: 'ok'; classroom: ClassroomRecord }
-  | { status: 'unauthorized' | 'not_implemented' | 'error'; message?: string };
+  | {
+      status: 'unauthorized' | 'not_found' | 'not_implemented' | 'error';
+      message?: string;
+    };
 
 /** Calls PATCH /api/sessions/:id. */
 export async function updateClassroomApi(
@@ -165,31 +168,35 @@ export async function updateClassroomApi(
       };
     }
     if (response.status === 401) return { status: 'unauthorized' };
-    if (response.status === 404) return { status: 'not_implemented' };
     const body = await readErrorBody(response);
-    return {
-      status: 'error',
-      message: typeof body.message === 'string' ? body.message : undefined,
-    };
+    const message = typeof body.message === 'string' ? body.message : undefined;
+    if (response.status === 404) return { status: 'not_found', message };
+    return { status: 'error', message };
   } catch {
     return { status: 'error' };
   }
 }
 
+export type CancelClassroomResult =
+  | { status: 'ok' }
+  | { status: 'unauthorized' | 'not_found' | 'error'; message?: string };
+
 /** Calls DELETE /api/sessions/:id. */
 export async function cancelClassroomApi(
   id: string,
-): Promise<'ok' | 'unauthorized' | 'not_implemented' | 'error'> {
+): Promise<CancelClassroomResult> {
   try {
     const response = await staffApiFetch(`/sessions/${id}`, {
       method: 'DELETE',
     });
-    if (response.ok) return 'ok';
-    if (response.status === 401) return 'unauthorized';
-    if (response.status === 404) return 'not_implemented';
-    return 'error';
+    if (response.ok) return { status: 'ok' };
+    if (response.status === 401) return { status: 'unauthorized' };
+    const body = await readErrorBody(response);
+    const message = typeof body.message === 'string' ? body.message : undefined;
+    if (response.status === 404) return { status: 'not_found', message };
+    return { status: 'error', message };
   } catch {
-    return 'error';
+    return { status: 'error' };
   }
 }
 
@@ -237,12 +244,14 @@ export async function endClassroomApi(
   }
 }
 
+export type RotateJoinCodeResult =
+  | { status: 'ok'; code: string; expiresAt: string }
+  | { status: 'unauthorized' | 'not_found' | 'error'; message?: string };
+
 /** Calls POST /api/sessions/:id/join-code/rotate. */
 export async function rotateJoinCodeApi(
   id: string,
-): Promise<
-  { status: 'ok'; code: string; expiresAt: string } | { status: 'error' }
-> {
+): Promise<RotateJoinCodeResult> {
   try {
     const response = await staffApiFetch(`/sessions/${id}/join-code/rotate`, {
       method: 'POST',
@@ -254,7 +263,11 @@ export async function rotateJoinCodeApi(
       };
       return { status: 'ok', code: data.code, expiresAt: data.expiresAt };
     }
-    return { status: 'error' };
+    if (response.status === 401) return { status: 'unauthorized' };
+    const body = await readErrorBody(response);
+    const message = typeof body.message === 'string' ? body.message : undefined;
+    if (response.status === 404) return { status: 'not_found', message };
+    return { status: 'error', message };
   } catch {
     return { status: 'error' };
   }

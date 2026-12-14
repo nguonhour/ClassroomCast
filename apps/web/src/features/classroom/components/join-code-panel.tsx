@@ -36,6 +36,7 @@ export function JoinCodePanel({ classroom, onRotateCode }: JoinCodePanelProps) {
 
   const joinUrl = buildJoinUrl(classroom.joinCode);
   const shortHost = buildShortJoinHost();
+  const networkName = classroom.wifiSsid || classroom.scopeName;
   const isEnded = classroom.classroomState === 'ENDED';
 
   async function handleCopy() {
@@ -78,7 +79,7 @@ export function JoinCodePanel({ classroom, onRotateCode }: JoinCodePanelProps) {
               {en.classroom.detail.stepWifi}
             </p>
             <p className="font-mono text-lg font-bold text-ink">
-              {classroom.wifiSsid}
+              {networkName}
             </p>
           </div>
 
@@ -94,12 +95,21 @@ export function JoinCodePanel({ classroom, onRotateCode }: JoinCodePanelProps) {
               {en.classroom.detail.stepCode}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2.5">
-              <span
-                className="font-mono text-[40px] leading-none font-bold tracking-[0.06em] text-ink sm:text-[56px] md:text-[72px]"
-                data-testid="join-code-value"
-              >
-                {classroom.joinCode || en.classroom.detail.codeUnavailable}
-              </span>
+              {classroom.joinCode ? (
+                <span
+                  className="font-mono text-[40px] leading-none font-bold tracking-[0.06em] text-ink sm:text-[56px] md:text-[72px]"
+                  data-testid="join-code-value"
+                >
+                  {classroom.joinCode}
+                </span>
+              ) : (
+                <span
+                  className="text-sm font-medium text-ink-2"
+                  data-testid="join-code-value"
+                >
+                  {en.classroom.detail.codeUnavailable}
+                </span>
+              )}
 
               <Button
                 disabled={!classroom.joinCode}
@@ -144,10 +154,13 @@ export function JoinCodePanel({ classroom, onRotateCode }: JoinCodePanelProps) {
           <p className="text-xs leading-relaxed text-ink-3">
             {en.classroom.detail.qrCaptionPrefix}{' '}
             <span className="font-mono text-ink-2">
-              {shortHost}?code=
-              {classroom.joinCode || en.classroom.detail.codeUnavailable}
+              {classroom.joinCode
+                ? `${shortHost}?code=${classroom.joinCode}`
+                : shortHost}
             </span>{' '}
-            {en.classroom.detail.qrCaptionSuffix}
+            {classroom.joinCode
+              ? en.classroom.detail.qrCaptionSuffix
+              : en.classroom.detail.qrNoCodeCaptionSuffix}
           </p>
         </div>
       </CardContent>

@@ -13,8 +13,10 @@ import { getClassStatusDisplay } from './status-helpers';
  */
 export function ProjectorViewPage() {
   const { id } = useParams<{ id: string }>();
-  const { getClassroomById, loadClassroomById } = useClassrooms();
+  const { getClassroomById, loadClassroomById, rotateJoinCode } =
+    useClassrooms();
   const [lookupDoneId, setLookupDoneId] = useState<string | null>(null);
+  const [rotating, setRotating] = useState(false);
 
   const classroom = id ? getClassroomById(id) : undefined;
   const fetchingDirect = Boolean(id && !classroom && lookupDoneId !== id);
@@ -54,6 +56,7 @@ export function ProjectorViewPage() {
   const classStatus = getClassStatusDisplay(classroom.classroomState);
   const joinUrl = buildJoinUrl(classroom.joinCode);
   const shortHost = buildShortJoinHost();
+  const networkName = classroom.wifiSsid || classroom.scopeName;
   const admittedCount = classroom.participants.filter(
     (p) => p.admissionState === 'ADMITTED',
   ).length;
@@ -122,7 +125,7 @@ export function ProjectorViewPage() {
               {en.classroom.projector.stepWifi}
             </p>
             <p className="font-mono text-2xl font-bold sm:text-3xl">
-              {classroom.wifiSsid}
+              {networkName}
             </p>
           </li>
 
@@ -139,9 +142,31 @@ export function ProjectorViewPage() {
             <p className="text-base text-indigo-soft">
               {en.classroom.projector.stepCode}
             </p>
-            <p className="font-mono text-6xl leading-none font-bold tracking-[0.06em] text-saffron-light sm:text-[96px]">
-              {classroom.joinCode || '—'}
-            </p>
+            {classroom.joinCode ? (
+              <p className="font-mono text-6xl leading-none font-bold tracking-[0.06em] text-saffron-light sm:text-[96px]">
+                {classroom.joinCode}
+              </p>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <p className="text-xl font-semibold text-saffron-light">
+                  {en.classroom.detail.codeUnavailable}
+                </p>
+                {!isEnded && (
+                  <Button
+                    loading={rotating}
+                    onClick={async () => {
+                      setRotating(true);
+                      await rotateJoinCode(classroom.id);
+                      setRotating(false);
+                    }}
+                    size="sm"
+                    variant="hero"
+                  >
+                    {en.classroom.detail.replaceCodeButton}
+                  </Button>
+                )}
+              </div>
+            )}
           </li>
 
           <li className="text-base text-indigo-soft">
@@ -181,7 +206,7 @@ export function ProjectorViewPage() {
 
       <p className="text-sm text-indigo-soft">
         {en.classroom.projector.offlineFooterPrefix}{' '}
-        <span className="font-mono">{classroom.wifiSsid}</span>{' '}
+        <span className="font-mono">{networkName}</span>{' '}
         {en.classroom.projector.offlineFooterSuffix}
       </p>
     </main>

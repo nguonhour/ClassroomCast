@@ -27,9 +27,11 @@ import {
   rotateJoinCodeApi,
   startClassroomApi,
   updateClassroomApi,
+  type CancelClassroomResult,
   type CreateClassroomResult,
   type MutateClassroomResult,
   type ParticipantDecisionResult,
+  type RotateJoinCodeResult,
 } from './classroom-api';
 
 export type ClassroomLoadStatus =
@@ -51,10 +53,8 @@ export interface ClassroomContextValue {
     id: string,
     patch: UpdateClassroomRequest,
   ) => Promise<MutateClassroomResult>;
-  cancelClassroom: (
-    id: string,
-  ) => Promise<'ok' | 'unauthorized' | 'not_implemented' | 'error'>;
-  rotateJoinCode: (id: string) => Promise<boolean>;
+  cancelClassroom: (id: string) => Promise<CancelClassroomResult>;
+  rotateJoinCode: (id: string) => Promise<RotateJoinCodeResult>;
   startClassroom: (id: string) => Promise<MutateClassroomResult>;
   endClassroom: (id: string) => Promise<MutateClassroomResult>;
   setSharingState: (id: string, sharingState: ClassroomSharingState) => void;
@@ -63,6 +63,26 @@ export interface ClassroomContextValue {
     participantId: string,
     action: ParticipantAction,
   ) => Promise<ParticipantDecisionResult>;
+}
+
+/**
+ * The server stores only `joinCodeHash`, so GET and PATCH return `joinCode: ''`.
+ * Preserve the plaintext join code already held in memory for this browser tab
+ * as long as `joinCodeExpiresAt` still matches and the class has not ended.
+ */
+function preserveJoinCode(
+  incoming: ClassroomRecord,
+  existing?: ClassroomRecord,
+): ClassroomRecord {
+  if (
+    !incoming.joinCode &&
+    incoming.classroomState !== 'ENDED' &&
+    existing?.joinCode &&
+    incoming.joinCodeExpiresAt === existing.joinCodeExpiresAt
+  ) {
+    return { ...incoming, joinCode: existing.joinCode };
+  }
+  return incoming;
 }
 
 const ClassroomContext = createContext<ClassroomContextValue | null>(null);
@@ -74,6 +94,19 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [loadStatus, setLoadStatus] = useState<ClassroomLoadStatus>('loading');
   const [optionsAvailable, setOptionsAvailable] = useState(false);
 
+  const refreshOptions = useCallback(async () => {
+    const optionsResult = await listClassroomOptionsApi();
+    if (optionsResult.status === 'ok') {
+      setScopes(optionsResult.scopes);
+      setProfiles(optionsResult.profiles);
+      setOptionsAvailable(true);
+    } else {
+      setScopes([]);
+      setProfiles([]);
+      setOptionsAvailable(false);
+    }
+  }, []);
+
   const refreshClassrooms = useCallback(async () => {
     setLoadStatus('loading');
     const [listResult, optionsResult] = await Promise.all([
@@ -82,7 +115,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     ]);
 
     if (listResult.status === 'ok') {
-      setClassrooms(listResult.classrooms);
+      setClassrooms((prev) =>
+        listResult.classrooms.map((incoming) =>
+          preserveJoinCode(
+            incoming,
+            prev.find((p) => p.id === incoming.id),
+          ),
+        ),
+      );
       setLoadStatus('ready');
     } else if (listResult.status === 'not_implemented') {
       setClassrooms([]);
@@ -114,7 +154,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       if (listResult.status === 'ok') {
-        setClassrooms(listResult.classrooms);
+        setClassrooms((prev) =>
+          listResult.classrooms.map((incoming) =>
+            preserveJoinCode(
+              incoming,
+              prev.find((p) => p.id === incoming.id),
+            ),
+          ),
+        );
         setLoadStatus('ready');
       } else if (listResult.status === 'not_implemented') {
         setClassrooms([]);
@@ -151,10 +198,11 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       const result = await getClassroomApi(id);
       if (result.status === 'ok') {
         setClassrooms((prev) => {
-          const exists = prev.some((c) => c.id === id);
-          return exists
-            ? prev.map((c) => (c.id === id ? result.classroom : c))
-            : [result.classroom, ...prev];
+          const existing = prev.find((c) => c.id === id);
+          const merged = preserveJoinCode(result.classroom, existing);
+          return existing
+            ? prev.map((c) => (c.id === id ? merged : c))
+            : [merged, ...prev];
         });
         return result.classroom;
       }
@@ -169,10 +217,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       if (result.status === 'ok') {
         setClassrooms((prev) => [result.classroom, ...prev]);
         setLoadStatus('ready');
+        // Refresh free scopes so an already-occupied kit is removed from the list.
+        void refreshOptions();
       }
       return result;
     },
-    [],
+    [refreshOptions],
   );
 
   const updateClassroom = useCallback(
@@ -183,7 +233,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       const result = await updateClassroomApi(id, patch);
       if (result.status === 'ok') {
         setClassrooms((prev) =>
-          prev.map((c) => (c.id === id ? result.classroom : c)),
+          prev.map((c) =>
+            c.id === id ? preserveJoinCode(result.classroom, c) : c,
+          ),
         );
       }
       return result;
@@ -191,39 +243,61 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const cancelClassroom = useCallback(async (id: string) => {
-    const result = await cancelClassroomApi(id);
-    if (result === 'ok') {
-      setClassrooms((prev) => prev.filter((c) => c.id !== id));
-    }
-    return result;
-  }, []);
+  const cancelClassroom = useCallback(
+    async (id: string): Promise<CancelClassroomResult> => {
+      const result = await cancelClassroomApi(id);
+      if (result.status === 'ok') {
+        const endedAt = new Date().toISOString();
+        setClassrooms((prev) =>
+          prev.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  classroomState: 'ENDED',
+                  sharingState: 'NOT_SHARING',
+                  joinCode: '',
+                  endedAt,
+                }
+              : c,
+          ),
+        );
+        // Cancelling frees the kit in PostgreSQL; refresh scopes immediately.
+        void refreshOptions();
+      }
+      return result;
+    },
+    [refreshOptions],
+  );
 
-  const rotateJoinCode = useCallback(async (id: string): Promise<boolean> => {
-    const result = await rotateJoinCodeApi(id);
-    if (result.status === 'ok') {
-      setClassrooms((prev) =>
-        prev.map((c) =>
-          c.id === id
-            ? {
-                ...c,
-                joinCode: result.code,
-                joinCodeExpiresAt: result.expiresAt,
-              }
-            : c,
-        ),
-      );
-      return true;
-    }
-    return false;
-  }, []);
+  const rotateJoinCode = useCallback(
+    async (id: string): Promise<RotateJoinCodeResult> => {
+      const result = await rotateJoinCodeApi(id);
+      if (result.status === 'ok') {
+        setClassrooms((prev) =>
+          prev.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  joinCode: result.code,
+                  joinCodeExpiresAt: result.expiresAt,
+                }
+              : c,
+          ),
+        );
+      }
+      return result;
+    },
+    [],
+  );
 
   const startClassroom = useCallback(
     async (id: string): Promise<MutateClassroomResult> => {
       const result = await startClassroomApi(id);
       if (result.status === 'ok') {
         setClassrooms((prev) =>
-          prev.map((c) => (c.id === id ? result.classroom : c)),
+          prev.map((c) =>
+            c.id === id ? preserveJoinCode(result.classroom, c) : c,
+          ),
         );
       }
       return result;
@@ -236,12 +310,15 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       const result = await endClassroomApi(id);
       if (result.status === 'ok') {
         setClassrooms((prev) =>
-          prev.map((c) => (c.id === id ? result.classroom : c)),
+          prev.map((c) =>
+            c.id === id ? preserveJoinCode(result.classroom, c) : c,
+          ),
         );
+        void refreshOptions();
       }
       return result;
     },
-    [],
+    [refreshOptions],
   );
 
   const setSharingState = useCallback(

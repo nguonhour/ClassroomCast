@@ -633,4 +633,69 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
       screen.getByText(/this browser cannot share a screen here/i),
     ).toBeInTheDocument();
   });
+
+  it('handles hidden join code after refresh and restores code + QR via POST /api/sessions/:id/join-code/rotate', async () => {
+    const user = userEvent.setup();
+    const reloadedClass = makeClassroom({
+      joinCode: '',
+      wifiSsid: '',
+    });
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
+      if (url.endsWith('/sessions')) return jsonResponse([reloadedClass]);
+      if (url.endsWith('/scopes')) return jsonResponse(SAMPLE_SCOPES);
+      if (url.endsWith('/policy-profiles'))
+        return jsonResponse(SAMPLE_PROFILES);
+      if (
+        url.endsWith('/sessions/cls-1/join-code/rotate') &&
+        init?.method === 'POST'
+      ) {
+        return jsonResponse({
+          code: 'R9P-55X',
+          expiresAt: '2026-12-12T12:00:00.000Z',
+        });
+      }
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
+
+    renderTeacherApp('/teacher/classes/cls-1');
+
+    expect(await screen.findByTestId('join-code-value')).toHaveTextContent(
+      'Replace the code to show it again.',
+    );
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeDisabled();
+    // Falls back to scopeName when wifiSsid is empty.
+    expect(screen.getByText('Portable Kit A')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Replace code' }));
+
+    expect(await screen.findByTestId('join-code-value')).toHaveTextContent(
+      'R9P-55X',
+    );
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeEnabled();
+  });
+
+  it('shows busy-kits notice when GET /api/scopes succeeds with an empty list', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
+      if (url.endsWith('/sessions')) return jsonResponse([makeClassroom()]);
+      if (url.endsWith('/scopes')) return jsonResponse([]);
+      if (url.endsWith('/policy-profiles'))
+        return jsonResponse(SAMPLE_PROFILES);
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
+
+    renderTeacherApp('/teacher/classes/new');
+
+    expect(
+      await screen.findByText(
+        /all your portable kits currently have an active class/i,
+      ),
+    ).toBeInTheDocument();
+  });
 });

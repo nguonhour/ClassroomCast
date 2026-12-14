@@ -365,6 +365,7 @@ export const en = {
       inClassLabel: 'In class (seats)',
       waitingLabel: 'Waiting for approval',
       joinCodeLabel: 'Join code',
+      joinCodeHidden: 'Hidden',
       openLiveButton: 'Open live class',
       seeJoinInfoButton: 'Join info',
       seeSummaryButton: 'See closure summary',
@@ -404,6 +405,10 @@ export const en = {
       scopesNotReadyTitle: 'Portable kits aren’t available from the server yet',
       scopesNotReadyBody:
         'Once the local server provides your assigned kits, they will appear here automatically. You can still test the class title and seat checks below.',
+      allKitsBusyTitle: 'All your portable kits currently have an active class',
+      allKitsBusyBody:
+        'Only one active class per kit is allowed. Cancel or end your current class on My classes before creating another.',
+      allKitsBusyOption: 'No free kits available right now',
       noKitsOption: 'No kits returned by server yet',
       scopeRequiredError:
         'A portable kit from the server is required before creating a class.',
@@ -477,8 +482,12 @@ export const en = {
       copiedCodeButton: 'Copied',
       replaceCodeButton: 'Replace code',
       codeUnavailable: 'Replace the code to show it again.',
+      notFoundActionError:
+        'This class could not be found or is no longer available.',
       qrCaptionPrefix: 'The QR code opens',
       qrCaptionSuffix: '— the same page and code shown here.',
+      qrNoCodeCaptionSuffix:
+        '— click Replace code to include a fresh class code in the QR.',
       joiningAsideEyebrow: 'Joining',
       waitingRowLabel: 'Waiting to be let in',
       inClassRowLabel: 'In class',

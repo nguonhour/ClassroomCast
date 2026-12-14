@@ -85,7 +85,9 @@ export function ClassroomCard({ classroom, eyebrow }: ClassroomCardProps) {
 
           <div className="flex flex-col gap-0.5 rounded-[10px] bg-paper px-3.5 py-3">
             <span className="font-mono text-[22px] leading-7 font-bold text-ink">
-              {classroom.classroomState === 'ENDED' ? '—' : classroom.joinCode}
+              {classroom.classroomState === 'ENDED'
+                ? '—'
+                : classroom.joinCode || en.classroom.dashboard.joinCodeHidden}
             </span>
             <span className="text-xs text-ink-2">
               {en.classroom.dashboard.joinCodeLabel}
