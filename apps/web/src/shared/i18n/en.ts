@@ -464,9 +464,12 @@ export const en = {
       inClassLabel: 'In class (seats)',
       waitingLabel: 'Waiting for approval',
       joinCodeLabel: 'Join code',
+      joinCodeHidden: 'Hidden',
       openLiveButton: 'Open live class',
       seeJoinInfoButton: 'Join info',
       seeSummaryButton: 'See closure summary',
+      finishClosingButton: 'Finish closing class',
+      finishClosingShortButton: 'Finish closing',
       startClassButton: 'Start class',
       readinessEyebrow: 'Local readiness',
       readinessTitle: 'Is everything here working?',
@@ -503,6 +506,10 @@ export const en = {
       scopesNotReadyTitle: 'Portable kits aren’t available from the server yet',
       scopesNotReadyBody:
         'Once the local server provides your assigned kits, they will appear here automatically. You can still test the class title and seat checks below.',
+      allKitsBusyTitle: 'All your portable kits currently have an active class',
+      allKitsBusyBody:
+        'Only one active class per kit is allowed. Cancel or end your current class on My classes before creating another.',
+      allKitsBusyOption: 'No free kits available right now',
       noKitsOption: 'No kits returned by server yet',
       scopeRequiredError:
         'A portable kit from the server is required before creating a class.',
@@ -558,6 +565,20 @@ export const en = {
       startingClassButton: 'Starting…',
       goToLiveButton: 'Go to live class',
       endClassButton: 'End class…',
+      retryEndButton: 'Retry closing class',
+      retryingEndButton: 'Retrying…',
+      startConflicts: {
+        restrictionsUnverified:
+          'This class has website restrictions selected, and restriction checking isn’t ready on this server yet. Edit the class to choose No restrictions, then press Start class.',
+        scopeOrCode:
+          'Can’t start this class right now. Replace the join code if it expired, or check with IT that you still have access to this portable kit.',
+        invalidState:
+          'This class can’t be started because it has already started or ended. Refresh to see its latest status.',
+      },
+      endConflicts: {
+        invalidState:
+          'Only an open class can be ended. Refresh to see its latest status.',
+      },
       endDialogTitle: 'End this class?',
       endDialogConsequences: [
         'Screen sharing stops and every student loses access.',
@@ -576,8 +597,12 @@ export const en = {
       copiedCodeButton: 'Copied',
       replaceCodeButton: 'Replace code',
       codeUnavailable: 'Replace the code to show it again.',
+      notFoundActionError:
+        'This class could not be found or is no longer available.',
       qrCaptionPrefix: 'The QR code opens',
       qrCaptionSuffix: '— the same page and code shown here.',
+      qrNoCodeCaptionSuffix:
+        '— click Replace code to include a fresh class code in the QR.',
       joiningAsideEyebrow: 'Joining',
       waitingRowLabel: 'Waiting to be let in',
       inClassRowLabel: 'In class',
@@ -591,6 +616,13 @@ export const en = {
       closureTrackNetwork: '2 · Network restore',
       closureAccessStopped: 'Screen sharing stopped and join code closed.',
       closureAccessNote: 'Students can no longer join or view this class.',
+      closurePendingTitle: 'Stopping screen sharing and closing the join code…',
+      closurePendingNote:
+        'New students are blocked from joining. Press Retry closing class if this does not complete.',
+      closureUnresolvedTitle:
+        'Screen sharing closure hasn’t been confirmed yet.',
+      closureUnresolvedNote:
+        'New students are blocked from joining, but stopping the live screen room could not be confirmed. Press Retry closing class once the media server is running — this portable kit stays reserved until closure is confirmed.',
       closureNetworkRestored: 'Prior network rules restored and verified.',
       closureNetworkNone:
         'No temporary website restrictions were applied for this class.',
@@ -601,6 +633,7 @@ export const en = {
       eyebrow: 'Join the class',
       exitButton: 'Exit projector view',
       closedBanner: 'This class has ended. The join code no longer works.',
+      closingBanner: 'This class is closing. The join code no longer works.',
       stepWifi: '1 · Connect to Wi-Fi',
       stepScan: '2 · Scan the QR code, or open',
       stepCode: '3 · Enter the class code',
@@ -616,6 +649,10 @@ export const en = {
     live: {
       backToDetails: 'Join info & details',
       eyebrowFallback: 'Live class',
+      closingAlertTitle: 'This class is closing.',
+      closingAlertBody:
+        'New students are blocked from joining, but stopping the live screen room hasn’t been confirmed yet. Open closure status to retry.',
+      seeClosureStatusButton: 'See closure status',
       waitingHeading: 'Waiting to be let in',
       waitingCountSuffix: 'waiting',
       waitingEmpty: 'Nobody is waiting.',

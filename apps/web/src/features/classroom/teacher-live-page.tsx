@@ -32,6 +32,7 @@ export function TeacherLivePage() {
   } = useClassrooms();
 
   const [endOpen, setEndOpen] = useState(false);
+  const [retryingEnd, setRetryingEnd] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lookupDoneId, setLookupDoneId] = useState<string | null>(null);
 
@@ -111,6 +112,27 @@ export function TeacherLivePage() {
       setActionError(en.classroom.actionNotAvailableNote);
     } else if (result.status === 'unauthorized') {
       setActionError(en.classroom.unauthorizedNote);
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
+    } else {
+      setActionError(result.message ?? en.classroom.actionErrorNote);
+    }
+  }
+
+  async function handleRetryEnd() {
+    if (!classroom) return;
+    setActionError(null);
+    setRetryingEnd(true);
+    const result = await endClassroom(classroom.id);
+    setRetryingEnd(false);
+    if (result.status === 'ok') {
+      void navigate(`/teacher/classes/${classroom.id}`, { replace: true });
+      return;
+    }
+    if (result.status === 'unauthorized') {
+      setActionError(en.classroom.unauthorizedNote);
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
     } else {
       setActionError(result.message ?? en.classroom.actionErrorNote);
     }
@@ -153,6 +175,23 @@ export function TeacherLivePage() {
                 {en.classroom.dashboard.seeSummaryButton}
               </Link>
             </Button>
+          ) : classroom.classroomState === 'ENDING' ? (
+            <>
+              <Button asChild variant="secondary">
+                <Link to={`/teacher/classes/${classroom.id}`}>
+                  {en.classroom.live.seeClosureStatusButton}
+                </Link>
+              </Button>
+              <Button
+                loading={retryingEnd}
+                onClick={() => void handleRetryEnd()}
+                variant="dangerSolid"
+              >
+                {retryingEnd
+                  ? en.classroom.detail.retryingEndButton
+                  : en.classroom.detail.retryEndButton}
+              </Button>
+            </>
           ) : (
             <Button onClick={() => setEndOpen(true)} variant="danger">
               {en.classroom.detail.endClassButton}
@@ -160,6 +199,17 @@ export function TeacherLivePage() {
           )}
         </div>
       </header>
+
+      {classroom.classroomState === 'ENDING' && (
+        <Card className="px-4 py-3 text-sm" role="alert" variant="alert">
+          <strong className="font-semibold text-ink">
+            {en.classroom.live.closingAlertTitle}
+          </strong>{' '}
+          <span className="text-ink-2">
+            {en.classroom.live.closingAlertBody}
+          </span>
+        </Card>
+      )}
 
       {actionError && (
         <Card className="px-4 py-3 text-sm" role="alert" variant="alert">
@@ -288,10 +338,10 @@ export function TeacherLivePage() {
                 {en.classroom.live.joiningCardHeading}
               </h2>
               <p className="font-mono text-2xl font-bold tracking-[0.06em] text-ink">
-                {classroom.joinCode}
+                {classroom.joinCode || en.classroom.dashboard.joinCodeHidden}
               </p>
               <p className="font-mono text-xs text-ink-2">
-                Wi-Fi {classroom.wifiSsid}
+                Wi-Fi {classroom.wifiSsid || classroom.scopeName}
               </p>
               <p className="text-[13px] text-ink-2">
                 {classroom.admissionMode === 'MANUAL'
