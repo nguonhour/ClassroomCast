@@ -40,14 +40,14 @@ services:
         '--config',
         '/etc/livekit.yaml',
         '--node-ip',
-        '${LIVEKIT_NODE_IP:?Set LIVEKIT_NODE_IP to the Ubuntu host LAN IPv4 address}',
+        '${LIVEKIT_NODE_IP:?Set LIVEKIT_NODE_IP to the Docker host LAN IPv4 address}',
       ]
     environment:
       LIVEKIT_KEYS: '${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}'
     ports:
       - '7880:7880/tcp'
       - '7881:7881/tcp'
-      - '50000-51000:50000-51000/udp'
+      - '7882:7882/udp'
     volumes:
       - ../livekit/livekit.yaml:/etc/livekit.yaml:ro
     healthcheck:

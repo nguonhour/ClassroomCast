@@ -12,6 +12,8 @@ Staff login, logout, profile and guard tested locally. Staff login rate limiting
 
 T13.04–T13.08 passed local HTTP and PostgreSQL tests. The teacher form requires an active network scope. Cancellation records an end time for an unstarted class and releases its scope.
 
+Guest and approval UI (`T13.54–T13.62`, `T13.66`) handed over to Sengkea, wired to live `StudentAdmissionController` endpoints (`#29`) on `feat/guest-admission-ui`, and verified with 12 Vitest + React Testing Library tests (53/53 web tests passing locally).
+
 ## Sprint planning
 
 Prerequisite from the roadmap — Design baseline for selected work.
@@ -52,12 +54,12 @@ Prerequisite from the roadmap — Auth guards and schema.
 | T13.07 | Implement edit API | Let the owning teacher update permitted classroom settings and reject edits the current state disallows. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 | T13.08 | Implement cancel API | Let the owning teacher cancel an unstarted classroom so it cannot open for guests. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 | T13.09 | Implement ownership checks | Check who owns the classroom before allowing teacher actions. Knowing another classroom’s ID gives a teacher no control over it. | M / Must | Tested locally | [Classroom management HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) · Other teachers receive 404 for detail, edit and cancellation; forged `teacherId` is rejected. |
-| T13.13 | Implement start API | Accept the teacher’s start request and mark the classroom active after readiness checks pass. Screen sharing starts separately. | M / Must | Planned | — |
-| T13.14 | Implement lifecycle transitions | Define which classroom states may follow one another. For example, reject a request to restart an ended classroom. | M / Must | Planned | — |
-| T13.15 | Implement end API | Let the owning teacher end an active class and begin shutting down guest access and media sessions. | M / Must | Planned | — |
-| T13.17 | Record lifecycle audit events | Record who performed a lifecycle action, which classroom it affected, when it happened and the outcome. | S / Must | Planned | — |
-| T13.18 | Reject new operations during closure | Once closing begins, reject new joins and broadcasts so cleanup can finish. | M / Must | Planned | — |
-| T13.19 | Test state transitions and ownership | Test valid and invalid state changes, including a second teacher trying to change someone else’s classroom. | M / Must | Planned | — |
+| T13.13 | Implement start API | Accept the teacher’s start request and mark the classroom active after readiness checks pass. Screen sharing starts separately. | M / Must | Tested locally | POST /api/sessions/:id/start checks scope access and code expiry. Restricted starts await T16.96. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.14 | Implement lifecycle transitions | Define which classroom states may follow one another. For example, reject a request to restart an ended classroom. | M / Must | Tested locally | Concurrent start, invalid transitions and ownership checks passed. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.15 | Implement end API | Let the owning teacher end an active class and begin shutting down guest access and media sessions. | M / Must | Tested locally | POST /api/sessions/:id/end blocks joins during ENDING. Simulated LiveKit timeout and successful retry passed. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.17 | Record lifecycle audit events | Record who performed a lifecycle action, which classroom it affected, when it happened and the outcome. | S / Must | Tested locally | Verified actor, classroom, timestamp and outcome for lifecycle changes, including a closure retry. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.18 | Reject new operations during closure | Once closing begins, reject new joins and broadcasts so cleanup can finish. | M / Must | Tested locally | Verified that late joins, broadcast starts and resumes fail during ENDING without creating new records. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.19 | Test state transitions and ownership | Test valid and invalid state changes, including a second teacher trying to change someone else’s classroom. | M / Must | Tested locally | Verified concurrent starts, invalid transitions, cancellation, closure retry and second-teacher denial. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 
 ## Guest admission service
 
@@ -65,8 +67,8 @@ Prerequisite from the roadmap — Classroom state and code validation.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Planned | — |
-| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Planned | — |
+| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Tested locally | Redis checks passed for concurrent attempts, separate IPs, Retry-After and window reset. [HTTP tests](../../../apps/api/test/jest/classroom/student-admission.e2e-spec.ts) |
+| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Tested locally | Two occupied classrooms verified for status, exchange, subscription and stream isolation. [HTTP tests](../../../apps/api/test/jest/classroom/student-admission.e2e-spec.ts) |
 
 ## Guest and approval UI
 
@@ -74,16 +76,16 @@ Prerequisite from the roadmap — Admission contract; integrate after APIs.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Planned | — |
-| T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Planned | — |
-| T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Planned | — |
-| T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Planned | — |
-| T13.58 | Create waiting screen | Tell a pending guest that the teacher must approve the request before classroom access begins. | S / Must | Planned | — |
-| T13.59 | Create rejection screen | Tell the guest when the teacher rejects their request and keep classroom content inaccessible. | S / Must | Planned | — |
-| T13.60 | Create full-class state | Show that the classroom is full when the server cannot allocate a seat. | S / Must | Planned | — |
-| T13.61 | Create invalid-code state | Explain that the join code is invalid or expired and let the guest enter a current code. | S / Must | Planned | — |
-| T13.62 | Create ended state | Tell the guest the class has ended and stop offering entry to that session. | S / Must | Planned | — |
-| T13.66 | Test guest admission states | Exercise the guest interface for approved, pending, rejected, full, invalid-code and ended outcomes. | M / Must | Planned | — |
+| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Tested locally | Handed over to Sengkea · `UI01` [guest landing page](../../../apps/web/src/features/landing/guest-landing-page.tsx) + QR entry flow tested in [guest-admission.test.tsx](../../../apps/web/src/features/guest/guest-admission.test.tsx). |
+| T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Tested locally | Handed over to Sengkea · `UI12` [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) with `?code=` prefill and 6-character code validation. |
+| T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Tested locally | Handed over to Sengkea · `2–200` trimmed character display name field and validation in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx). |
+| T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Tested locally | Handed over to Sengkea · Strict HTTP client in [guest-api.ts](../../../apps/web/src/features/guest/guest-api.ts) wired to `POST /api/sessions/join` (stable UUID v4 `requestKey` across retries), `GET /api/sessions/:id/admission`, and `POST /api/sessions/:id/participant-session`. |
+| T13.58 | Create waiting screen | Tell a pending guest that the teacher must approve the request before classroom access begins. | S / Must | Tested locally | Handed over to Sengkea · `UI31` [guest-waiting-page.tsx](../../../apps/web/src/features/guest/guest-waiting-page.tsx) distinguishing `NOT_STARTED` vs `OPEN`, polling admission status, and exchanging for `student_session` when admitted. |
+| T13.59 | Create rejection screen | Tell the guest when the teacher rejects their request and keep classroom content inaccessible. | S / Must | Tested locally | Handed over to Sengkea · `UI35/UI36` [guest-outcome-card.tsx](../../../apps/web/src/features/guest/guest-outcome-card.tsx) + admission verification guard in [guest-classroom-page.tsx](../../../apps/web/src/features/guest/guest-classroom-page.tsx) keeping classroom content inaccessible for rejected, removed, and blocked guests. |
+| T13.60 | Create full-class state | Show that the classroom is full when the server cannot allocate a seat. | S / Must | Tested locally | Handed over to Sengkea · `CLASS_FULL` (`409`) warning banner in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) keeping input editable for retry without invented seat counts. |
+| T13.61 | Create invalid-code state | Explain that the join code is invalid or expired and let the guest enter a current code. | S / Must | Tested locally | Handed over to Sengkea · `CODE_NOT_FOUND` (`404`) and `CODE_EXPIRED` (`409`) inline + banner states in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) allowing immediate code correction. |
+| T13.62 | Create ended state | Tell the guest the class has ended and stop offering entry to that session. | S / Must | Tested locally | Handed over to Sengkea · `CLASS_ENDED` (`409`) and `classState: 'ENDED'` outcome screen in [guest-outcome-card.tsx](../../../apps/web/src/features/guest/guest-outcome-card.tsx), [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx), [guest-waiting-page.tsx](../../../apps/web/src/features/guest/guest-waiting-page.tsx), and [guest-classroom-page.tsx](../../../apps/web/src/features/guest/guest-classroom-page.tsx). |
+| T13.66 | Test guest admission states | Exercise the guest interface for approved, pending, rejected, full, invalid-code and ended outcomes. | M / Must | Tested locally | Handed over to Sengkea · 12 Vitest + React Testing Library tests passing in [guest-admission.test.tsx](../../../apps/web/src/features/guest/guest-admission.test.tsx) (`pnpm --filter @classroomcast/web test`: 53/53 passed; `lint`, `typecheck`, `build` passed). |
 
 ## Realtime and basic broadcast
 
@@ -91,9 +93,9 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Planned | — |
-| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Planned | — |
-| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Planned | — |
+| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Tested locally | Verified WebSocket connections on the API port and rejection of untrusted origins. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
+| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Tested locally | Verified staff, waiting guest and admitted guest connections in [Chromium](../../../tests/e2e/session-management.spec.ts). |
+| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Tested locally | Verified cookie authentication, revoked sessions, classroom isolation and disconnection at token expiry. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
 | T13.70 | Authorize rooms | Let the server choose which event groups a connection may join. A pending guest may receive updates only about their own request. | M / Must | Planned | — |
 | T13.71 | Emit admission events | Send an event when admission is requested, approved or rejected so the authorized teacher or affected guest sees the change. | M / Must | Planned | — |
 | T13.73 | Update guest status | Update the guest’s waiting screen when a decision arrives and show either classroom access or rejection. | M / Must | Planned | — |

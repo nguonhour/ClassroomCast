@@ -48,7 +48,10 @@ describe('AdmittedParticipantGuard', () => {
   it('rejects requests with a non-UUID participantId with 401', async () => {
     const context = createContext({
       params: { id: CLASSROOM_ID },
-      participantSession: { participantId: 'not-a-uuid' },
+      participantSession: {
+        classroomSessionId: CLASSROOM_ID,
+        participantId: 'not-a-uuid',
+      },
     });
 
     await expect(guard.canActivate(context)).rejects.toThrow(
@@ -60,7 +63,10 @@ describe('AdmittedParticipantGuard', () => {
   it('rejects requests with a non-UUID classroom id with 400', async () => {
     const context = createContext({
       params: { id: 'not-a-uuid' },
-      participantSession: { participantId: PARTICIPANT_ID },
+      participantSession: {
+        classroomSessionId: CLASSROOM_ID,
+        participantId: PARTICIPANT_ID,
+      },
     });
 
     await expect(guard.canActivate(context)).rejects.toThrow(
@@ -74,7 +80,10 @@ describe('AdmittedParticipantGuard', () => {
 
     const context = createContext({
       params: { id: CLASSROOM_ID },
-      participantSession: { participantId: PARTICIPANT_ID },
+      participantSession: {
+        classroomSessionId: CLASSROOM_ID,
+        participantId: PARTICIPANT_ID,
+      },
     });
 
     await expect(guard.canActivate(context)).rejects.toThrow(
@@ -94,7 +103,10 @@ describe('AdmittedParticipantGuard', () => {
 
       const context = createContext({
         params: { id: CLASSROOM_ID },
-        participantSession: { participantId: PARTICIPANT_ID },
+        participantSession: {
+          classroomSessionId: CLASSROOM_ID,
+          participantId: PARTICIPANT_ID,
+        },
       });
 
       await expect(guard.canActivate(context)).rejects.toThrow(
@@ -113,7 +125,10 @@ describe('AdmittedParticipantGuard', () => {
 
     const request: Partial<RequestWithParticipant> = {
       params: { id: CLASSROOM_ID },
-      participantSession: { participantId: PARTICIPANT_ID },
+      participantSession: {
+        classroomSessionId: CLASSROOM_ID,
+        participantId: PARTICIPANT_ID,
+      },
     };
     const context = createContext(request);
 
@@ -135,7 +150,10 @@ describe('AdmittedParticipantGuard', () => {
 
     const request: Partial<RequestWithParticipant> = {
       params: { id: CLASSROOM_ID },
-      participantSession: { identityReference: 'browser-ref-123' },
+      participantSession: {
+        classroomSessionId: CLASSROOM_ID,
+        identityReference: 'browser-ref-123',
+      },
     };
     const context = createContext(request);
 

@@ -32,7 +32,11 @@ export class StaffAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<StaffRequest>();
-    const cookies = request.headers.cookie;
+    Object.assign(request, await this.authenticate(request.headers.cookie));
+    return true;
+  }
+
+  async authenticate(cookies: string | undefined) {
     const token = cookies?.match(/(?:^|;\s*)staff_access=([^;]+)/)?.[1];
     if (!token) {
       throw new UnauthorizedException({ code: 'SESSION_EXPIRED' });
@@ -76,14 +80,15 @@ export class StaffAuthGuard implements CanActivate {
       claims.sub,
       claims.sid,
     );
-    request.user = currentSession.user;
-    request.sessionId = claims.sid;
-    request.authMetadata = {
-      accessExpiresAt: new Date(claims.exp * 1000).toISOString(),
-      sessionExpiresAt: currentSession.sessionExpiresAt.toISOString(),
-      serverTime: new Date().toISOString(),
+    return {
+      user: currentSession.user,
+      sessionId: claims.sid,
+      authMetadata: {
+        accessExpiresAt: new Date(claims.exp * 1000).toISOString(),
+        sessionExpiresAt: currentSession.sessionExpiresAt.toISOString(),
+        serverTime: new Date().toISOString(),
+      },
     };
-    return true;
   }
 
   private logJwtClaimRejection(error: unknown): void {

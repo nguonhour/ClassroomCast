@@ -267,6 +267,9 @@ test('real LiveKit frames across renewal, authority changes, recovery and explic
       ).status(),
     ).toBe(401);
     await frames('expired');
+    // LiveKit uses real time to validate room management tokens.
+    // Start the next staff session with the API clock back in sync.
+    advance(0);
     await signIn();
     expect((await page.request.get(url)).status()).toBe(200);
     await frames('reauthenticated');
@@ -317,7 +320,7 @@ test('real LiveKit frames across renewal, authority changes, recovery and explic
     });
     await data.db.userRole.updateMany({
       where: { userId: teacher.id },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: new Date(), revokedBy: teacher.id },
     });
     expect(
       (
@@ -329,7 +332,7 @@ test('real LiveKit frames across renewal, authority changes, recovery and explic
     await frames('role removed');
     await data.db.userRole.updateMany({
       where: { userId: teacher.id },
-      data: { revokedAt: null },
+      data: { revokedAt: null, revokedBy: null },
     });
     const end = await page.request.post(url + '/media/close', {
       headers: originHeaders,

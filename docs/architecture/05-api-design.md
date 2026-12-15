@@ -13,6 +13,8 @@ The following endpoints come from the prior architecture sketch. They are propos
 | Create class             | POST /api/sessions                               | Teacher; generates unique active join code                                                                                                                                       |
 | List and view classes    | GET /api/sessions and GET /api/sessions/:id      | Teacher’s own classrooms. Raw join codes are returned at creation and rotation only.                                                                                             |
 | Edit class               | PATCH /api/sessions/:id                          | Owner only, while created or open. Capacity must cover admitted participants. The selected profile may change only before start.                                                 |
+| Start class | POST /api/sessions/:id/start | Owner with TCH and trusted Origin. Empty body. Returns 200 and the OPEN classroom after checking CREATED state, active scope grant and join code expiry. A selected restriction profile blocks opening until enforcement verification is available (T16.96). Sharing starts separately. |
+| End class | POST /api/sessions/:id/end | Same authorization and empty body. Returns 200 with the classroom. OPEN becomes ENDING before media cleanup. Retry ENDING with the same endpoint. Only verified closure returns ENDED and releases the scope. Both routes return 404 for an unavailable classroom and 409 for invalid transitions. |
 | Cancel class             | DELETE /api/sessions/:id                         | Owner only, while created, unopened, and without an active broadcast. Returns 204, records ENDED, and releases the scope.                                                        |
 | Load create-form options | GET /api/scopes and GET /api/policy-profiles     | Teacher role. Lists active, unoccupied scopes with an unrevoked grant for the signed-in teacher, and active profiles with versions. Start-time policy approval remains separate. |
 | Replace join code        | POST /api/sessions/:id/join-code/rotate          | Owner only, while the classroom is active. Returns the new code and expiry.                                                                                                      |
@@ -25,6 +27,30 @@ The following endpoints come from the prior architecture sketch. They are propos
 | Read enforcement         | GET /api/scopes/:id/status                       | Authorized operator; desired and observed state                                                                                                                                  |
 | Emergency restore        | POST /api/scopes/:id/restore                     | Administrator; recorded, idempotent operation                                                                                                                                    |
 | Diagnostics              | GET /api/health                                  | Public minimal readiness; detailed network status is restricted                                                                                                                  |
+
+### Classroom lifecycle implementation (T13.17–T13.19)
+
+Each successful create, edit, join-code rotation, start, cancellation, closure start and verified end writes a CONFIRMED audit event in the same transaction as the change. Events identify the acting teacher, classroom and time. They omit join codes and credentials. Action names remain provisional under D27.
+
+The owning teacher moves an OPEN classroom to ENDING before media cleanup. New joins recheck the state under a database lock, even when the initial eligibility check succeeded. Broadcast starts, resumes, new media tokens and stream connections also require an active classroom. Cleanup and closure retries remain available.
+
+An unresolved LiveKit result leaves the class in ENDING and records CLOSE_CLASSROOM_MEDIA with outcome UNRESOLVED. A successful retry records the confirmed media outcome and END_CLASSROOM with the same operation ID, without repeating BEGIN_CLASSROOM_CLOSURE. Cancelling a CREATED classroom records CANCEL_CLASSROOM separately.
+
+### Guest admission controls (T13.50–T13.51)
+
+After origin validation, `POST /api/sessions/join` reserves an attempt in Redis before checking the request fields or classroom code. The default is 30 attempts per source IP in a fixed 60-second window starting at the first attempt. All codes and browser sessions from that IP share the allowance. Adjust `ADMISSION_MAX_ATTEMPTS` and `ADMISSION_WINDOW_SECONDS` in the API environment if a proxy or NAT combines multiple guests under one address.
+
+Excess requests receive HTTP 429 with `RATE_LIMITED` and a `Retry-After` header in seconds. Rejected attempts do not extend the window. An unavailable counter returns HTTP 503 with `ADMISSION_UNAVAILABLE`. Neither response creates a participant. Status polling and session exchange do not consume join attempts.
+
+A pending cookie can retrieve status or exchange a credential only for a classroom where that browser has a matching participant. Missing membership returns HTTP 404. Media requests require the signed classroom ID to match the route and the participant to be admitted in that classroom. A valid session for another class returns HTTP 403.
+
+### Socket.IO connections (T13.67–T13.69)
+
+Socket.IO shares the API port at `/api/sessions/socket.io`. A reverse proxy must forward WebSocket upgrades on this path. Only the configured `WEB_ORIGIN` is accepted. The path lets browsers send existing HttpOnly staff and guest cookies.
+
+The client selects `staff`, `pending` or `guest` and supplies the classroom ID for either guest mode. The API verifies the staff session, pending request or admitted participant session against the database. It derives identity from verified credentials and emits `session:ready` with the connection kind and applicable classroom ID.
+
+The server rechecks session or membership validity every 30 seconds and disconnects if verification fails. At signed token expiry it emits `session:expired` and closes the connection. Room authorization and admission events follow in T13.70 and T13.71. The waiting page still polls for admission status.
 
 ## 3. Shared request and response semantics
 

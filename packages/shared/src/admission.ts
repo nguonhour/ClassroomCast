@@ -87,6 +87,11 @@ export type JoinErrorCode =
   | 'CLASS_FULL'
   | 'BLOCKED';
 
+// Temporary failures are handled separately from a classroom rejection.
+// HTTP 429 includes Retry-After in seconds. HTTP 503 means the limiter is unavailable.
+export type JoinApiErrorCode =
+  JoinErrorCode | 'RATE_LIMITED' | 'ADMISSION_UNAVAILABLE';
+
 /** `200` result of `GET /api/sessions/:id/admission`. */
 export interface AdmissionStatusResponse {
   participantId: string;

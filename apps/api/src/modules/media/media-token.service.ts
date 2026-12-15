@@ -1,3 +1,4 @@
+import { withClassroomLock } from './with-classroom-lock';
 import {
   ConflictException,
   ForbiddenException,
@@ -44,60 +45,67 @@ export class MediaTokenService {
     teacher: AuthenticatedTeacher;
     now?: Date;
   }): Promise<PublishMediaTokenResponse> {
-    const classroom = await this.prisma.classroomSession.findUnique({
-      where: { id: params.classroomSessionId },
-      select: {
-        id: true,
-        teacherId: true,
-        classroomState: true,
-        broadcasts: {
-          where: { endedAt: null },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
+    return withClassroomLock<PublishMediaTokenResponse>(
+      this.prisma,
+      params.classroomSessionId,
+      async (tx) => {
+        const classroom = await tx.classroomSession.findUnique({
+          where: { id: params.classroomSessionId },
           select: {
             id: true,
-            sfuRoomReference: true,
+            teacherId: true,
+            classroomState: true,
+            broadcasts: {
+              where: { endedAt: null },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: {
+                id: true,
+                sfuRoomReference: true,
+              },
+            },
           },
-        },
+        });
+
+        if (!classroom) {
+          throw new NotFoundException('Classroom session not found');
+        }
+
+        if (classroom.teacherId !== params.teacher.userId) {
+          throw new ForbiddenException(
+            'Only the owning teacher can publish in this classroom',
+          );
+        }
+
+        if (!PUBLISHABLE_CLASSROOM_STATES.includes(classroom.classroomState)) {
+          throw new ConflictException(
+            'Classroom session is not open for publishing',
+          );
+        }
+
+        const activeBroadcast = classroom.broadcasts[0];
+        const roomName =
+          activeBroadcast?.sfuRoomReference.trim() ||
+          `classroom-${classroom.id}`;
+        const participantIdentity = `teacher:${params.teacher.userId}`;
+
+        const issued = await this.livekitTokens.issueTeacherPublishToken({
+          roomName,
+          participantIdentity,
+          participantName: params.teacher.fullName,
+          now: params.now,
+        });
+
+        return {
+          token: issued.token,
+          livekitUrl: issued.livekitUrl,
+          roomName: issued.roomName,
+          participantIdentity: issued.participantIdentity,
+          role: 'publisher',
+          expiresAt: issued.expiresAt.toISOString(),
+        };
       },
-    });
-
-    if (!classroom) {
-      throw new NotFoundException('Classroom session not found');
-    }
-
-    if (classroom.teacherId !== params.teacher.userId) {
-      throw new ForbiddenException(
-        'Only the owning teacher can publish in this classroom',
-      );
-    }
-
-    if (!PUBLISHABLE_CLASSROOM_STATES.includes(classroom.classroomState)) {
-      throw new ConflictException(
-        'Classroom session is not open for publishing',
-      );
-    }
-
-    const activeBroadcast = classroom.broadcasts[0];
-    const roomName =
-      activeBroadcast?.sfuRoomReference.trim() || `classroom-${classroom.id}`;
-    const participantIdentity = `teacher:${params.teacher.userId}`;
-
-    const issued = await this.livekitTokens.issueTeacherPublishToken({
-      roomName,
-      participantIdentity,
-      participantName: params.teacher.fullName,
-      now: params.now,
-    });
-
-    return {
-      token: issued.token,
-      livekitUrl: issued.livekitUrl,
-      roomName: issued.roomName,
-      participantIdentity: issued.participantIdentity,
-      role: 'publisher',
-      expiresAt: issued.expiresAt.toISOString(),
-    };
+    );
   }
 
   /**
@@ -115,54 +123,60 @@ export class MediaTokenService {
       );
     }
 
-    const classroom = await this.prisma.classroomSession.findUnique({
-      where: { id: params.classroomSessionId },
-      select: {
-        id: true,
-        classroomState: true,
-        broadcasts: {
-          where: { endedAt: null },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
+    return withClassroomLock<SubscribeMediaTokenResponse>(
+      this.prisma,
+      params.classroomSessionId,
+      async (tx) => {
+        const classroom = await tx.classroomSession.findUnique({
+          where: { id: params.classroomSessionId },
           select: {
             id: true,
-            sfuRoomReference: true,
+            classroomState: true,
+            broadcasts: {
+              where: { endedAt: null },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: {
+                id: true,
+                sfuRoomReference: true,
+              },
+            },
           },
-        },
+        });
+
+        if (!classroom) {
+          throw new NotFoundException('Classroom session not found');
+        }
+
+        if (classroom.classroomState !== SUBSCRIBABLE_CLASSROOM_STATE) {
+          throw new ConflictException(
+            'Classroom session is not open for subscribing',
+          );
+        }
+
+        const activeBroadcast = classroom.broadcasts[0];
+        const roomName = activeBroadcast?.sfuRoomReference.trim();
+        if (!roomName) {
+          throw new ConflictException('No active broadcast in this classroom');
+        }
+
+        const participantIdentity = `student:${params.participant.participantId}`;
+        const issued = await this.livekitTokens.issueStudentSubscribeToken({
+          roomName,
+          participantIdentity,
+          participantName: params.participant.displayName ?? undefined,
+          now: params.now,
+        });
+
+        return {
+          token: issued.token,
+          livekitUrl: issued.livekitUrl,
+          roomName: issued.roomName,
+          participantIdentity: issued.participantIdentity,
+          role: 'subscriber',
+          expiresAt: issued.expiresAt.toISOString(),
+        };
       },
-    });
-
-    if (!classroom) {
-      throw new NotFoundException('Classroom session not found');
-    }
-
-    if (classroom.classroomState !== SUBSCRIBABLE_CLASSROOM_STATE) {
-      throw new ConflictException(
-        'Classroom session is not open for subscribing',
-      );
-    }
-
-    const activeBroadcast = classroom.broadcasts[0];
-    const roomName = activeBroadcast?.sfuRoomReference.trim();
-    if (!roomName) {
-      throw new ConflictException('No active broadcast in this classroom');
-    }
-
-    const participantIdentity = `student:${params.participant.participantId}`;
-    const issued = await this.livekitTokens.issueStudentSubscribeToken({
-      roomName,
-      participantIdentity,
-      participantName: params.participant.displayName ?? undefined,
-      now: params.now,
-    });
-
-    return {
-      token: issued.token,
-      livekitUrl: issued.livekitUrl,
-      roomName: issued.roomName,
-      participantIdentity: issued.participantIdentity,
-      role: 'subscriber',
-      expiresAt: issued.expiresAt.toISOString(),
-    };
+    );
   }
 }

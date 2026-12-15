@@ -10,7 +10,7 @@
 | LiveKit      | Docker                        | `ws://localhost:7880`       |
 | Redis        | Docker                        | `localhost:6380`            |
 
-The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home, Nginx, and the future enforcement adapter are intentionally not part of this initial runtime.
+The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home has a separate, optional [standalone test deployment](../../infrastructure/adguard/README.md); it is not part of the main development stack. Nginx and the future enforcement adapter are also not part of this initial runtime.
 
 ## Workspace setup
 
@@ -29,7 +29,7 @@ flowchart LR
   API -->|"published host port 6380"| REDIS
   API -->|"published host port 7880"| LK
   CLIENT["Classroom devices on LAN"] -->|"TCP 7880 signaling; TCP 7881 fallback"| LK
-  CLIENT -->|"UDP 50000-51000 media"| LK
+  CLIENT -->|"UDP 7882 media"| LK
   subgraph DOCKER["Default Compose bridge; DNS names"]
     PG["PostgreSQL: postgres:5432"]
     REDIS["Redis: redis:6379"]
@@ -47,9 +47,9 @@ Ubuntu processes connect through published host ports (`localhost:5432`, `localh
 
 ## LiveKit LAN media
 
-LiveKit advertises `LIVEKIT_NODE_IP`, which must be the Ubuntu host's IPv4 address reachable by classroom devices, not a Docker bridge address. `use_external_ip: false` avoids relying on public STUN discovery for this LAN development setup. The configured ICE range is UDP 50000–51000; TCP 7881 is the ICE fallback and TCP 7880 is signaling. The Compose health check only tests the local HTTP signaling endpoint; it does not prove that media can traverse ICE.
+LiveKit advertises `LIVEKIT_NODE_IP`, which must be the Docker host's IPv4 address reachable by classroom devices, not a Docker bridge address. `use_external_ip: false` avoids relying on public STUN discovery for this LAN development setup. LiveKit multiplexes media on UDP 7882 to avoid reserving a large range of host ports. TCP 7881 is the ICE fallback and TCP 7880 is signaling. The Compose health check only tests the local HTTP signaling endpoint; it does not prove that media can traverse ICE.
 
-For multi-device tests, set `LIVEKIT_NODE_IP` to the host's LAN address and point browser `VITE_LIVEKIT_URL` to `ws://<host-lan-ip>:7880`. Configure the web/API URLs and CORS origin for that same address as well. Allow TCP 7880/7881 and UDP 50000–51000 through the Ubuntu and network firewalls from the trusted classroom subnet. Docker-published ports may be reachable beyond UFW's normal filtering; verify exposure on the actual host. The TCP database and Redis ports are bound to loopback only.
+For multi-device tests, set `LIVEKIT_NODE_IP` to the host's LAN address and point browser `VITE_LIVEKIT_URL` to `ws://<host-lan-ip>:7880`. Configure the web/API URLs and CORS origin for that same address as well. Allow TCP 7880/7881 and UDP 7882 through the host and network firewalls from the trusted classroom subnet. Docker-published ports may be reachable beyond UFW's normal filtering; verify exposure on the actual host. The TCP database and Redis ports are bound to loopback only.
 
 ## Staff sessions and classroom recovery
 

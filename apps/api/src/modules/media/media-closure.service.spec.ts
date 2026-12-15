@@ -20,12 +20,12 @@ describe('MediaClosureService', () => {
   let tx: {
     broadcastSession: { updateMany: jest.Mock };
     participant: { updateMany: jest.Mock };
-    classroomSession: { update: jest.Mock };
+    classroomSession: { updateMany: jest.Mock };
     classOperation: { create: jest.Mock };
     auditEvent: { create: jest.Mock };
   };
   let prisma: {
-    classroomSession: { findUnique: jest.Mock; updateMany: jest.Mock };
+    classroomSession: { findUnique: jest.Mock };
     classOperation: { findUnique: jest.Mock };
     broadcastSession: { findMany: jest.Mock };
     $transaction: jest.Mock;
@@ -37,12 +37,14 @@ describe('MediaClosureService', () => {
     tx = {
       broadcastSession: { updateMany: jest.fn() },
       participant: { updateMany: jest.fn() },
-      classroomSession: { update: jest.fn() },
+      classroomSession: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       classOperation: { create: jest.fn() },
       auditEvent: { create: jest.fn() },
     };
     prisma = {
-      classroomSession: { findUnique: jest.fn(), updateMany: jest.fn() },
+      classroomSession: { findUnique: jest.fn() },
       classOperation: { findUnique: jest.fn() },
       broadcastSession: { findMany: jest.fn() },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
@@ -64,14 +66,12 @@ describe('MediaClosureService', () => {
       endedAt: null,
     });
     prisma.classOperation.findUnique.mockResolvedValue(null);
-    prisma.classroomSession.updateMany.mockResolvedValue({ count: 1 });
     prisma.broadcastSession.findMany.mockResolvedValue([
       { id: 'b1', sfuRoomReference: 'room-custom-1' },
     ]);
     livekitRooms.terminateRoom.mockResolvedValue({ status: 'terminated' });
     tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
     tx.participant.updateMany.mockResolvedValue({ count: 42 });
-    tx.classroomSession.update.mockResolvedValue({});
     tx.classOperation.create.mockResolvedValue({
       id: OPERATION_ROW_ID,
       operationId: 'op-close-1',
@@ -90,7 +90,7 @@ describe('MediaClosureService', () => {
       now: NOW,
     });
 
-    expect(prisma.classroomSession.updateMany).toHaveBeenCalledWith({
+    expect(tx.classroomSession.updateMany).toHaveBeenNthCalledWith(1, {
       where: { id: CLASSROOM_ID, classroomState: { in: ['CREATED', 'OPEN'] } },
       data: { classroomState: 'ENDING' },
     });
@@ -111,8 +111,8 @@ describe('MediaClosureService', () => {
         lastSeenAt: NOW,
       },
     });
-    expect(tx.classroomSession.update).toHaveBeenCalledWith({
-      where: { id: CLASSROOM_ID },
+    expect(tx.classroomSession.updateMany).toHaveBeenCalledWith({
+      where: { id: CLASSROOM_ID, classroomState: 'ENDING' },
       data: { classroomState: 'ENDED', endedAt: NOW },
     });
     expect(result).toEqual({
@@ -147,7 +147,6 @@ describe('MediaClosureService', () => {
       endedAt: null,
     });
     prisma.classOperation.findUnique.mockResolvedValue(null);
-    prisma.classroomSession.updateMany.mockResolvedValue({ count: 1 });
     prisma.broadcastSession.findMany.mockResolvedValue([]);
     livekitRooms.terminateRoom.mockResolvedValue({
       status: 'unresolved',
@@ -171,7 +170,10 @@ describe('MediaClosureService', () => {
       now: NOW,
     });
 
-    expect(tx.classroomSession.update).not.toHaveBeenCalled();
+    expect(tx.classroomSession.updateMany).toHaveBeenCalledWith({
+      where: { id: CLASSROOM_ID, classroomState: 'ENDING' },
+      data: { classroomState: 'ENDING' },
+    });
     expect(tx.participant.updateMany).not.toHaveBeenCalled();
     expect(result.classroomState).toBe('ENDING');
     expect(result.endedAt).toBeNull();
@@ -197,7 +199,6 @@ describe('MediaClosureService', () => {
     livekitRooms.terminateRoom.mockResolvedValue({ status: 'terminated' });
     tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
     tx.participant.updateMany.mockResolvedValue({ count: 5 });
-    tx.classroomSession.update.mockResolvedValue({});
     tx.classOperation.create.mockResolvedValue({
       id: OPERATION_ROW_ID,
       operationId: 'op-close-retry',
@@ -215,7 +216,7 @@ describe('MediaClosureService', () => {
       now: NOW,
     });
 
-    expect(prisma.classroomSession.updateMany).not.toHaveBeenCalled();
+    expect(tx.classroomSession.updateMany).toHaveBeenCalledTimes(1);
     expect(result.classroomState).toBe('ENDED');
     expect(result.mediaClosureStatus).toBe('CONFIRMED');
   });

@@ -21,7 +21,7 @@ export class ParticipantSessionMiddleware implements NestMiddleware {
     const token = readCookie(request.headers.cookie, SESSION_COOKIE);
     const claims = token ? this.sessions.verify(token) : null;
     if (claims) {
-      request.participantSession = { participantId: claims.participantId };
+      request.participantSession = claims;
     }
     next();
   }

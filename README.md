@@ -2,6 +2,8 @@
 
 ClassroomCast is a local-network classroom broadcasting and network access management project. The repository currently provides the development foundation and health checks; classroom management, authentication, broadcasting, and network enforcement are not implemented.
 
+For the Ubuntu media server, see the [production deployment guide](docs/development/production-media.md).
+
 ## Development quickstart
 
 Prerequisites: Node.js 22.12+, pnpm 10.34.9, Docker Engine, and Docker Compose.
@@ -15,7 +17,7 @@ cp apps/api/.env.example apps/api/.env
 cp infrastructure/docker/.env.example infrastructure/docker/.env
 ```
 
-Set `LIVEKIT_NODE_IP` in `infrastructure/docker/.env` to the Ubuntu host's LAN IPv4 address before testing from other devices. Keep real credentials in ignored `.env` files; never put API, database, or LiveKit secrets in `apps/web/.env` or any `VITE_` variable.
+Set `LIVEKIT_NODE_IP` in `infrastructure/docker/.env` to the Docker host's LAN IPv4 address before starting LiveKit. Allow TCP 7880 and 7881 and UDP 7882 from the classroom LAN. Keep real credentials in ignored `.env` files; never put API, database, or LiveKit secrets in `apps/web/.env` or any `VITE_` variable.
 
 Start the supporting services, apply the database migrations, generate Prisma Client and run the web and API applications:
 
@@ -72,7 +74,9 @@ pnpm exec playwright show-trace "$PWD"/test-results/*/trace.zip
 ```sh
 pnpm --filter @classroomcast/api dev
 ```
+
 // to see http://localhost:5173/ run script below in a separate terminal:
+
 ```sh
 pnpm test:api
 pnpm exec playwright show-report playwright-report/classroom-api

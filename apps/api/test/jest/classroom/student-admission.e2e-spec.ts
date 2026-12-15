@@ -13,11 +13,13 @@ import { AppModule } from '../../../src/app.module';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import { participantReference } from '../../../src/modules/classroom/participant-credential';
 import { PrismaService } from '../../../src/prisma.service';
+import { RedisService } from '../../../src/redis.service';
+import { ParticipantSessionService } from '../../../src/modules/classroom/participant-session.service';
 import { ClassroomFixtures } from './classroom-fixtures';
 
 // Runs against the development database (docker compose up, migrations
 // applied). Rows are removed in afterAll.
-describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
+describe('Student admission over HTTP (PostgreSQL and Redis, T13.46–T13.51)', () => {
   let app: INestApplication<App>;
   let db: PrismaService;
   let fixtures: ClassroomFixtures;
@@ -88,9 +90,9 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
   };
 
   const exchange = (classroomSessionId: string, cookie?: string) => {
-    const call = request(server()).post(
-      `/api/sessions/${classroomSessionId}/participant-session`,
-    ).set('Origin', webOrigin);
+    const call = request(server())
+      .post(`/api/sessions/${classroomSessionId}/participant-session`)
+      .set('Origin', webOrigin);
     return cookie ? call.set('Cookie', cookie) : call;
   };
 
@@ -134,6 +136,121 @@ describe('Student admission over HTTP (PostgreSQL, T13.46–T13.49)', () => {
     } finally {
       await app?.close();
     }
+  });
+
+  // Isolate the real Redis counters from local users and other test runs.
+  // Existing concurrency tests submit up to 80 requests from one loopback IP.
+  let limit: number;
+  let windowSeconds: number;
+  beforeEach(() => {
+    limit = 1000;
+    windowSeconds = 10;
+    const prefix = randomUUID();
+    const redis = app.get(RedisService);
+    const reserve = redis.admissionRetryAfter.bind(redis);
+    jest
+      .spyOn(redis, 'admissionRetryAfter')
+      .mockImplementation((ip) =>
+        reserve(prefix + ':' + ip, limit, windowSeconds),
+      );
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  describe('admission throttling (T13.50)', () => {
+    it('counts bad codes and malformed requests before a valid join, ignoring forwarded IPs', async () => {
+      const classroom = await createClassroom();
+      limit = 2;
+      await join('bad', 'Guest').expect(404);
+      await request(server())
+        .post('/api/sessions/join')
+        .set('Origin', webOrigin)
+        .send({})
+        .expect(400);
+      const response = await join(
+        classroom.code,
+        'Guest',
+        undefined,
+        randomUUID(),
+      )
+        .set('X-Forwarded-For', '192.0.2.1')
+        .expect(429, { code: 'RATE_LIMITED' });
+      expect(Number(response.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+      expect(Number(response.headers['retry-after'])).toBeLessThanOrEqual(
+        windowSeconds,
+      );
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(await rowsIn(classroom.id)).toHaveLength(0);
+    });
+
+    it('keeps the allowance for another source address independent', async () => {
+      const redis = app.get(RedisService);
+      limit = 1;
+      expect(
+        await redis.admissionRetryAfter('192.0.2.1', limit, windowSeconds),
+      ).toBe(0);
+      expect(
+        await redis.admissionRetryAfter('192.0.2.1', limit, windowSeconds),
+      ).toBeGreaterThan(0);
+      expect(
+        await redis.admissionRetryAfter('192.0.2.2', limit, windowSeconds),
+      ).toBe(0);
+    });
+
+    it('reserves attempts atomically, allows polling and resets after the window', async () => {
+      const classroom = await createClassroom();
+      limit = 1;
+      windowSeconds = 1;
+      const results = await Promise.all([
+        join(classroom.code, 'First'),
+        join(classroom.code, 'Second'),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 429]);
+      const pending = cookieFrom(
+        results.find((r) => r.status === 200)!,
+        'student_pending',
+      )!;
+      await status(classroom.id, pending.pair).expect(200);
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      await join(classroom.code, 'Again', pending.pair).expect(200);
+      expect(await rowsIn(classroom.id)).toHaveLength(1);
+    });
+  });
+
+  it('isolates pending and admitted credentials across two occupied classrooms (T13.51)', async () => {
+    const a = await createClassroom();
+    const b = await createClassroom();
+    const alice = await admittedSession(a.id, a.code);
+    const bob = await admittedSession(b.id, b.code);
+    const before = await rowsIn(b.id);
+    await status(b.id, alice.cookie).expect(404, { code: 'NOT_FOUND' });
+    const denied = await exchange(b.id, alice.cookie).expect(404, {
+      code: 'NOT_FOUND',
+    });
+    expect(denied.headers['set-cookie']).toBeUndefined();
+    for (const route of [
+      'media-token/subscribe',
+      'stream/connect',
+      'stream/disconnect',
+    ]) {
+      await request(server())
+        .post('/api/sessions/' + b.id + '/' + route)
+        .set('Origin', webOrigin)
+        .set('Cookie', alice.session)
+        .send({ participantId: bob.participantId })
+        .expect(403);
+    }
+    // Even a valid signature with a matching participant cannot override the signed class.
+    const mismatched = app.get(ParticipantSessionService).issue({
+      participantId: bob.participantId,
+      classroomSessionId: a.id,
+    });
+    await streamStatus(b.id, 'student_session=' + mismatched.token).expect(403);
+    expect(await rowsIn(b.id)).toEqual(before);
+    await streamStatus(b.id, bob.session).expect(200);
+    await streamStatus(a.id, alice.session).expect(200);
   });
 
   describe('pending credential (T13.46)', () => {

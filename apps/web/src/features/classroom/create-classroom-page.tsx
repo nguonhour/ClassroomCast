@@ -36,7 +36,10 @@ export function CreateClassroomPage() {
   const [createdClassroom, setCreatedClassroom] =
     useState<ClassroomRecord | null>(null);
 
-  const effectiveScopeId = selectedScopeId || scopes[0]?.id || '';
+  const effectiveScopeId =
+    selectedScopeId && scopes.some((s) => s.id === selectedScopeId)
+      ? selectedScopeId
+      : (scopes[0]?.id ?? '');
   const selectedScope =
     scopes.find((s) => s.id === effectiveScopeId) ?? scopes[0] ?? null;
 
@@ -78,7 +81,7 @@ export function CreateClassroomPage() {
     if (!effectiveScopeId) {
       setSubmitError(
         optionsAvailable
-          ? en.classroom.form.scopeRequiredError
+          ? en.classroom.form.allKitsBusyBody
           : en.classroom.actionNotAvailableNote,
       );
       return;
@@ -169,6 +172,19 @@ export function CreateClassroomPage() {
                 </p>
                 <p className="text-sm leading-relaxed text-ink-2">
                   {en.classroom.form.scopesNotReadyBody}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {optionsAvailable && scopes.length === 0 && (
+            <Card className="max-w-3xl" role="status" variant="info">
+              <CardContent className="flex flex-col gap-1">
+                <p className="text-sm font-semibold text-ink">
+                  {en.classroom.form.allKitsBusyTitle}
+                </p>
+                <p className="text-sm leading-relaxed text-ink-2">
+                  {en.classroom.form.allKitsBusyBody}
                 </p>
               </CardContent>
             </Card>
@@ -272,7 +288,9 @@ export function CreateClassroomPage() {
                     >
                       {scopes.length === 0 ? (
                         <option value="">
-                          {en.classroom.form.noKitsOption}
+                          {optionsAvailable
+                            ? en.classroom.form.allKitsBusyOption
+                            : en.classroom.form.noKitsOption}
                         </option>
                       ) : (
                         scopes.map((scope) => (

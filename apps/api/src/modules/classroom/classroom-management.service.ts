@@ -1,3 +1,6 @@
+import { auditClassroom } from './classroom-audit';
+import { randomUUID } from 'node:crypto';
+import { MediaClosureService } from '../media/media-closure.service';
 import {
   BadRequestException,
   ConflictException,
@@ -20,6 +23,12 @@ const relations = {
     orderBy: { createdAt: 'desc' },
     take: 1,
     select: { broadcastState: true },
+  },
+  classOperations: {
+    where: { action: 'CLOSE_CLASSROOM_MEDIA' },
+    orderBy: { completedAt: 'desc' },
+    take: 1,
+    select: { resultState: true },
   },
   policyLeases: {
     orderBy: { createdAt: 'desc' },
@@ -64,7 +73,10 @@ function record(
         : broadcast === 'UNRESOLVED'
           ? 'PROBLEM'
           : (broadcast ?? 'NOT_SHARING'),
-    mediaClosureUnresolved: broadcast === 'UNRESOLVED',
+    mediaClosureUnresolved:
+      broadcast === 'UNRESOLVED' ||
+      (row.classroomState === 'ENDING' &&
+        row.classOperations[0]?.resultState === 'UNRESOLVED'),
     networkState:
       lease === 'UNRESOLVED' ? 'RESTORE_FAILED' : (lease ?? 'NO_RESTRICTIONS'),
     joinCode,
@@ -89,6 +101,7 @@ export class ClassroomManagementService {
     private readonly db: PrismaService,
     private readonly codes: ClassroomCodeService,
     private readonly config: ConfigService,
+    private readonly closure: MediaClosureService,
   ) {}
 
   scopes(teacherId: string) {
@@ -166,6 +179,7 @@ export class ClassroomManagementService {
           },
           include: relations,
         });
+        await auditClassroom(tx, teacherId, row.id, 'CREATE_CLASSROOM');
         return {
           ...record(row, issued.code),
           joinUrl: new URL(
@@ -229,13 +243,13 @@ export class ClassroomManagementService {
         throw new ConflictException(
           'Capacity is below the number already admitted',
         );
-      return record(
-        await tx.classroomSession.update({
-          where: { id },
-          data: patch,
-          include: relations,
-        }),
-      );
+      const updated = await tx.classroomSession.update({
+        where: { id },
+        data: patch,
+        include: relations,
+      });
+      await auditClassroom(tx, teacherId, id, 'EDIT_CLASSROOM');
+      return record(updated);
     });
   }
 
@@ -252,6 +266,74 @@ export class ClassroomManagementService {
       FROM classroom_sessions WHERE id = ${id}::uuid AND teacher_id = ${teacherId}::uuid FOR UPDATE`;
     if (!row) throw new NotFoundException('Classroom not found');
     return row;
+  }
+
+  async start(teacherId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      const row = await this.lockOwned(tx, teacherId, id);
+      if (row.state !== 'CREATED' || row.opened)
+        throw new ConflictException(
+          'Only an unstarted classroom can be started',
+        );
+
+      // TODO(D04, T16.96): require verified enforcement before opening with restrictions.
+      if (row.profile)
+        throw new ConflictException(
+          'Restriction enforcement has not been verified',
+        );
+
+      const openedAt = new Date();
+      const opened = await tx.classroomSession.updateMany({
+        where: {
+          id,
+          teacherId,
+          classroomState: 'CREATED',
+          scope: teacherScope(teacherId),
+          joinCodeExpiresAt: { gt: openedAt },
+        },
+        data: { classroomState: 'OPEN', openedAt },
+      });
+      if (!opened.count)
+        throw new ConflictException(
+          'Check network scope access and join code expiry',
+        );
+      await auditClassroom(tx, teacherId, id, 'START_CLASSROOM');
+      return record(
+        await tx.classroomSession.findUniqueOrThrow({
+          where: { id },
+          include: relations,
+        }),
+      );
+    });
+  }
+
+  async end(user: { id: string; fullName: string }, id: string) {
+    const operationId = randomUUID();
+    await this.db.$transaction(async (tx) => {
+      const row = await this.lockOwned(tx, user.id, id);
+      if (row.state === 'ENDING') return;
+      if (row.state !== 'OPEN')
+        throw new ConflictException('Only an open classroom can be ended');
+      await tx.classroomSession.update({
+        where: { id },
+        data: { classroomState: 'ENDING' },
+      });
+      await auditClassroom(
+        tx,
+        user.id,
+        id,
+        'BEGIN_CLASSROOM_CLOSURE',
+        operationId,
+      );
+    });
+
+    // Commit the join barrier before contacting LiveKit. Each retry needs a fresh verification.
+    await this.closure.closeClassroomMedia({
+      classroomSessionId: id,
+      teacher: { userId: user.id, fullName: user.fullName },
+      operationId,
+    });
+    return this.detail(user.id, id);
   }
 
   async cancel(teacherId: string, id: string) {
@@ -273,6 +355,7 @@ export class ClassroomManagementService {
         where: { id },
         data: { classroomState: 'ENDED', endedAt: new Date() },
       });
+      await auditClassroom(tx, teacherId, id, 'CANCEL_CLASSROOM');
     });
   }
 

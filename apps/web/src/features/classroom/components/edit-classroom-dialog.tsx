@@ -75,13 +75,19 @@ export function EditClassroomDialog({
     }
 
     setSaving(true);
-    const errorMessage = await onSave({
+    const patch: UpdateClassroomRequest = {
       title: title.trim(),
       description: description.trim() || null,
       capacity: parsedCapacity,
       admissionMode,
-      policyProfileId: policyProfileId === 'none' ? null : policyProfileId,
-    });
+      ...(classroom.classroomState === 'CREATED'
+        ? {
+            policyProfileId:
+              policyProfileId === 'none' ? null : policyProfileId,
+          }
+        : {}),
+    };
+    const errorMessage = await onSave(patch);
     setSaving(false);
 
     if (errorMessage) {

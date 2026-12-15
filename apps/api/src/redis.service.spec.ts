@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from './redis.service';
 
-describe('RedisService login throttling', () => {
+describe('RedisService throttling', () => {
   const createService = () =>
     new RedisService(
       new ConfigService({
@@ -9,6 +9,15 @@ describe('RedisService login throttling', () => {
         REDIS_PORT: 6379,
       }),
     );
+
+  it('rejects joins while the Redis connection is unavailable', async () => {
+    await expect(
+      createService().admissionRetryAfter('127.0.0.1', 30, 60),
+    ).rejects.toMatchObject({
+      status: 503,
+      response: { code: 'ADMISSION_UNAVAILABLE' },
+    });
+  });
 
   it('fails closed with an explicit unavailable response when Redis is down', async () => {
     const service = createService();

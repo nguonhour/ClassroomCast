@@ -31,11 +31,17 @@ const LIVEKIT_ENV = {
 describe('MediaTokenController', () => {
   let controller: MediaTokenController;
   let prisma: {
+    $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
     classroomSession: { findUnique: jest.Mock };
   };
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn((work: (tx: typeof prisma) => unknown) =>
+        work(prisma),
+      ),
       classroomSession: { findUnique: jest.fn() },
     };
 
