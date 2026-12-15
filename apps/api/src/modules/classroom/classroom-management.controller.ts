@@ -112,6 +112,18 @@ export class ClassroomManagementController {
     return this.classrooms.edit(req.user.id, id, parse(editSchema, body));
   }
 
+  @Post('sessions/:id/start')
+  @HttpCode(200)
+  start(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.classrooms.start(req.user.id, id);
+  }
+
+  @Post('sessions/:id/end')
+  @HttpCode(200)
+  end(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.classrooms.end(req.user, id);
+  }
+
   @Delete('sessions/:id')
   @HttpCode(204)
   cancel(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {

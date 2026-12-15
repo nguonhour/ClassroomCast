@@ -1,3 +1,4 @@
+import { LiveKitRoomService } from '../../../src/modules/media/livekit-room.service';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -12,7 +13,7 @@ import { JoinCodeService } from '../../../src/modules/classroom/join-code.servic
 import { ClassroomCodeService } from '../../../src/modules/classroom/classroom-code.service';
 import { ClassroomFixtures } from './classroom-fixtures';
 
-describe('Teacher classroom management (T13.04–T13.08)', () => {
+describe('Teacher classroom management (T13.04–T13.15)', () => {
   let app: INestApplication<App>;
   let db: PrismaService;
   let fixtures: ClassroomFixtures;
@@ -30,6 +31,7 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
       where: { id },
       data: { passwordHash: await hash(password) },
     });
+    if (!user.username) throw new Error('Teacher fixture requires a username');
     const role = await db.role.upsert({
       where: { code },
       update: {},
@@ -74,6 +76,9 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
         await db.authSession.deleteMany({ where: { userId: { in: ids } } });
         await db.userRole.deleteMany({ where: { userId: { in: ids } } });
         await db.userScopeGrant.deleteMany({ where: { userId: { in: ids } } });
+        const where = { classroomSession: { teacherId: { in: ids } } };
+        await db.auditEvent.deleteMany({ where });
+        await db.classOperation.deleteMany({ where });
         await fixtures.cleanup();
       }
     } finally {
@@ -101,6 +106,87 @@ describe('Teacher classroom management (T13.04–T13.08)', () => {
     http().delete(path).set('Origin', webOrigin);
   const post = (body: object) =>
     postPath('/api/sessions').set('Cookie', owner).send(body);
+  it('opens once without broadcasting, preserves ownership and retries unverified closure', async () => {
+    const data = await input();
+    const created = (await post(data).expect(201)).body as ClassroomRecord;
+    const path = '/api/sessions/' + created.id;
+    const start = () => postPath(path + '/start').set('Cookie', owner);
+    const end = () => postPath(path + '/end').set('Cookie', owner);
+    for (const action of ['/start', '/end']) {
+      await postPath(path + action).expect(401);
+      await postPath(path + action)
+        .set('Cookie', other)
+        .expect(404);
+      await postPath(path + action)
+        .set('Cookie', admin)
+        .expect(403);
+      await http()
+        .post(path + action)
+        .set('Cookie', owner)
+        .expect(403);
+    }
+    await end().expect(409);
+    const results = await Promise.all([start(), start()]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const opened = (await http().get(path).set('Cookie', owner).expect(200))
+      .body as ClassroomRecord;
+    expect(opened).toMatchObject({
+      classroomState: 'OPEN',
+      openedAt: expect.any(String),
+      sharingState: 'NOT_SHARING',
+      joinCode: '',
+    });
+    await deletePath(path).set('Cookie', owner).expect(409);
+    const rooms = jest
+      .spyOn(app.get(LiveKitRoomService), 'terminateRoom')
+      .mockResolvedValueOnce({ status: 'unresolved', reason: 'timeout' })
+      .mockResolvedValueOnce({ status: 'terminated' });
+    try {
+      expect((await end().expect(200)).body).toMatchObject({
+        classroomState: 'ENDING',
+        endedAt: null,
+        mediaClosureUnresolved: true,
+      });
+      await start().expect(409);
+      await post(data).expect(409);
+      expect(
+        await app.get(ClassroomCodeService).findByCode(created.joinCode),
+      ).toEqual({ status: 'closed' });
+      expect((await end().expect(200)).body).toMatchObject({
+        classroomState: 'ENDED',
+        openedAt: opened.openedAt,
+        endedAt: expect.any(String),
+        mediaClosureUnresolved: false,
+      });
+      expect(rooms).toHaveBeenCalledTimes(2);
+      await start().expect(409);
+      await end().expect(409);
+      await post(data).expect(201);
+    } finally {
+      rooms.mockRestore();
+    }
+  });
+
+  it('rechecks scope access and join code expiry before opening', async () => {
+    const data = await input();
+    const { id } = (await post(data).expect(201)).body as ClassroomRecord;
+    const start = () =>
+      postPath('/api/sessions/' + id + '/start').set('Cookie', owner);
+    await db.classroomSession.update({
+      where: { id },
+      data: { joinCodeExpiresAt: new Date(Date.now() - 1000) },
+    });
+    await start().expect(409);
+    await postPath('/api/sessions/' + id + '/join-code/rotate')
+      .set('Cookie', owner)
+      .expect(200);
+    await db.userScopeGrant.deleteMany({ where: { scopeId: data.scopeId } });
+    await start().expect(409);
+    expect(
+      await db.classroomSession.findUnique({ where: { id } }),
+    ).toMatchObject({ classroomState: 'CREATED', openedAt: null });
+  });
+
   it('creates, lists, reads, edits and cancels an owned class, and releases its scope', async () => {
     const data = await input();
     const options = await http()

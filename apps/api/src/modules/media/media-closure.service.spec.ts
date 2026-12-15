@@ -20,7 +20,7 @@ describe('MediaClosureService', () => {
   let tx: {
     broadcastSession: { updateMany: jest.Mock };
     participant: { updateMany: jest.Mock };
-    classroomSession: { update: jest.Mock };
+    classroomSession: { updateMany: jest.Mock };
     classOperation: { create: jest.Mock };
     auditEvent: { create: jest.Mock };
   };
@@ -37,7 +37,9 @@ describe('MediaClosureService', () => {
     tx = {
       broadcastSession: { updateMany: jest.fn() },
       participant: { updateMany: jest.fn() },
-      classroomSession: { update: jest.fn() },
+      classroomSession: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       classOperation: { create: jest.fn() },
       auditEvent: { create: jest.fn() },
     };
@@ -71,7 +73,6 @@ describe('MediaClosureService', () => {
     livekitRooms.terminateRoom.mockResolvedValue({ status: 'terminated' });
     tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
     tx.participant.updateMany.mockResolvedValue({ count: 42 });
-    tx.classroomSession.update.mockResolvedValue({});
     tx.classOperation.create.mockResolvedValue({
       id: OPERATION_ROW_ID,
       operationId: 'op-close-1',
@@ -111,8 +112,8 @@ describe('MediaClosureService', () => {
         lastSeenAt: NOW,
       },
     });
-    expect(tx.classroomSession.update).toHaveBeenCalledWith({
-      where: { id: CLASSROOM_ID },
+    expect(tx.classroomSession.updateMany).toHaveBeenCalledWith({
+      where: { id: CLASSROOM_ID, classroomState: 'ENDING' },
       data: { classroomState: 'ENDED', endedAt: NOW },
     });
     expect(result).toEqual({
@@ -171,7 +172,10 @@ describe('MediaClosureService', () => {
       now: NOW,
     });
 
-    expect(tx.classroomSession.update).not.toHaveBeenCalled();
+    expect(tx.classroomSession.updateMany).toHaveBeenCalledWith({
+      where: { id: CLASSROOM_ID, classroomState: 'ENDING' },
+      data: { classroomState: 'ENDING' },
+    });
     expect(tx.participant.updateMany).not.toHaveBeenCalled();
     expect(result.classroomState).toBe('ENDING');
     expect(result.endedAt).toBeNull();
@@ -197,7 +201,6 @@ describe('MediaClosureService', () => {
     livekitRooms.terminateRoom.mockResolvedValue({ status: 'terminated' });
     tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
     tx.participant.updateMany.mockResolvedValue({ count: 5 });
-    tx.classroomSession.update.mockResolvedValue({});
     tx.classOperation.create.mockResolvedValue({
       id: OPERATION_ROW_ID,
       operationId: 'op-close-retry',
