@@ -359,7 +359,7 @@ export class BroadcastService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      if (action === 'START_BROADCAST') {
+      if (action === 'START_BROADCAST' || action === 'RESUME_BROADCAST') {
         const [active] = await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM classroom_sessions
           WHERE id = ${classroom.id}::uuid AND classroom_state IN ('CREATED', 'OPEN') FOR UPDATE`;

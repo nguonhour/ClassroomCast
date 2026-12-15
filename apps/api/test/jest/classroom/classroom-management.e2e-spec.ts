@@ -1,3 +1,4 @@
+import { JoinEligibilityService } from '../../../src/modules/classroom/join-eligibility.service';
 import { LiveKitRoomService } from '../../../src/modules/media/livekit-room.service';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
@@ -13,7 +14,7 @@ import { JoinCodeService } from '../../../src/modules/classroom/join-code.servic
 import { ClassroomCodeService } from '../../../src/modules/classroom/classroom-code.service';
 import { ClassroomFixtures } from './classroom-fixtures';
 
-describe('Teacher classroom management (T13.04–T13.15)', () => {
+describe('Teacher classroom management (T13.04–T13.19)', () => {
   let app: INestApplication<App>;
   let db: PrismaService;
   let fixtures: ClassroomFixtures;
@@ -77,7 +78,6 @@ describe('Teacher classroom management (T13.04–T13.15)', () => {
         await db.userRole.deleteMany({ where: { userId: { in: ids } } });
         await db.userScopeGrant.deleteMany({ where: { userId: { in: ids } } });
         const where = { classroomSession: { teacherId: { in: ids } } };
-        await db.auditEvent.deleteMany({ where });
         await db.classOperation.deleteMany({ where });
         await fixtures.cleanup();
       }
@@ -137,6 +137,12 @@ describe('Teacher classroom management (T13.04–T13.15)', () => {
       joinCode: '',
     });
     await deletePath(path).set('Cookie', owner).expect(409);
+    const eligibility = app.get(JoinEligibilityService);
+    const beforeClosure = await eligibility.check({ code: created.joinCode });
+    expect(beforeClosure.status).toBe('eligible');
+    await postPath(path + '/end')
+      .set('Cookie', other)
+      .expect(404);
     const rooms = jest
       .spyOn(app.get(LiveKitRoomService), 'terminateRoom')
       .mockResolvedValueOnce({ status: 'unresolved', reason: 'timeout' })
@@ -148,6 +154,44 @@ describe('Teacher classroom management (T13.04–T13.15)', () => {
         mediaClosureUnresolved: true,
       });
       await start().expect(409);
+      await postPath(path + '/end')
+        .set('Cookie', other)
+        .expect(404);
+      await postPath(path + '/join-code/rotate')
+        .set('Cookie', owner)
+        .expect(409);
+      const join = () =>
+        postPath('/api/sessions/join').send({
+          code: created.joinCode,
+          displayName: 'Guest',
+        });
+      // Replay an eligibility result obtained while OPEN to force the race
+      // between the initial code lookup and the participant write.
+      const stale = jest
+        .spyOn(eligibility, 'check')
+        .mockResolvedValueOnce(beforeClosure);
+      try {
+        await join().expect(409, { code: 'CLASS_ENDED' });
+        expect(stale).toHaveBeenCalledTimes(1);
+      } finally {
+        stale.mockRestore();
+      }
+      await join().expect(409, { code: 'CLASS_ENDED' });
+      for (const action of ['START_BROADCAST', 'RESUME_BROADCAST']) {
+        await postPath(path + '/actions')
+          .set('Cookie', owner)
+          .send({ operationId: randomUUID(), action })
+          .expect(409);
+      }
+      const where = { classroomSessionId: created.id };
+      expect(await db.participant.count({ where })).toBe(0);
+      expect(await db.broadcastSession.count({ where })).toBe(0);
+      expect(await db.classOperation.count({ where })).toBe(1);
+      expect(
+        await db.auditEvent.count({
+          where: { ...where, action: 'END_CLASSROOM' },
+        }),
+      ).toBe(0);
       await post(data).expect(409);
       expect(
         await app.get(ClassroomCodeService).findByCode(created.joinCode),
@@ -161,6 +205,34 @@ describe('Teacher classroom management (T13.04–T13.15)', () => {
       expect(rooms).toHaveBeenCalledTimes(2);
       await start().expect(409);
       await end().expect(409);
+      await join().expect(409, { code: 'CLASS_ENDED' });
+      const events = await db.auditEvent.findMany({ where });
+      expect(events).toHaveLength(6);
+      for (const event of events) {
+        expect(event).toMatchObject({
+          actorKind: 'USER',
+          actorUserId: ids[0],
+          occurredAt: expect.any(Date),
+          actorReference: null,
+        });
+      }
+      expect(events.map((e) => e.action + ':' + e.outcome).sort()).toEqual([
+        'BEGIN_CLASSROOM_CLOSURE:CONFIRMED',
+        'CLOSE_CLASSROOM_MEDIA:CONFIRMED',
+        'CLOSE_CLASSROOM_MEDIA:UNRESOLVED',
+        'CREATE_CLASSROOM:CONFIRMED',
+        'END_CLASSROOM:CONFIRMED',
+        'START_CLASSROOM:CONFIRMED',
+      ]);
+      const completed = events.find((e) => e.action === 'END_CLASSROOM')!;
+      expect(completed.operationId).toEqual(expect.any(String));
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          action: 'CLOSE_CLASSROOM_MEDIA',
+          outcome: 'CONFIRMED',
+          operationId: completed.operationId,
+        }),
+      );
       await post(data).expect(201);
     } finally {
       rooms.mockRestore();
@@ -235,8 +307,34 @@ describe('Teacher classroom management (T13.04–T13.15)', () => {
       .send({ title: 'Physics lab', capacity: 12 })
       .expect(200);
     expect(changed.body).toMatchObject({ title: 'Physics lab', capacity: 12 });
-    await deletePath(path).set('Cookie', owner).expect(204);
+    await postPath(path + '/join-code/rotate')
+      .set('Cookie', other)
+      .expect(404);
+    const rotated = await postPath(path + '/join-code/rotate')
+      .set('Cookie', owner)
+      .expect(200);
     expect(await codes.findByCode(created.joinCode)).toEqual({
+      status: 'invalid',
+    });
+    await deletePath(path).set('Cookie', owner).expect(204);
+    await deletePath(path).set('Cookie', owner).expect(409);
+    const events = await db.auditEvent.findMany({
+      where: { classroomSessionId: created.id },
+    });
+    expect(events.map((e) => e.action).sort()).toEqual([
+      'CANCEL_CLASSROOM',
+      'CREATE_CLASSROOM',
+      'EDIT_CLASSROOM',
+      'ROTATE_JOIN_CODE',
+    ]);
+    expect(
+      events.every(
+        (e) => e.actorUserId === ids[0] && e.outcome === 'CONFIRMED',
+      ),
+    ).toBe(true);
+    expect(
+      await codes.findByCode((rotated.body as { code: string }).code),
+    ).toEqual({
       status: 'closed',
     });
     await patchPath(path)

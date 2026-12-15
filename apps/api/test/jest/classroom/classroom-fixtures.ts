@@ -84,6 +84,9 @@ export class ClassroomFixtures {
 
   async cleanup(): Promise<void> {
     const teacherId = { in: this.teacherIds };
+    await this.prisma.auditEvent.deleteMany({
+      where: { classroomSession: { teacherId } },
+    });
     await this.prisma.participant.deleteMany({
       where: { classroomSession: { teacherId } },
     });

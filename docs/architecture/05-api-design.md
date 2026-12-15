@@ -28,6 +28,14 @@ The following endpoints come from the prior architecture sketch. They are propos
 | Emergency restore        | POST /api/scopes/:id/restore                     | Administrator; recorded, idempotent operation                                                                                                                                    |
 | Diagnostics              | GET /api/health                                  | Public minimal readiness; detailed network status is restricted                                                                                                                  |
 
+### Classroom lifecycle implementation (T13.17–T13.19)
+
+Each successful create, edit, join-code rotation, start, cancellation, closure start and verified end writes a CONFIRMED audit event in the same transaction as the change. Events identify the acting teacher, classroom and time. They omit join codes and credentials. Action names remain provisional under D27.
+
+The owning teacher moves an OPEN classroom to ENDING before media cleanup. New joins recheck the state under a database lock, even when the initial eligibility check succeeded. Broadcast starts, resumes, new media tokens and stream connections also require an active classroom. Cleanup and closure retries remain available.
+
+An unresolved LiveKit result leaves the class in ENDING and records CLOSE_CLASSROOM_MEDIA with outcome UNRESOLVED. A successful retry records the confirmed media outcome and END_CLASSROOM with the same operation ID, without repeating BEGIN_CLASSROOM_CLOSURE. Cancelling a CREATED classroom records CANCEL_CLASSROOM separately.
+
 ## 3. Shared request and response semantics
 
 | Contract concern  | Proposed requirement                                                                                                                                                                  |
