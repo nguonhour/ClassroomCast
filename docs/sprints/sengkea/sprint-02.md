@@ -1,0 +1,104 @@
+# Sprint 02 — Sengkea
+
+Teacher and administrator interface and UX
+
+**Planned window** · 14–25 December 2026  
+**Team goal** · Integrate attendance, participant controls, verified restrictions and restoration.  
+**Assignments** · 31 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
+
+## Current position
+
+Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
+
+## Participant management
+
+Prerequisite from the roadmap — Admission and media grants.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.09 | Create roster UI | Show the teacher who has joined this class and which participant controls are available. | S / Must | Planned | — |
+| T16.10 | Create status indicator | Show each participant’s current connection or access state beside their name. | S / Must | Planned | — |
+| T16.11 | Create remove dialog | Ask the teacher to confirm the selected participant before ending that participant’s access. | S / Must | Planned | — |
+| T16.12 | Create block dialog | Explain the effect on future joins and ask the teacher to confirm the block. | S / Must | Planned | — |
+| T16.13 | Connect participant actions | Call the participant API from the teacher controls and display the confirmed outcome. | M / Must | Planned | — |
+
+## Attendance
+
+Prerequisite from the roadmap — Confirmed attendance rules; admission.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.31 | Create roster UI | Let the teacher view and maintain the list of expected students for this class. | S / Must | Planned | — |
+| T16.32 | Create CSV import UI | Let the teacher select a roster CSV and see which rows imported or need correction. | S / Must | Planned | — |
+| T16.33 | Create attendance table | Display expected students alongside their attendance result and relevant time. | S / Must | Planned | — |
+| T16.34 | Create summary cards | Show attendance totals so the teacher can spot pending matches or absences. | S / Must | Planned | — |
+| T16.35 | Create correction dialog | Show the current attendance result and collect the teacher’s corrected result and reason. | S / Must | Planned | — |
+
+## Broadcast controls
+
+Prerequisite from the roadmap — Basic broadcast verified.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.44 | Create microphone toggle | Let the teacher mute or unmute the microphone and see its current state. | S / Must | Planned | — |
+| T16.45 | Create pause and resume buttons | Connect pause and resume controls to the broadcast and show the confirmed state. | S / Must | Planned | — |
+| T16.46 | Create stop dialog | Ask the teacher to confirm before stopping the shared stream. | S / Must | Planned | — |
+| T16.47 | Create broadcast status | Display whether media is starting, live, paused, stopped or experiencing a failure. | S / Must | Planned | — |
+
+## Restriction profiles
+
+Prerequisite from the roadmap — Policy authority confirmed.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.65 | Create profile list | Show profiles available to the user and whether each can be selected or edited. | S / Must | Planned | — |
+| T16.66 | Create profile editor | Let authorized staff create or change a profile’s name, blocked domains and exceptions. | S / Must | Planned | — |
+| T16.67 | Create blocked domain input | Collect the domains a profile should restrict and flag invalid entries. | S / Must | Planned | — |
+| T16.68 | Create exception input | Collect domains that must stay reachable as approved exceptions to the profile. | S / Must | Planned | — |
+| T16.69 | Create validation messages | Show validation feedback next to the affected rule so the user can correct it. | S / Must | Planned | — |
+| T16.70 | Add profile selector | Let the teacher choose an available restriction profile for the classroom. | M / Must | Planned | — |
+
+## Policy apply and restore
+
+Prerequisite from the roadmap — Profiles; isolated DNS spike.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.93 | Create policy status UI | Show the teacher whether the requested policy is applying, verified, failed or awaiting recovery. | S / Must | Planned | — |
+| T16.94 | Create failure warning | Explain a failed enforcement check and indicate which part of classroom operation is affected. | S / Must | Planned | — |
+| T16.95 | Create restoration status | Show restoration progress and whether the previous network behavior has been verified. | S / Must | Planned | — |
+
+## Administration
+
+Prerequisite from the roadmap — Auth and audit schema.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T16.108 | Create admin dashboard | Give administrators an entry page for managing staff, settings and audit records. | S / Must | Planned | — |
+| T16.109 | Create staff table | Show staff identities, assigned roles and account status in a manageable list. | S / Must | Planned | — |
+| T16.110 | Create staff form | Collect and validate staff account details for creation or editing. | S / Must | Planned | — |
+| T16.111 | Create role assignment UI | Show roles the administrator can assign and submit the selected changes. | S / Must | Planned | — |
+| T16.112 | Create audit log UI | Let authorized staff inspect recorded actions, actors, times and outcomes. | S / Must | Planned | — |
+| T16.113 | Create settings UI | Display current settings and report whether submitted changes were saved. | S / Must | Planned | — |
+
+## Integration tests
+
+Prerequisite from the roadmap — Each feature ready before its tests.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T17.10 | Test teacher and admin interfaces | Walk through the teacher and administrator workflows with their respective accounts and record any incorrect access or state. | M / Must | Planned | — |
+
+## Midterm demo
+
+Prerequisite from the roadmap — Integrated core features.
+
+| Task | Deliverable | What you do | Size / priority | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| T18.02 | Prepare teacher demo | Prepare a teacher walkthrough covering classroom management, admission and broadcasting. | S / Must | Planned | — |
+
+## Review and carry-over
+
+Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+
+[Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

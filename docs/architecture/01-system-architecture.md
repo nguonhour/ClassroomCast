@@ -4,7 +4,7 @@
 
 ## 1. Required boundaries and proposed technology
 
-The source requires local services, SFU media delivery, secure browser capture, server-side secrets, actual enforcement verification and recovery. The v1 proposal selected React/Vite/TypeScript, NestJS, SQLite initially, self-hosted LiveKit, AdGuard Home, Caddy and Docker Compose. The subsequent repository setup request specifies React/Vite/TypeScript, NestJS, PostgreSQL with Prisma, LiveKit, Redis and Docker Compose for **local development**; this does not approve a production deployment or a business database schema. AdGuard integration remains future work. Confirm selected versions, compatibility, licenses and operational support through D19. Hosting on the existing school Ubuntu/Linux server is user-stated context; suitability is not established.
+The source requires local services, SFU media delivery, secure browser capture, server-side secrets, actual enforcement verification and recovery. The v1 proposal selected React/Vite/TypeScript, NestJS, SQLite initially, self-hosted LiveKit, AdGuard Home, Caddy and Docker Compose. The subsequent repository setup request specifies React/Vite/TypeScript, NestJS, PostgreSQL with Prisma, LiveKit, Redis and Docker Compose for **local development**; this does not approve a production deployment or a business database schema. Deployment B (teacher-owned router plus ClassroomCast mini PC) is the user-confirmed MVP physical topology; its component compatibility, production configuration and capacity are still subject to D19/D12. AdGuard Home has a standalone test deployment definition, but its ClassroomCast enforcement integration remains future work. See the [Deployment B design](deployment-b-mvp.md) and [AdGuard Home guide](../../infrastructure/adguard/README.md). The existing school Ubuntu/Linux server is not assumed to be the selected mini PC; its suitability and role remain unverified.
 
 ## 2. Component diagram
 
@@ -33,4 +33,4 @@ Maintain separate class, publication and policy status as defined in [business r
 
 ## 5. Architecture review
 
-Confirm trust provisioning, server capacity, adapter capabilities, network authorization, role boundaries, durable recovery and source-derived tests before acceptance. See [ARCHITECTURE-AND-FLOWS.md](../../classroomcast_v1/ARCHITECTURE-AND-FLOWS.md) for original proposal provenance; its coupled class/media state names and fixed retention/pause suggestions are not adopted as confirmed decisions.
+Confirm trust provisioning, server capacity, adapter capabilities, network authorization, role boundaries, durable recovery and source-derived tests before acceptance. See [ARCHITECTURE-AND-FLOWS.md](../classroomcast_v1/ARCHITECTURE-AND-FLOWS.md) for original proposal provenance; its coupled class/media state names and fixed retention/pause suggestions are not adopted as confirmed decisions.

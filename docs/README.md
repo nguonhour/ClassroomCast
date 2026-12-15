@@ -20,7 +20,7 @@ The repository currently implements the development foundation and health checks
 For a new developer or contributor:
 
 1. Read the root [development quickstart](../README.md).
-2. Read [development architecture](development/development-architecture.md) for runtime boundaries and service communication.
+2. Read [development architecture](development/development-architecture.md) for runtime boundaries and service communication. See the [Ubuntu media deployment guide](development/production-media.md) for the separate production stack.
 3. Read the [project overview and scope](project/overview-and-scope.md).
 4. Review the [SRS index](requirements/software-requirements-specification.md), then the relevant [functional requirements](requirements/functional-requirements.md), [business rules](requirements/business-rules.md), roles, and use cases.
 5. Read the relevant proposed [system architecture](architecture/01-system-architecture.md), [workflow](architecture/02-system-workflows.md), and [database design](database/README.md).
@@ -29,6 +29,8 @@ For a new developer or contributor:
 Before changing a feature, consult its canonical document in `docs/` and update that document when implementation changes make it inaccurate.
 
 ## Documentation areas
+
+- [Member sprint tracker](sprints/README.md) — preparation, sprint assignments, progress evidence and next actions.
 
 - [Project](project/README.md) — project purpose, scope, objectives, feasibility, risks, and milestones.
 - [Requirements](requirements/README.md) — requirement registers, roles, business rules, and use cases.

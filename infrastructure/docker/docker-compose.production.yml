@@ -1,0 +1,105 @@
+name: classroomcast-media-production
+
+x-service: &service
+  network_mode: host
+  restart: unless-stopped
+  logging:
+    driver: local
+
+services:
+  media-redis:
+    <<: *service
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${LIVEKIT_REDIS_PASSWORD:?Set LIVEKIT_REDIS_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - |
+        printf 'requirepass %s\n' "$$REDISCLI_AUTH" | exec docker-entrypoint.sh redis-server - --bind 127.0.0.1 --port 6381 --save "" --appendonly no
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -p 6381 ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  livekit:
+    <<: *service
+    image: livekit/livekit-server:v1.13.11
+    depends_on:
+      media-redis:
+        condition: service_healthy
+    command:
+      [
+        '--config',
+        '/etc/livekit.yaml',
+        '--node-ip',
+        '${LIVEKIT_NODE_IP:?Set the static LAN IPv4}',
+      ]
+    environment:
+      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}'
+      REDIS_PASSWORD: ${LIVEKIT_REDIS_PASSWORD:?Set LIVEKIT_REDIS_PASSWORD}
+    volumes:
+      - ../livekit/livekit.production.yaml:/etc/livekit.yaml:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7880/']
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  nginx:
+    <<: *service
+    image: nginx:1.30-alpine
+    depends_on:
+      livekit:
+        condition: service_healthy
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx/classroomcast.conf:/etc/nginx/conf.d/classroomcast.conf:ro
+      - /etc/classroomcast/tls:/etc/classroomcast/tls:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '--no-check-certificate',
+          '-q',
+          '-O',
+          '/dev/null',
+          'https://127.0.0.1/',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.5.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.listen-address=127.0.0.1:9090
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:12.3.1
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    volumes:
+      - ../monitoring/grafana:/etc/grafana/provisioning/datasources:ro
+      - dashboards:/var/lib/grafana
+
+volumes:
+  metrics:
+  dashboards:
