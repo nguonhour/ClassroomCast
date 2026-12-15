@@ -369,6 +369,8 @@ export const en = {
       openLiveButton: 'Open live class',
       seeJoinInfoButton: 'Join info',
       seeSummaryButton: 'See closure summary',
+      finishClosingButton: 'Finish closing class',
+      finishClosingShortButton: 'Finish closing',
       startClassButton: 'Start class',
       readinessEyebrow: 'Local readiness',
       readinessTitle: 'Is everything here working?',
@@ -464,6 +466,20 @@ export const en = {
       startingClassButton: 'Starting…',
       goToLiveButton: 'Go to live class',
       endClassButton: 'End class…',
+      retryEndButton: 'Retry closing class',
+      retryingEndButton: 'Retrying…',
+      startConflicts: {
+        restrictionsUnverified:
+          'This class has website restrictions selected, and restriction checking isn’t ready on this server yet. Edit the class to choose No restrictions, then press Start class.',
+        scopeOrCode:
+          'Can’t start this class right now. Replace the join code if it expired, or check with IT that you still have access to this portable kit.',
+        invalidState:
+          'This class can’t be started because it has already started or ended. Refresh to see its latest status.',
+      },
+      endConflicts: {
+        invalidState:
+          'Only an open class can be ended. Refresh to see its latest status.',
+      },
       endDialogTitle: 'End this class?',
       endDialogConsequences: [
         'Screen sharing stops and every student loses access.',
@@ -501,6 +517,13 @@ export const en = {
       closureTrackNetwork: '2 · Network restore',
       closureAccessStopped: 'Screen sharing stopped and join code closed.',
       closureAccessNote: 'Students can no longer join or view this class.',
+      closurePendingTitle: 'Stopping screen sharing and closing the join code…',
+      closurePendingNote:
+        'New students are blocked from joining. Press Retry closing class if this does not complete.',
+      closureUnresolvedTitle:
+        'Screen sharing closure hasn’t been confirmed yet.',
+      closureUnresolvedNote:
+        'New students are blocked from joining, but stopping the live screen room could not be confirmed. Press Retry closing class once the media server is running — this portable kit stays reserved until closure is confirmed.',
       closureNetworkRestored: 'Prior network rules restored and verified.',
       closureNetworkNone:
         'No temporary website restrictions were applied for this class.',
@@ -511,6 +534,7 @@ export const en = {
       eyebrow: 'Join the class',
       exitButton: 'Exit projector view',
       closedBanner: 'This class has ended. The join code no longer works.',
+      closingBanner: 'This class is closing. The join code no longer works.',
       stepWifi: '1 · Connect to Wi-Fi',
       stepScan: '2 · Scan the QR code, or open',
       stepCode: '3 · Enter the class code',
@@ -526,6 +550,10 @@ export const en = {
     live: {
       backToDetails: 'Join info & details',
       eyebrowFallback: 'Live class',
+      closingAlertTitle: 'This class is closing.',
+      closingAlertBody:
+        'New students are blocked from joining, but stopping the live screen room hasn’t been confirmed yet. Open closure status to retry.',
+      seeClosureStatusButton: 'See closure status',
       waitingHeading: 'Waiting to be let in',
       waitingCountSuffix: 'waiting',
       waitingEmpty: 'Nobody is waiting.',

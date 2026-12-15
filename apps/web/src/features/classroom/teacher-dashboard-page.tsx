@@ -80,6 +80,7 @@ export function TeacherDashboardPage() {
 
   const activeClass =
     classrooms.find((c) => c.classroomState === 'OPEN') ??
+    classrooms.find((c) => c.classroomState === 'ENDING') ??
     classrooms.find((c) => c.classroomState === 'CREATED') ??
     null;
 

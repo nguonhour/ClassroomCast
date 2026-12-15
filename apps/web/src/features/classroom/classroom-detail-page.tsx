@@ -36,6 +36,7 @@ export function ClassroomDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [retryingEnd, setRetryingEnd] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lookupDoneId, setLookupDoneId] = useState<string | null>(null);
 
@@ -111,11 +112,14 @@ export function ClassroomDetailPage() {
     setStarting(true);
     const result = await startClassroom(classroom.id);
     setStarting(false);
+    if (result.status === 'ok') return;
     if (result.status === 'not_implemented') {
       setActionError(en.classroom.actionNotAvailableNote);
     } else if (result.status === 'unauthorized') {
       setActionError(en.classroom.unauthorizedNote);
-    } else if (result.status === 'error') {
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
+    } else {
       setActionError(result.message ?? en.classroom.actionErrorNote);
     }
   }
@@ -141,11 +145,32 @@ export function ClassroomDetailPage() {
     if (!classroom) return;
     setActionError(null);
     const result = await endClassroom(classroom.id);
+    if (result.status === 'ok') return;
     if (result.status === 'not_implemented') {
       setActionError(en.classroom.actionNotAvailableNote);
     } else if (result.status === 'unauthorized') {
       setActionError(en.classroom.unauthorizedNote);
-    } else if (result.status === 'error') {
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
+    } else {
+      setActionError(result.message ?? en.classroom.actionErrorNote);
+    }
+  }
+
+  async function handleRetryEnd() {
+    if (!classroom) return;
+    setActionError(null);
+    setRetryingEnd(true);
+    const result = await endClassroom(classroom.id);
+    setRetryingEnd(false);
+    if (result.status === 'ok') return;
+    if (result.status === 'not_implemented') {
+      setActionError(en.classroom.actionNotAvailableNote);
+    } else if (result.status === 'unauthorized') {
+      setActionError(en.classroom.unauthorizedNote);
+    } else if (result.status === 'not_found') {
+      setActionError(result.message ?? en.classroom.detail.notFoundActionError);
+    } else {
       setActionError(result.message ?? en.classroom.actionErrorNote);
     }
   }
@@ -163,6 +188,10 @@ export function ClassroomDetailPage() {
       setActionError(result.message ?? en.classroom.actionErrorNote);
     }
   }
+
+  const isClosingOrEnded =
+    classroom.classroomState === 'ENDING' ||
+    classroom.classroomState === 'ENDED';
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
@@ -197,7 +226,7 @@ export function ClassroomDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {classroom.classroomState !== 'ENDED' && (
+          {!isClosingOrEnded && (
             <>
               <Button onClick={() => setEditOpen(true)} variant="secondary">
                 <Pencil aria-hidden="true" className="size-4" strokeWidth={2} />
@@ -246,6 +275,18 @@ export function ClassroomDetailPage() {
               </Button>
             </>
           )}
+
+          {classroom.classroomState === 'ENDING' && (
+            <Button
+              loading={retryingEnd}
+              onClick={() => void handleRetryEnd()}
+              variant="dangerSolid"
+            >
+              {retryingEnd
+                ? en.classroom.detail.retryingEndButton
+                : en.classroom.detail.retryEndButton}
+            </Button>
+          )}
         </div>
       </header>
 
@@ -255,7 +296,7 @@ export function ClassroomDetailPage() {
         </Card>
       )}
 
-      {classroom.classroomState === 'ENDED' ? (
+      {isClosingOrEnded ? (
         /* UI14 · TeacherEnded — separate Class closure & Network restore tracks (BR11) */
         <div className="flex flex-col gap-4">
           <p className="max-w-2xl text-sm text-ink-2">
@@ -263,7 +304,15 @@ export function ClassroomDetailPage() {
           </p>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <Card aria-live="polite">
+            <Card
+              aria-live="polite"
+              variant={
+                classroom.classroomState === 'ENDING' &&
+                classroom.mediaClosureUnresolved
+                  ? 'alert'
+                  : 'default'
+              }
+            >
               <CardContent className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[17px] leading-6 font-semibold text-ink">
@@ -274,14 +323,34 @@ export function ClassroomDetailPage() {
                     tone={classStatus.tone}
                   />
                 </div>
-                <div className="rounded-[10px] bg-paper p-3.5 text-sm">
-                  <p className="font-semibold text-ink">
-                    {en.classroom.detail.closureAccessStopped}
-                  </p>
-                  <p className="mt-1 text-[13px] text-ink-2">
-                    {en.classroom.detail.closureAccessNote}
-                  </p>
-                </div>
+                {classroom.classroomState === 'ENDED' ? (
+                  <div className="rounded-[10px] bg-paper p-3.5 text-sm">
+                    <p className="font-semibold text-ink">
+                      {en.classroom.detail.closureAccessStopped}
+                    </p>
+                    <p className="mt-1 text-[13px] text-ink-2">
+                      {en.classroom.detail.closureAccessNote}
+                    </p>
+                  </div>
+                ) : classroom.mediaClosureUnresolved ? (
+                  <div className="rounded-[10px] bg-surface p-3.5 text-sm">
+                    <p className="font-semibold text-danger">
+                      {en.classroom.detail.closureUnresolvedTitle}
+                    </p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
+                      {en.classroom.detail.closureUnresolvedNote}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rounded-[10px] bg-info-soft p-3.5 text-sm">
+                    <p className="font-semibold text-ink">
+                      {en.classroom.detail.closurePendingTitle}
+                    </p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
+                      {en.classroom.detail.closurePendingNote}
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -360,11 +429,14 @@ export function ClassroomDetailPage() {
 
       <EditClassroomDialog
         classroom={classroom}
-        key={`${classroom.id}-${classroom.title}-${classroom.capacity}`}
+        key={`${classroom.id}-${classroom.title}-${classroom.capacity}-${classroom.admissionMode}-${classroom.policyProfileId ?? 'none'}`}
         onOpenChange={setEditOpen}
         onSave={async (patch) => {
           const result = await updateClassroom(classroom.id, patch);
-          if (result.status === 'ok') return null;
+          if (result.status === 'ok') {
+            setActionError(null);
+            return null;
+          }
           if (result.status === 'not_implemented') {
             return en.classroom.actionNotAvailableNote;
           }

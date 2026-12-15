@@ -85,7 +85,8 @@ export function ClassroomCard({ classroom, eyebrow }: ClassroomCardProps) {
 
           <div className="flex flex-col gap-0.5 rounded-[10px] bg-paper px-3.5 py-3">
             <span className="font-mono text-[22px] leading-7 font-bold text-ink">
-              {classroom.classroomState === 'ENDED'
+              {classroom.classroomState === 'ENDED' ||
+              classroom.classroomState === 'ENDING'
                 ? '—'
                 : classroom.joinCode || en.classroom.dashboard.joinCodeHidden}
             </span>
@@ -115,6 +116,14 @@ export function ClassroomCard({ classroom, eyebrow }: ClassroomCardProps) {
             <Button asChild variant="primary">
               <Link to={`/teacher/classes/${classroom.id}`}>
                 {en.classroom.dashboard.startClassButton}
+              </Link>
+            </Button>
+          )}
+
+          {classroom.classroomState === 'ENDING' && (
+            <Button asChild variant="danger">
+              <Link to={`/teacher/classes/${classroom.id}`}>
+                {en.classroom.dashboard.finishClosingButton}
               </Link>
             </Button>
           )}

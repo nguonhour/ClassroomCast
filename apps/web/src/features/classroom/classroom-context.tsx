@@ -76,6 +76,7 @@ function preserveJoinCode(
 ): ClassroomRecord {
   if (
     !incoming.joinCode &&
+    incoming.classroomState !== 'ENDING' &&
     incoming.classroomState !== 'ENDED' &&
     existing?.joinCode &&
     incoming.joinCodeExpiresAt === existing.joinCodeExpiresAt
@@ -314,7 +315,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
             c.id === id ? preserveJoinCode(result.classroom, c) : c,
           ),
         );
-        void refreshOptions();
+        // Only verified ENDED closure releases the portable kit in PostgreSQL.
+        if (result.classroom.classroomState === 'ENDED') {
+          void refreshOptions();
+        }
       }
       return result;
     },

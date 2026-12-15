@@ -53,7 +53,10 @@ export function ProjectorViewPage() {
     );
   }
 
-  const classStatus = getClassStatusDisplay(classroom.classroomState);
+  const classStatus = getClassStatusDisplay(
+    classroom.classroomState,
+    classroom.mediaClosureUnresolved,
+  );
   const joinUrl = buildJoinUrl(classroom.joinCode);
   const shortHost = buildShortJoinHost();
   const networkName = classroom.wifiSsid || classroom.scopeName;
@@ -64,7 +67,9 @@ export function ProjectorViewPage() {
     (p) => p.admissionState === 'PENDING',
   ).length;
   const seatsLeft = Math.max(0, classroom.capacity - admittedCount);
-  const isEnded = classroom.classroomState === 'ENDED';
+  const isClosed =
+    classroom.classroomState === 'ENDED' ||
+    classroom.classroomState === 'ENDING';
 
   return (
     <main
@@ -95,12 +100,14 @@ export function ProjectorViewPage() {
         </div>
       </header>
 
-      {isEnded && (
+      {isClosed && (
         <div
           className="rounded-lg border-2 border-saffron bg-warning/30 px-5 py-4 text-lg font-semibold text-white"
           role="status"
         >
-          {en.classroom.projector.closedBanner}
+          {classroom.classroomState === 'ENDING'
+            ? en.classroom.projector.closingBanner
+            : en.classroom.projector.closedBanner}
         </div>
       )}
 
@@ -151,7 +158,7 @@ export function ProjectorViewPage() {
                 <p className="text-xl font-semibold text-saffron-light">
                   {en.classroom.detail.codeUnavailable}
                 </p>
-                {!isEnded && (
+                {!isClosed && (
                   <Button
                     loading={rotating}
                     onClick={async () => {
