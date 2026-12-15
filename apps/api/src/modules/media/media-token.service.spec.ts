@@ -20,12 +20,20 @@ const LIVEKIT_ENV = {
 };
 
 describe('MediaTokenService', () => {
-  let prisma: { classroomSession: { findUnique: jest.Mock } };
+  let prisma: {
+    $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
+    classroomSession: { findUnique: jest.Mock };
+  };
   let livekitTokens: LiveKitTokenService;
   let service: MediaTokenService;
 
   beforeEach(() => {
     prisma = {
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn((work: (tx: typeof prisma) => unknown) =>
+        work(prisma),
+      ),
       classroomSession: {
         findUnique: jest.fn(),
       },

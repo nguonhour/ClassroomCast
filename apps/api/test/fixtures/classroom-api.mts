@@ -76,6 +76,9 @@ export async function classroomFixture() {
     const profiles = { in: [profileId, versionlessId] };
     try {
       await db.$transaction([
+        db.auditEvent.deleteMany({
+          where: { classroomSession: { teacherId: userId } },
+        }),
         db.participant.deleteMany({
           where: { classroomSession: { teacherId: userId } },
         }),

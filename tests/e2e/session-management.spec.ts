@@ -120,6 +120,9 @@ async function cleanupTeacherData(
   classroomId?: string,
 ): Promise<void> {
   if (classroomId) {
+    await db.auditEvent.deleteMany({
+      where: { classroomSessionId: classroomId },
+    });
     await db.broadcastSession.deleteMany({
       where: { classroomSessionId: classroomId },
     });

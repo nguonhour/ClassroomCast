@@ -1,3 +1,4 @@
+import { auditClassroom } from './classroom-audit';
 import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { IssuedJoinCode, JoinCodeService } from './join-code.service';
@@ -120,6 +121,12 @@ export class ClassroomCodeService {
         },
       });
       if (count === 1) {
+        await auditClassroom(
+          tx,
+          params.teacherId,
+          params.classroomSessionId,
+          'ROTATE_JOIN_CODE',
+        );
         return {
           status: 'rotated',
           code: issued.code,

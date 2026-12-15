@@ -1,3 +1,4 @@
+import { auditClassroom } from '../classroom/classroom-audit';
 import {
   BadRequestException,
   ConflictException,
@@ -155,17 +156,26 @@ export class MediaClosureService {
     // F13 step N2: mark ENDING immediately to block all future SFU tokens,
     // joins, and broadcast starts while SFU teardown runs.
     if (classroom.classroomState !== 'ENDING') {
-      const transition = await this.prisma.classroomSession.updateMany({
-        where: {
-          id: classroom.id,
-          classroomState: { in: ['CREATED', 'OPEN'] },
-        },
-        data: {
-          classroomState: 'ENDING',
-        },
+      await this.prisma.$transaction(async (tx) => {
+        const transition = await tx.classroomSession.updateMany({
+          where: {
+            id: classroom.id,
+            classroomState: { in: ['CREATED', 'OPEN'] },
+          },
+          data: {
+            classroomState: 'ENDING',
+          },
+        });
+        if (!transition.count)
+          throw new ConflictException('Classroom state changed during closure');
+        await auditClassroom(
+          tx,
+          params.teacher.userId,
+          classroom.id,
+          'BEGIN_CLASSROOM_CLOSURE',
+          operationId,
+        );
       });
-      if (!transition.count)
-        throw new ConflictException('Classroom state changed during closure');
     }
 
     const activeBroadcasts = await this.prisma.broadcastSession.findMany({
@@ -253,6 +263,13 @@ export class MediaClosureService {
         });
         disconnectedParticipantCount = disconnectedParticipants.count;
 
+        await auditClassroom(
+          tx,
+          params.teacher.userId,
+          classroom.id,
+          'END_CLASSROOM',
+          operationId,
+        );
         finalClassroomState = 'ENDED';
         finalEndedAt = now;
       } else {
