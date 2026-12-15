@@ -12,6 +12,8 @@ Staff login, logout, profile and guard tested locally. Staff login rate limiting
 
 T13.04–T13.08 passed local HTTP and PostgreSQL tests. The teacher form requires an active network scope. Cancellation records an end time for an unstarted class and releases its scope.
 
+Guest and approval UI (`T13.54–T13.62`, `T13.66`) handed over to Sengkea, wired to live `StudentAdmissionController` endpoints (`#29`) on `feat/guest-admission-ui`, and verified with 12 Vitest + React Testing Library tests (53/53 web tests passing locally).
+
 ## Sprint planning
 
 Prerequisite from the roadmap — Design baseline for selected work.
@@ -74,16 +76,16 @@ Prerequisite from the roadmap — Admission contract; integrate after APIs.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Planned | — |
-| T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Planned | — |
-| T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Planned | — |
-| T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Planned | — |
-| T13.58 | Create waiting screen | Tell a pending guest that the teacher must approve the request before classroom access begins. | S / Must | Planned | — |
-| T13.59 | Create rejection screen | Tell the guest when the teacher rejects their request and keep classroom content inaccessible. | S / Must | Planned | — |
-| T13.60 | Create full-class state | Show that the classroom is full when the server cannot allocate a seat. | S / Must | Planned | — |
-| T13.61 | Create invalid-code state | Explain that the join code is invalid or expired and let the guest enter a current code. | S / Must | Planned | — |
-| T13.62 | Create ended state | Tell the guest the class has ended and stop offering entry to that session. | S / Must | Planned | — |
-| T13.66 | Test guest admission states | Exercise the guest interface for approved, pending, rejected, full, invalid-code and ended outcomes. | M / Must | Planned | — |
+| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Tested locally | Handed over to Sengkea · `UI01` [guest landing page](../../../apps/web/src/features/landing/guest-landing-page.tsx) + QR entry flow tested in [guest-admission.test.tsx](../../../apps/web/src/features/guest/guest-admission.test.tsx). |
+| T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Tested locally | Handed over to Sengkea · `UI12` [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) with `?code=` prefill and 6-character code validation. |
+| T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Tested locally | Handed over to Sengkea · `2–200` trimmed character display name field and validation in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx). |
+| T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Tested locally | Handed over to Sengkea · Strict HTTP client in [guest-api.ts](../../../apps/web/src/features/guest/guest-api.ts) wired to `POST /api/sessions/join` (stable UUID v4 `requestKey` across retries), `GET /api/sessions/:id/admission`, and `POST /api/sessions/:id/participant-session`. |
+| T13.58 | Create waiting screen | Tell a pending guest that the teacher must approve the request before classroom access begins. | S / Must | Tested locally | Handed over to Sengkea · `UI31` [guest-waiting-page.tsx](../../../apps/web/src/features/guest/guest-waiting-page.tsx) distinguishing `NOT_STARTED` vs `OPEN`, polling admission status, and exchanging for `student_session` when admitted. |
+| T13.59 | Create rejection screen | Tell the guest when the teacher rejects their request and keep classroom content inaccessible. | S / Must | Tested locally | Handed over to Sengkea · `UI35/UI36` [guest-outcome-card.tsx](../../../apps/web/src/features/guest/guest-outcome-card.tsx) + admission verification guard in [guest-classroom-page.tsx](../../../apps/web/src/features/guest/guest-classroom-page.tsx) keeping classroom content inaccessible for rejected, removed, and blocked guests. |
+| T13.60 | Create full-class state | Show that the classroom is full when the server cannot allocate a seat. | S / Must | Tested locally | Handed over to Sengkea · `CLASS_FULL` (`409`) warning banner in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) keeping input editable for retry without invented seat counts. |
+| T13.61 | Create invalid-code state | Explain that the join code is invalid or expired and let the guest enter a current code. | S / Must | Tested locally | Handed over to Sengkea · `CODE_NOT_FOUND` (`404`) and `CODE_EXPIRED` (`409`) inline + banner states in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) allowing immediate code correction. |
+| T13.62 | Create ended state | Tell the guest the class has ended and stop offering entry to that session. | S / Must | Tested locally | Handed over to Sengkea · `CLASS_ENDED` (`409`) and `classState: 'ENDED'` outcome screen in [guest-outcome-card.tsx](../../../apps/web/src/features/guest/guest-outcome-card.tsx), [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx), [guest-waiting-page.tsx](../../../apps/web/src/features/guest/guest-waiting-page.tsx), and [guest-classroom-page.tsx](../../../apps/web/src/features/guest/guest-classroom-page.tsx). |
+| T13.66 | Test guest admission states | Exercise the guest interface for approved, pending, rejected, full, invalid-code and ended outcomes. | M / Must | Tested locally | Handed over to Sengkea · 12 Vitest + React Testing Library tests passing in [guest-admission.test.tsx](../../../apps/web/src/features/guest/guest-admission.test.tsx) (`pnpm --filter @classroomcast/web test`: 53/53 passed; `lint`, `typecheck`, `build` passed). |
 
 ## Realtime and basic broadcast
 

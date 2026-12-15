@@ -77,6 +77,7 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
   - `T13.04–T13.15` (Nguonhour): `/api/sessions` CRUD, start/end, and scope/profile listing endpoints are not implemented in `apps/api` yet (`404`). Frontend intentionally shows honest API-unavailable notices instead of fake/static fallback data.
   - `T13.67–T13.71`: realtime waiting-room events are not merged yet; manual refresh and `5s` polling are wired in `WaitingRoomPanel` awaiting `GET /api/sessions/:id` (`T13.06`).
   - Media controllers (`BroadcastController`, `MediaTokenController`, `MediaClosureController`) currently apply `TeacherSessionGuard` without `StaffAuthGuard` before it (noted in `docs/sprints/sengleang/sprint-01.md`); live LiveKit broadcast publishing from `UI06` awaits that guard fix + session creation.
+- **Handed-over guest admission UI (`T13.54–T13.62`, `T13.66`):** Built and verified locally on `feat/guest-admission-ui` against live `StudentAdmissionController` (`#29`) with 12 Vitest + RTL tests (`53/53` total web tests passing). Task rows remain tracked under the roadmap owner in [nguonhour/sprint-01.md](../nguonhour/sprint-01.md).
 - **Schema boundary respected:** Roster and attendance widgets remain omitted until `CR-01` (`docs/database/cr-01-roster-and-attendance.md`) is approved.
 - **Verification on `feat/teacher-classroom-ui`:** `pnpm --filter @classroomcast/web test` (18/18), `lint`, `typecheck`, `build`, and `@classroomcast/shared` `lint`, `typecheck`, `build` all pass locally. Awaiting PR review and owner acceptance before marking tasks `Done`.
 
