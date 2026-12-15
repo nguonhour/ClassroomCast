@@ -67,8 +67,8 @@ Prerequisite from the roadmap — Classroom state and code validation.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Planned | — |
-| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Planned | — |
+| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Tested locally | Redis checks passed for concurrent attempts, separate IPs, Retry-After and window reset. [HTTP tests](../../../apps/api/test/jest/classroom/student-admission.e2e-spec.ts) |
+| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Tested locally | Two occupied classrooms verified for status, exchange, subscription and stream isolation. [HTTP tests](../../../apps/api/test/jest/classroom/student-admission.e2e-spec.ts) |
 
 ## Guest and approval UI
 

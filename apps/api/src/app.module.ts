@@ -98,6 +98,12 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
           .default(300),
         REDIS_HOST: Joi.string().default('localhost'),
         REDIS_PORT: Joi.number().port().default(6379),
+        ADMISSION_MAX_ATTEMPTS: Joi.number().integer().positive().default(30),
+        ADMISSION_WINDOW_SECONDS: Joi.number()
+          .integer()
+          .min(1)
+          .max(3600)
+          .default(60),
         JOIN_CODE_SECRET: Joi.string().min(32).required(),
         STAFF_JWT_SECRET: Joi.string().min(32).required(),
         JOIN_CODE_VALIDITY_MINUTES: Joi.number()
