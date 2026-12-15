@@ -9,9 +9,9 @@ Teacher and administrator interface and UX
 ## Current position
 
 - **Staff auth & local landing (`UI01`, `UI02`, `UI02b`, `T12.20–T12.28`)** merged in #32 and **tested locally** against live `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, and `/api/auth/refresh` (18 auth + 12 API client + 3 session-notice Vitest tests passing).
-- **Teacher classroom management UI (`UI03`, `UI04`, `UI05`, `UI05b`, `T13.20–T13.32`, `T13.35`)** merged in #35 and now **unblocked and integrated** with Nguonhour’s live Classroom Management APIs (`#36`: `GET /api/scopes`, `GET /api/policy-profiles`, `POST/GET/PATCH/DELETE /api/sessions`, `POST /api/sessions/:id/join-code/rotate`) plus Phase 6 end-to-end verification (`#37`) and integration polish on `feat/classroom-api-integration` (**43/43 web Vitest tests passing**).
+- **Teacher classroom management UI (`UI03`, `UI04`, `UI05`, `UI05b`, `UI14`, `T13.20–T13.35`)** merged in #35 and now **fully integrated** with Nguonhour’s live Classroom Management & Lifecycle APIs (`#36`, `6d10140`: `GET /api/scopes`, `GET /api/policy-profiles`, `POST/GET/PATCH/DELETE /api/sessions`, `POST /api/sessions/:id/join-code/rotate`, `POST /api/sessions/:id/start`, `POST /api/sessions/:id/end` including `ENDING` unresolved-closure retry) on `feat/classroom-api-integration` (**46/46 web Vitest tests passing**).
 - **Screen capture preview & cancellation (`UI07`/`UI06`, `T13.80`, `T13.87`)** merged in #35 and **tested locally** using real `navigator.mediaDevices.getDisplayMedia()` capture on `#0D1117` stage.
-- **Remaining Sprint 1 backend dependencies:** `T13.33` (`Start class`) awaits `POST /api/sessions/:id/start` (`T13.13`), `T13.34` (`End class`) awaits `POST /api/sessions/:id/end` (`T13.15`), and realtime waiting-room push (`T13.72`) awaits Socket.IO events (`T13.67–T13.71`; manual refresh + 5s polling already call live `GET /api/sessions/:id`).
+- **Remaining Sprint 1 backend dependency:** realtime waiting-room push (`T13.72`) awaits Socket.IO events (`T13.67–T13.71`); manual refresh + 5s polling already call live `GET /api/sessions/:id`.
 
 ## Staff interface
 
@@ -48,9 +48,9 @@ Prerequisite from the roadmap — Classroom contract; integrate after APIs.
 | T13.30 | Create cancel dialog | Ask the teacher to confirm before cancelling an unstarted classroom. | S / Must | Tested locally | `CancelClassroomDialog` wired to live `DELETE /api/sessions/:id`, marking class `ENDED` and refreshing free kits (#35, #36, `feat/classroom-api-integration`). |
 | T13.31 | Display join code | Show the current code in a form the teacher can read aloud or copy. | M / Must | Tested locally | `JoinCodePanel` + `UI05b` `ProjectorViewPage` with copy, hidden-after-refresh handling, and live `POST /api/sessions/:id/join-code/rotate` (#35, #36, `feat/classroom-api-integration`). |
 | T13.32 | Generate QR | Encode the classroom join link in a QR image guests can scan. | M / Must | Tested locally | 100% offline inline SVG QR via `qrcode.react` in `JoinCodePanel` and `ProjectorViewPage` (#35, #36). |
-| T13.33 | Create start action | Send the start request and display the state reported by the backend. | S / Must | Blocked | `Start class` action wired to `POST /api/sessions/:id/start` (`classroom-detail-page.tsx`) and tested with mocked responses; live execution blocked on backend `T13.13`. |
-| T13.34 | Create end confirmation | Ask the teacher to confirm before ending the class and beginning cleanup. | S / Must | Blocked | `EndClassDialog` naming consequences before calling `POST /api/sessions/:id/end` (`components/end-class-dialog.tsx`) and tested with mocked responses; live execution blocked on backend `T13.15`. |
-| T13.35 | Test classroom UI | Exercise creation, editing and lifecycle controls and check that the UI reflects the server’s result. | M / Must | Tested locally | 10 Vitest + React Testing Library tests passing in `apps/web/src/features/classroom/classroom.test.tsx` (43/43 total web tests). |
+| T13.33 | Create start action | Send the start request and display the state reported by the backend. | S / Must | Tested locally | `Start class` action wired to live `POST /api/sessions/:id/start` (`6d10140`), preserving in-memory join code and mapping `409` conflicts (unverified restrictions, expired code/scope) to plain-English alerts (`classroom-api.ts`, `classroom-detail-page.tsx`). |
+| T13.34 | Create end confirmation | Ask the teacher to confirm before ending the class and beginning cleanup. | S / Must | Tested locally | `EndClassDialog` + `UI14` closure tracks wired to live `POST /api/sessions/:id/end` (`6d10140`), including `ENDING` unresolved media closure state (`Class ending — cleanup unresolved`), `Retry closing class`, and freeing kits once `ENDED` is confirmed (`classroom-detail-page.tsx`, `teacher-live-page.tsx`, `classroom-card.tsx`). |
+| T13.35 | Test classroom UI | Exercise creation, editing and lifecycle controls and check that the UI reflects the server’s result. | M / Must | Tested locally | 13 Vitest + React Testing Library tests passing in `apps/web/src/features/classroom/classroom.test.tsx` (46/46 total web tests). |
 
 ## Guest and approval UI
 
@@ -58,9 +58,9 @@ Prerequisite from the roadmap — Admission contract; integrate after APIs.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.63 | Create pending request list | Show the teacher which guests are waiting for a decision in this classroom. | S / Must | Test added | `WaitingRoomPanel` (`components/waiting-room-panel.tsx`) reads `participants` from live `GET /api/sessions/:id` (#35, #36); live guest-join flow awaits `T13.13` (start class) so guests can enter `OPEN` classes. |
-| T13.64 | Connect approve action | Send the teacher’s approval to the API and update the request using the confirmed result. | M / Must | Test added | Wired to live `POST /api/sessions/:id/participants/:pid/actions` (`{ action: 'APPROVE' }`, `#25`, `#33`) with all `409` conflict codes handled (`classroom-api.ts`, `waiting-room-panel.tsx`). |
-| T13.65 | Connect reject action | Send the rejection to the API and remove the request from the waiting list once confirmed. | M / Must | Test added | Wired to live `POST /api/sessions/:id/participants/:pid/actions` (`{ action: 'REJECT' }`, `#25`, `#33`) (`classroom-api.ts`, `waiting-room-panel.tsx`). |
+| T13.63 | Create pending request list | Show the teacher which guests are waiting for a decision in this classroom. | S / Must | Tested locally | `WaitingRoomPanel` (`components/waiting-room-panel.tsx`) reads `participants` from live `GET /api/sessions/:id` (#35, #36, `6d10140`). |
+| T13.64 | Connect approve action | Send the teacher’s approval to the API and update the request using the confirmed result. | M / Must | Tested locally | Wired to live `POST /api/sessions/:id/participants/:pid/actions` (`{ action: 'APPROVE' }`, `#25`, `#33`) with all `409` conflict codes handled (`classroom-api.ts`, `waiting-room-panel.tsx`). |
+| T13.65 | Connect reject action | Send the rejection to the API and remove the request from the waiting list once confirmed. | M / Must | Tested locally | Wired to live `POST /api/sessions/:id/participants/:pid/actions` (`{ action: 'REJECT' }`, `#25`, `#33`) (`classroom-api.ts`, `waiting-room-panel.tsx`). |
 
 ## Realtime and basic broadcast
 
@@ -74,10 +74,10 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
 ## Review and carry-over
 
-- **Remaining Sprint 1 backend blockers:**
-  - `T13.13` (`POST /api/sessions/:id/start`) and `T13.15` (`POST /api/sessions/:id/end`) are still `Planned` in `docs/sprints/nguonhour/sprint-01.md`; `T13.33` and `T13.34` stay blocked for live execution until those lifecycle endpoints land.
+- **Remaining Sprint 1 backend dependency:**
   - `T13.67–T13.71` (Socket.IO realtime waiting-room events) are still `Planned`; `WaitingRoomPanel` currently supports manual refresh + `5s` polling against live `GET /api/sessions/:id`.
+  - Starting a class with a restriction profile returns `409` until network enforcement verification (`T16.96`) is implemented; UI guides the teacher to choose `No restrictions` before starting.
 - **Schema boundary respected:** Roster and attendance widgets remain omitted until `CR-01` (`docs/database/cr-01-roster-and-attendance.md`) is approved.
-- **Verification on `feat/classroom-api-integration`:** `pnpm --filter @classroomcast/web test` (43/43), `lint`, `typecheck`, `build` all pass locally; local DB migrations applied and `Development classroom network` scope seeded. Awaiting PR review and owner acceptance before marking tasks `Done`.
+- **Verification on `feat/classroom-api-integration`:** `pnpm --filter @classroomcast/web test` (46/46), `lint`, `typecheck`, `build` all pass locally; local DB migrations applied and `Development classroom network` scope seeded. Awaiting PR review and owner acceptance before marking tasks `Done`.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
