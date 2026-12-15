@@ -145,12 +145,111 @@ export const en = {
   },
   guestJoin: {
     eyebrow: 'Student join',
-    title: 'Join a class',
-    qrNote:
-      'QR code join links open straight into the class code form once the student join screen is connected.',
-    description:
-      'The student class-code entry screen is being built next. Students join as guests — no account needed.',
+    title: 'Join your class',
+    subtitle: 'Enter the code your teacher shows on the board.',
+    qrTipTitle: 'Using a QR code?',
+    qrTipBody:
+      'Point your phone camera at the QR code on the board to fill the code in automatically, or type the 6-character code below.',
+    prefilledCodeHint: 'Filled in from your QR link. Enter your name to join.',
+    codeLabel: 'Class code',
+    codePlaceholder: 'K7Q-42M',
+    codeHint: 'Letters and numbers, like K7Q-42M. Not case-sensitive.',
+    codeFormatError: 'Class codes have 6 letters and numbers, like K7Q-42M.',
+    codeNotFoundError:
+      'Code not found. Check the code on the board and try again — 0 and O look alike.',
+    codeExpiredTitle: 'This class code has expired.',
+    codeExpiredBody:
+      'Ask your teacher for the current code on the board and enter it below.',
+    codeExpiredFieldError: 'Enter the current code from the board.',
+    nameLabel: 'Your name',
+    namePlaceholder: 'Enter your name',
+    nameHint:
+      'Use the name your teacher knows you by. Only your teacher sees it.',
+    nameTooShortError: 'Enter your name — at least 2 letters.',
+    nameTooLongError: 'Use a shorter name (200 characters or fewer).',
+    submitButton: 'Join class',
+    submittingButton: 'Checking the code…',
+    footerNote:
+      'Or scan the QR code on the board with your phone camera — the code fills itself in. No account needed.',
+    fullTitle: 'Class is full.',
+    fullBody:
+      'Ask your teacher — they can add seats or let someone out, then try again.',
+    rateLimitedTitle: 'Too many tries right now.',
+    rateLimitedBody: 'Wait a moment, then check the code and try again.',
+    unavailableTitle: 'Can’t reach the classroom server.',
+    unavailableBody:
+      'Check you’re connected to the classroom Wi-Fi (not mobile data), then try again.',
     staffLink: 'Staff sign in',
+  },
+  guestWaiting: {
+    waitingTitle: 'Waiting for your teacher to let you in',
+    waitingBody:
+      'Keep this tab open. This page moves on by itself as soon as your teacher lets you in.',
+    notStartedTitle: 'Your teacher hasn’t started the class yet',
+    notStartedBody:
+      'Your request is saved. This page updates by itself when your teacher starts the class and lets you in.',
+    nameLabel: 'Your name',
+    askedAtLabel: 'Asked at',
+    checkNowButton: 'Check status',
+    checkingButton: 'Checking…',
+    useAnotherCodeButton: 'Use a different code',
+    retryingNotice:
+      'Checking connection to the classroom server. We’ll keep trying automatically.',
+    admittedTitle: 'You’re in',
+    admittedBody: 'Your teacher let you in.',
+    admittedAutoBody: 'This class lets students straight in.',
+    openLessonButton: 'Open the lesson',
+    activatingButton: 'Opening class…',
+    activationErrorTitle: 'Almost in — couldn’t open the class yet.',
+    activationErrorBody:
+      'Check you’re still on the classroom Wi-Fi, then try again.',
+    noRequestTitle: 'We couldn’t find your join request',
+    noRequestBody:
+      'Enter the class code on the join page to ask your teacher to let you in.',
+    goToJoinButton: 'Join a class',
+    checkingStatus: 'Checking your class status…',
+  },
+  guestOutcomes: {
+    privacyFooter:
+      'Nothing from the lesson is saved on this device. ClassroomCast doesn’t keep your browsing history.',
+    rejected: {
+      chip: 'Rejected',
+      title: 'Your teacher didn’t let you in',
+      body: 'Your request wasn’t approved, so the class stays closed on this browser. Ask your teacher in person if you think that’s a mistake.',
+      action: 'Back to join',
+    },
+    ended: {
+      chip: 'Class ended',
+      title: 'This class has ended',
+      body: 'This class is no longer open and its join code no longer works. You can close this tab or join another class.',
+      action: 'Join another class',
+    },
+    blocked: {
+      chip: 'Blocked',
+      title: 'This browser can’t join this class',
+      body: 'Your teacher blocked this browser for this class. If you think it’s a mistake, talk to your teacher in person.',
+      action: 'Back to home',
+    },
+    removed: {
+      chip: 'Removed',
+      title: 'You were removed from the class',
+      body: 'Your teacher removed you from the class. You can ask to join again with the code — your teacher decides.',
+      action: 'Ask to join again',
+    },
+    full: {
+      chip: 'Class full',
+      title: 'This class is full',
+      body: 'Every seat is taken right now. Ask your teacher — they can add seats or make room, then try again.',
+      action: 'Try again',
+    },
+  },
+  guestClass: {
+    heading: 'You’re in class',
+    waitingForScreenTitle: 'Waiting for your teacher’s screen',
+    waitingForScreenBody:
+      'You are in the class. When your teacher shares their screen, it will appear right here.',
+    leaveButton: 'Leave class',
+    sessionNote: 'Connected as a guest on this classroom network.',
   },
   login: {
     aboutLabel: 'About ClassroomCast',
