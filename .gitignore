@@ -12,6 +12,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!/infrastructure/docker/.env.production.example
 
 # Zip bundles of files already in the repo
 *.zip

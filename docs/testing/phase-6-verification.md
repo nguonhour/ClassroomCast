@@ -6,7 +6,11 @@
 
 **Disposition:** Phase 6 verification is incomplete. No Phase 6 production behavior was changed.
 
-## Executive summary
+## MEDIA-01 follow-up on 13 December 2026
+
+The local Playwright media test passed after configuring the host LAN address and UDP 7882, pairing the fixture's role revocation time with its actor, and restoring the test API clock before reauthentication. The guest received video frames across renewal, expiry, reauthentication, logout, revocation, account disablement and role removal. Explicit closure ended the class and disconnected both browsers. Chromium logged data channel warnings during closure. This run used one Mac and did not verify a second LAN device or classroom-scale load.
+
+## Original executive summary
 
 Real classroom creation after access-token expiry succeeded in the dedicated Playwright run and was verified in PostgreSQL. Proactive renewal and pre-request renewal both preserved the original absolute session expiry. Lost-response and simultaneous-tab scenarios confirmed one active classroom per scope, but there is no general server-side idempotency key.
 
