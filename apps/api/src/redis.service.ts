@@ -3,10 +3,20 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient } from 'redis';
+
+// Reserve a slot and set its expiry atomically. Rejected attempts never extend the window.
+const retryScript = `local function retry_after(key, limit, window)
+  local count = redis.call('INCR', key)
+  if count == 1 then redis.call('EXPIRE', key, window) end
+  if count > tonumber(limit) then
+    return math.max(1, math.ceil(redis.call('PTTL', key) / 1000))
+  end
+  return 0
+end`;
 
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
@@ -49,14 +59,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     let delay: unknown;
     try {
       delay = await this.client.eval(
-        `local function retry_after(key, limit, window)
-           local count = redis.call('INCR', key)
-           if count == 1 then redis.call('EXPIRE', key, window) end
-           if count > tonumber(limit) then
-             return math.max(1, math.ceil(redis.call('PTTL', key) / 1000))
-           end
-           return 0
-         end
+        `${retryScript}
          local ip_delay = retry_after(KEYS[1], ARGV[1], ARGV[2])
          local username_delay = retry_after(KEYS[2], ARGV[3], ARGV[4])
          return math.max(ip_delay, username_delay)`,
@@ -90,6 +93,29 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       });
     }
     return delay;
+  }
+
+  async admissionRetryAfter(
+    ip: string,
+    limit: number,
+    windowSeconds: number,
+  ): Promise<number> {
+    try {
+      if (!this.client.isReady) throw new Error('Redis unavailable');
+      const delay = await this.client.eval(
+        `${retryScript}
+         return retry_after(KEYS[1], ARGV[1], ARGV[2])`,
+        {
+          keys: [`classroomcast:admission:ip:${ip}`],
+          arguments: [String(limit), String(windowSeconds)],
+        },
+      );
+      if (typeof delay !== 'number')
+        throw new Error('Invalid counter response');
+      return delay;
+    } catch {
+      throw new ServiceUnavailableException({ code: 'ADMISSION_UNAVAILABLE' });
+    }
   }
 
   async ping(): Promise<void> {

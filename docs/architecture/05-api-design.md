@@ -36,6 +36,14 @@ The owning teacher moves an OPEN classroom to ENDING before media cleanup. New j
 
 An unresolved LiveKit result leaves the class in ENDING and records CLOSE_CLASSROOM_MEDIA with outcome UNRESOLVED. A successful retry records the confirmed media outcome and END_CLASSROOM with the same operation ID, without repeating BEGIN_CLASSROOM_CLOSURE. Cancelling a CREATED classroom records CANCEL_CLASSROOM separately.
 
+### Guest admission controls (T13.50–T13.51)
+
+After origin validation, `POST /api/sessions/join` reserves an attempt in Redis before checking the request fields or classroom code. The default is 30 attempts per source IP in a fixed 60-second window starting at the first attempt. All codes and browser sessions from that IP share the allowance. Adjust `ADMISSION_MAX_ATTEMPTS` and `ADMISSION_WINDOW_SECONDS` in the API environment if a proxy or NAT combines multiple guests under one address.
+
+Excess requests receive HTTP 429 with `RATE_LIMITED` and a `Retry-After` header in seconds. Rejected attempts do not extend the window. An unavailable counter returns HTTP 503 with `ADMISSION_UNAVAILABLE`. Neither response creates a participant. Status polling and session exchange do not consume join attempts.
+
+A pending cookie can retrieve status or exchange a credential only for a classroom where that browser has a matching participant. Missing membership returns HTTP 404. Media requests require the signed classroom ID to match the route and the participant to be admitted in that classroom. A valid session for another class returns HTTP 403.
+
 ## 3. Shared request and response semantics
 
 | Contract concern  | Proposed requirement                                                                                                                                                                  |
