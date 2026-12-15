@@ -698,4 +698,193 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
       ),
     ).toBeInTheDocument();
   });
+
+  it('maps start 409 conflicts to plain-English alerts and preserves the in-memory join code when start returns empty joinCode', async () => {
+    const user = userEvent.setup();
+    let startCalls = 0;
+    const baseClass = makeClassroom({
+      classroomState: 'CREATED',
+      joinCode: 'K7Q-42M',
+    });
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
+      if (url.endsWith('/sessions')) return jsonResponse([baseClass]);
+      if (url.endsWith('/scopes')) return jsonResponse(SAMPLE_SCOPES);
+      if (url.endsWith('/policy-profiles'))
+        return jsonResponse(SAMPLE_PROFILES);
+      if (url.endsWith('/sessions/cls-1/start') && init?.method === 'POST') {
+        startCalls += 1;
+        if (startCalls === 1) {
+          return jsonResponse(
+            { message: 'Restriction enforcement has not been verified' },
+            409,
+          );
+        }
+        if (startCalls === 2) {
+          return jsonResponse(
+            { message: 'Check network scope access and join code expiry' },
+            409,
+          );
+        }
+        // Live POST /api/sessions/:id/start returns hash-only joinCode: ''
+        return jsonResponse({
+          ...baseClass,
+          classroomState: 'OPEN',
+          openedAt: '2026-12-15T03:00:00.000Z',
+          joinCode: '',
+        });
+      }
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
+
+    renderTeacherApp('/teacher/classes/cls-1');
+
+    const startButton = await screen.findByRole('button', {
+      name: 'Start class',
+    });
+
+    // 1. Restriction profile unverified -> plain-English action guidance
+    await user.click(startButton);
+    expect(
+      await screen.findByText(
+        /edit the class to choose no restrictions, then press start class/i,
+      ),
+    ).toBeInTheDocument();
+
+    // 2. Scope revoked or code expired -> plain-English guidance
+    await user.click(startButton);
+    expect(
+      await screen.findByText(
+        /replace the join code if it expired, or check with it/i,
+      ),
+    ).toBeInTheDocument();
+
+    // 3. Start succeeds -> OPEN state and in-memory join code preserved
+    await user.click(startButton);
+    expect(await screen.findByText('Class open')).toBeInTheDocument();
+    expect(screen.getByTestId('join-code-value')).toHaveTextContent('K7Q-42M');
+  });
+
+  it('handles ENDING unresolved media closure on End class and retries POST /api/sessions/:id/end until ENDED frees the scope', async () => {
+    const user = userEvent.setup();
+    let endCalls = 0;
+    let scopesCalls = 0;
+    const openClass = makeClassroom({
+      classroomState: 'OPEN',
+      openedAt: '2026-12-15T03:00:00.000Z',
+      policyProfileId: null,
+      policyProfileName: null,
+      networkState: 'NO_RESTRICTIONS',
+    });
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
+      if (url.endsWith('/sessions')) return jsonResponse([openClass]);
+      if (url.endsWith('/scopes')) {
+        scopesCalls += 1;
+        return jsonResponse(SAMPLE_SCOPES);
+      }
+      if (url.endsWith('/policy-profiles'))
+        return jsonResponse(SAMPLE_PROFILES);
+      if (url.endsWith('/sessions/cls-1/end') && init?.method === 'POST') {
+        endCalls += 1;
+        if (endCalls === 1) {
+          return jsonResponse({
+            ...openClass,
+            classroomState: 'ENDING',
+            sharingState: 'PROBLEM',
+            mediaClosureUnresolved: true,
+            endedAt: null,
+            joinCode: '',
+          });
+        }
+        return jsonResponse({
+          ...openClass,
+          classroomState: 'ENDED',
+          sharingState: 'STOPPED',
+          mediaClosureUnresolved: false,
+          endedAt: '2026-12-15T03:15:00.000Z',
+          joinCode: '',
+        });
+      }
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
+
+    renderTeacherApp('/teacher/classes/cls-1');
+
+    await user.click(await screen.findByRole('button', { name: 'End class…' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'End class' }));
+
+    // First response: ENDING + mediaClosureUnresolved -> hides edit/projector, shows Retry closing class
+    expect(
+      await screen.findByText(
+        'Screen sharing closure hasn’t been confirmed yet.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Class ending — cleanup unresolved').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.queryByRole('button', { name: 'Edit details' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Show on projector' }),
+    ).not.toBeInTheDocument();
+    expect(scopesCalls).toBe(1);
+
+    // Retry closing class -> calls POST /api/sessions/cls-1/end again -> ENDED and refreshes free scopes
+    await user.click(
+      screen.getByRole('button', { name: 'Retry closing class' }),
+    );
+    expect(
+      await screen.findByText('Screen sharing stopped and join code closed.'),
+    ).toBeInTheDocument();
+    expect(endCalls).toBe(2);
+    await waitFor(() => expect(scopesCalls).toBe(2));
+  });
+
+  it('highlights an ENDING class with unresolved cleanup on the dashboard', async () => {
+    const endingClass = makeClassroom({
+      classroomState: 'ENDING',
+      mediaClosureUnresolved: true,
+      sharingState: 'PROBLEM',
+      joinCode: '',
+      openedAt: '2026-12-15T03:00:00.000Z',
+    });
+
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me'))
+        return jsonResponse({ ...TEACHER_USER, ...staffAuthMetadata() });
+      if (url.endsWith('/health')) {
+        return jsonResponse({
+          status: 'ok',
+          checks: { database: 'up', redis: 'up', livekit: 'up' },
+        });
+      }
+      if (url.endsWith('/sessions')) return jsonResponse([endingClass]);
+      if (url.endsWith('/scopes')) return jsonResponse([]);
+      if (url.endsWith('/policy-profiles'))
+        return jsonResponse(SAMPLE_PROFILES);
+      return jsonResponse({ message: 'Not Found' }, 404);
+    });
+
+    renderTeacherApp('/teacher');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Web Programming — Group A' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Class ending — cleanup unresolved').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByRole('link', { name: 'Finish closing class' }),
+    ).toHaveAttribute('href', '/teacher/classes/cls-1');
+  });
 });
