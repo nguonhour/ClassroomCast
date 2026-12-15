@@ -17,7 +17,9 @@ import { ProjectorViewPage } from '@/features/classroom/projector-view-page';
 import { ScreenSharePage } from '@/features/classroom/screen-share-page';
 import { TeacherDashboardPage } from '@/features/classroom/teacher-dashboard-page';
 import { TeacherLivePage } from '@/features/classroom/teacher-live-page';
-import { GuestJoinPage } from '@/features/landing/guest-join-page';
+import { GuestClassroomPage } from '@/features/guest/guest-classroom-page';
+import { GuestJoinPage } from '@/features/guest/guest-join-page';
+import { GuestWaitingPage } from '@/features/guest/guest-waiting-page';
 import { GuestLandingPage } from '@/features/landing/guest-landing-page';
 import { NotFoundPage } from '@/features/not-found/not-found-page';
 import { SystemStatusPage } from '@/features/system-status/system-status-page';
@@ -25,9 +27,11 @@ import { SystemStatusPage } from '@/features/system-status/system-status-page';
 export function AppRouter() {
   return (
     <Routes>
-      {/* Public local network entry routes (UI01, /join, UI02) */}
+      {/* Public local network entry routes (UI01, UI12, UI31, UI13, UI02) */}
       <Route element={<GuestLandingPage />} path="/" />
       <Route element={<GuestJoinPage />} path="/join" />
+      <Route element={<GuestWaitingPage />} path="/join/:classroomId/waiting" />
+      <Route element={<GuestClassroomPage />} path="/join/:classroomId/class" />
       <Route element={<LoginPage />} path="/login" />
 
       {/* Authenticated staff routes without a specific portal role */}
