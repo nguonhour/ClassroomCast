@@ -1,3 +1,4 @@
+import { connectRealtime } from '@/shared/lib/realtime';
 import type { AdmissionState, ClassState } from '@classroomcast/shared';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -113,6 +114,13 @@ export function GuestWaitingPage({
       active = false;
     };
   }, [classroomId]);
+
+  const waiting =
+    !missingRequest && admissionState === 'PENDING' && classState !== 'ENDED';
+  useEffect(() => {
+    if (!classroomId || !waiting) return;
+    return connectRealtime({ kind: 'pending', classroomId });
+  }, [classroomId, waiting]);
 
   // Poll automatically while still waiting and class has not ended.
   useEffect(() => {

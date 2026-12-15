@@ -44,6 +44,14 @@ Excess requests receive HTTP 429 with `RATE_LIMITED` and a `Retry-After` header 
 
 A pending cookie can retrieve status or exchange a credential only for a classroom where that browser has a matching participant. Missing membership returns HTTP 404. Media requests require the signed classroom ID to match the route and the participant to be admitted in that classroom. A valid session for another class returns HTTP 403.
 
+### Socket.IO connections (T13.67–T13.69)
+
+Socket.IO shares the API port at `/api/sessions/socket.io`. A reverse proxy must forward WebSocket upgrades on this path. Only the configured `WEB_ORIGIN` is accepted. The path lets browsers send existing HttpOnly staff and guest cookies.
+
+The client selects `staff`, `pending` or `guest` and supplies the classroom ID for either guest mode. The API verifies the staff session, pending request or admitted participant session against the database. It derives identity from verified credentials and emits `session:ready` with the connection kind and applicable classroom ID.
+
+The server rechecks session or membership validity every 30 seconds and disconnects if verification fails. At signed token expiry it emits `session:expired` and closes the connection. Room authorization and admission events follow in T13.70 and T13.71. The waiting page still polls for admission status.
+
 ## 3. Shared request and response semantics
 
 | Contract concern  | Proposed requirement                                                                                                                                                                  |

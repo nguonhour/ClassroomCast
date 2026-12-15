@@ -1,3 +1,4 @@
+import { connectRealtime } from '@/shared/lib/realtime';
 import type {
   StaffAuthMetadata,
   StaffLoginRequest,
@@ -442,6 +443,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const currentMetadata = metadataFromState(state);
   const sessionExpired = state.status === 'session-expired';
   const logoutPending = state.status === 'logout-pending' || isLogoutPending();
+  const staffId =
+    status === 'authenticated' && !logoutPending ? user?.id : undefined;
+  const accessExpiry = currentMetadata?.accessExpiresAt;
+  useEffect(() => {
+    if (!staffId || !accessExpiry) return;
+    return connectRealtime({ kind: 'staff' });
+  }, [staffId, accessExpiry]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       state,

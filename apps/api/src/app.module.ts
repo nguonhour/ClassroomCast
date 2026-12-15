@@ -1,3 +1,4 @@
+import { RealtimeServer } from './modules/realtime/realtime.server';
 import { ClassroomManagementController } from './modules/classroom/classroom-management.controller';
 import { ClassroomManagementService } from './modules/classroom/classroom-management.service';
 import {
@@ -166,6 +167,7 @@ import { StaffAuthController } from './modules/auth/staff-auth.controller';
     PendingRequestService,
     PrismaService,
     RedisService,
+    RealtimeServer,
     SecurityEventsService,
     SeatAllocationService,
     StudentAdmissionService,

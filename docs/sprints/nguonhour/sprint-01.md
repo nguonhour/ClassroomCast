@@ -93,9 +93,9 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Planned | — |
-| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Planned | — |
-| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Planned | — |
+| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Tested locally | Verified WebSocket connections on the API port and rejection of untrusted origins. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
+| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Tested locally | Verified staff, waiting guest and admitted guest connections in [Chromium](../../../tests/e2e/session-management.spec.ts). |
+| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Tested locally | Verified cookie authentication, revoked sessions, classroom isolation and disconnection at token expiry. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
 | T13.70 | Authorize rooms | Let the server choose which event groups a connection may join. A pending guest may receive updates only about their own request. | M / Must | Planned | — |
 | T13.71 | Emit admission events | Send an event when admission is requested, approved or rejected so the authorized teacher or affected guest sees the change. | M / Must | Planned | — |
 | T13.73 | Update guest status | Update the guest’s waiting screen when a decision arrives and show either classroom access or rejection. | M / Must | Planned | — |
