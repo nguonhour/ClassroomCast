@@ -1,3 +1,4 @@
+import { connectRealtime } from '@/shared/lib/realtime';
 import type { AdmissionState, ClassState } from '@classroomcast/shared';
 import { Monitor } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ export function GuestClassroomPage() {
   useEffect(() => {
     if (!classroomId) return;
     let active = true;
+    let disconnect: (() => void) | undefined;
 
     async function verify() {
       const status = await getAdmissionStatusApi(classroomId!);
@@ -76,6 +78,13 @@ export function GuestClassroomPage() {
       const exchange = await exchangeParticipantSessionApi(classroomId!);
       if (!active) return;
       if (exchange.status === 'ok') {
+        disconnect?.();
+        disconnect = connectRealtime(
+          { kind: 'guest', classroomId: classroomId! },
+          () => {
+            if (active) void verify();
+          },
+        );
         setGuard({ kind: 'admitted' });
       } else if (exchange.status === 'not_admitted') {
         const refreshed = await getAdmissionStatusApi(classroomId!);
@@ -113,6 +122,7 @@ export function GuestClassroomPage() {
     void verify();
     return () => {
       active = false;
+      disconnect?.();
     };
   }, [classroomId, navigate]);
 
