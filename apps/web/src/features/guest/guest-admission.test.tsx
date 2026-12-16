@@ -1,10 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRouter } from '@/app/router';
 import { AuthProvider } from '@/features/auth/auth-context';
+import { connectRealtime } from '@/shared/lib/realtime';
+import { GuestPlayer } from './guest-player';
 import { GuestWaitingPage } from './guest-waiting-page';
+
+vi.mock('@/shared/lib/realtime', () => ({ connectRealtime: vi.fn() }));
 
 vi.mock('@/shared/config/env', () => ({
   apiUrl: 'http://localhost:4000/api',
@@ -43,8 +47,50 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
+    vi.mocked(connectRealtime).mockReset();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it.each([401, 403])(
+    'requests a fresh admission check on stream status %i without connecting',
+    async (status) => {
+      const verify = vi.fn();
+      fetchMock.mockResolvedValue(jsonResponse({}, status));
+      render(
+        <MemoryRouter>
+          <GuestPlayer classroomId="cls-1" verify={verify} />
+        </MemoryRouter>,
+      );
+      await waitFor(() => expect(verify).toHaveBeenCalledTimes(1));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(getRequestUrl(fetchMock.mock.calls[0][0])).toMatch(
+        /\/stream\/status$/,
+      );
+    },
+  );
+
+  it('can retry an unavailable stream and wait for a paused lesson', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, 503))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          classroomState: 'OPEN',
+          admissionState: 'ADMITTED',
+          broadcast: { broadcastState: 'PAUSED' },
+        }),
+      );
+    render(
+      <MemoryRouter>
+        <GuestPlayer classroomId="cls-1" verify={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry video' }),
+    );
+    expect(await screen.findByText('Paused by your teacher')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('opens the QR tip from the guest landing page without requiring an account (T13.54)', async () => {
@@ -183,6 +229,13 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
           requestedAt: '2026-12-14T08:09:14.000Z',
         });
       }
+      if (url.endsWith('/sessions/cls-101/stream/status')) {
+        return jsonResponse({
+          classroomState: 'OPEN',
+          admissionState: 'ADMITTED',
+          broadcast: null,
+        });
+      }
       if (url.endsWith('/sessions/cls-101/admission')) {
         admissionPollCount += 1;
         if (admissionPollCount === 1) {
@@ -265,6 +318,66 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ['admission:approved', 'ADMITTED', 'You’re in'],
+    ['admission:rejected', 'REJECTED', 'Your teacher didn’t let you in'],
+  ] as const)(
+    'refreshes on %s without polling and ignores a late pending response (T13.73)',
+    async (event, admissionState, heading) => {
+      const disconnect = vi.fn();
+      vi.mocked(connectRealtime).mockReturnValue(disconnect);
+      const notice = { classroomSessionId: 'cls-live', participantId: 'guest' };
+      const status = {
+        participantId: notice.participantId,
+        classState: 'OPEN',
+        requestedAt: '2026-12-14T08:15:00.000Z',
+        admittedAt: null,
+      };
+      let resolveFirst!: (response: Response) => void;
+      fetchMock
+        .mockImplementationOnce(
+          () =>
+            new Promise<Response>((resolve) => {
+              resolveFirst = resolve;
+            }),
+        )
+        .mockResolvedValueOnce(jsonResponse({ ...status, admissionState }))
+        .mockResolvedValueOnce(
+          jsonResponse({ ...notice, expiresAt: '2026-12-14T08:30:00.000Z' }),
+        );
+      render(
+        <MemoryRouter initialEntries={['/join/cls-live/waiting']}>
+          <Routes>
+            <Route
+              element={<GuestWaitingPage pollIntervalMs={0} />}
+              path="/join/:classroomId/waiting"
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+      const [scope, handlers] = vi.mocked(connectRealtime).mock.calls[0];
+      expect(scope).toEqual({ kind: 'pending', classroomId: 'cls-live' });
+      act(() =>
+        handlers?.[event]?.({ ...notice, classroomSessionId: 'another' }),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      act(() => handlers?.[event]?.(notice));
+      expect(
+        await screen.findByRole('heading', { name: heading }),
+      ).toBeInTheDocument();
+      await act(async () => {
+        resolveFirst(jsonResponse({ ...status, admissionState: 'PENDING' }));
+      });
+      expect(
+        screen.getByRole('heading', { name: heading }),
+      ).toBeInTheDocument();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(
+        admissionState === 'ADMITTED' ? 3 : 2,
+      );
+    },
+  );
+
   it('automatically polls the admission API while waiting and upgrades when admitted (T13.58)', async () => {
     let calls = 0;
     fetchMock.mockImplementation(async (input, init) => {
@@ -345,6 +458,13 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
           participantId: 'part-auto',
           classroomSessionId: 'cls-auto',
           expiresAt: '2026-12-14T11:00:00.000Z',
+        });
+      }
+      if (url.endsWith('/sessions/cls-auto/stream/status')) {
+        return jsonResponse({
+          classroomState: 'OPEN',
+          admissionState: 'ADMITTED',
+          broadcast: null,
         });
       }
       if (url.endsWith('/sessions/cls-auto/admission')) {

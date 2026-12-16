@@ -1,6 +1,8 @@
-import { auditClassroom } from './classroom-audit';
+import { RestrictionProfilesService } from '../restriction-profiles/restriction-profiles.service';
+import { NetworkScopesService } from '../network-scopes/network-scopes.service';
+import { auditClassroom } from '../audit/classroom-audit';
 import { randomUUID } from 'node:crypto';
-import { MediaClosureService } from '../media/media-closure.service';
+import { MediaClosureService } from '../broadcast/media-closure.service';
 import {
   BadRequestException,
   ConflictException,
@@ -13,7 +15,7 @@ import type {
   UpdateClassroomRequest,
 } from '@classroomcast/shared';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../../prisma.service';
+import { PrismaService } from '../../common/database/prisma.service';
 import { ClassroomCodeService } from './classroom-code.service';
 
 const relations = {
@@ -88,86 +90,30 @@ function record(
   };
 }
 
-function teacherScope(teacherId: string): Prisma.EnforcementScopeWhereInput {
-  return {
-    status: 'ACTIVE',
-    grants: { some: { userId: teacherId, revokedAt: null } },
-  };
-}
-
 @Injectable()
 export class ClassroomManagementService {
   constructor(
+    private readonly restrictionProfiles: RestrictionProfilesService,
+    private readonly networkScopes: NetworkScopesService,
     private readonly db: PrismaService,
     private readonly codes: ClassroomCodeService,
     private readonly config: ConfigService,
     private readonly closure: MediaClosureService,
   ) {}
 
-  scopes(teacherId: string) {
-    return this.db.enforcementScope.findMany({
-      where: {
-        ...teacherScope(teacherId),
-        classrooms: {
-          none: { classroomState: { in: ['CREATED', 'OPEN', 'ENDING'] } },
-        },
-      },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true, networkSelector: true },
-    });
-  }
-
-  async profiles() {
-    const rows = await this.db.policyProfile.findMany({
-      where: { status: 'ACTIVE' },
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        versions: {
-          orderBy: { versionNumber: 'desc' },
-          take: 1,
-          select: { versionNumber: true },
-        },
-      },
-    });
-    return rows.flatMap((row) =>
-      row.versions.length
-        ? [
-            {
-              id: row.id,
-              name: row.name,
-              summary: row.description ?? '',
-              versionNumber: row.versions[0].versionNumber,
-            },
-          ]
-        : [],
-    );
-  }
-
-  private async checkProfile(tx: Prisma.TransactionClient, id?: string | null) {
-    if (
-      id &&
-      !(await tx.policyProfile.count({
-        where: { id, status: 'ACTIVE', versions: { some: {} } },
-      }))
-    )
-      throw new BadRequestException(
-        'Select an active restriction profile with a version',
-      );
-  }
-
   async create(teacherId: string, input: CreateClassroomRequest) {
     try {
       return await this.db.$transaction(async (tx) => {
         if (
           !(await tx.enforcementScope.count({
-            where: { id: input.scopeId, ...teacherScope(teacherId) },
+            where: {
+              id: input.scopeId,
+              ...this.networkScopes.teacherScope(teacherId),
+            },
           }))
         )
           throw new BadRequestException('Select an active network scope');
-        await this.checkProfile(tx, input.policyProfileId);
+        await this.restrictionProfiles.checkProfile(tx, input.policyProfileId);
         const issued = await this.codes.issueUnused(tx, new Date());
         const row = await tx.classroomSession.create({
           data: {
@@ -231,7 +177,7 @@ export class ClassroomManagementService {
           throw new ConflictException(
             'The profile can only change before start',
           );
-        await this.checkProfile(tx, patch.policyProfileId);
+        await this.restrictionProfiles.checkProfile(tx, patch.policyProfileId);
       }
       if (
         patch.capacity !== undefined &&
@@ -288,7 +234,7 @@ export class ClassroomManagementService {
           id,
           teacherId,
           classroomState: 'CREATED',
-          scope: teacherScope(teacherId),
+          scope: this.networkScopes.teacherScope(teacherId),
           joinCodeExpiresAt: { gt: openedAt },
         },
         data: { classroomState: 'OPEN', openedAt },

@@ -1,8 +1,8 @@
-import { auditClassroom } from './classroom-audit';
+import { auditClassroom } from '../audit/classroom-audit';
 import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { IssuedJoinCode, JoinCodeService } from './join-code.service';
-import { PrismaService } from '../../prisma.service';
+import { PrismaService } from '../../common/database/prisma.service';
 
 // Classroom states in which the join code works and can be replaced.
 // TODO(D27): the classroom state vocabulary (candidate CREATED/OPEN/ENDING/

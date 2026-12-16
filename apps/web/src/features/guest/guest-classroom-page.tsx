@@ -1,7 +1,7 @@
 import { connectRealtime } from '@/shared/lib/realtime';
 import type { AdmissionState, ClassState } from '@classroomcast/shared';
-import { Monitor } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { GuestPlayer } from './guest-player';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
@@ -27,13 +27,30 @@ type GuardStatus =
  */
 export function GuestClassroomPage() {
   const { classroomId } = useParams<{ classroomId: string }>();
+  return <Classroom key={classroomId} classroomId={classroomId} />;
+}
+
+function Classroom({ classroomId }: { classroomId?: string }) {
   const navigate = useNavigate();
+  const [revision, setRevision] = useState(0);
   const savedMeta = classroomId ? loadGuestJoinMetadata(classroomId) : null;
 
   const [guard, setGuard] = useState<GuardStatus>(
     classroomId ? { kind: 'checking' } : { kind: 'missing' },
   );
 
+  const lastRefresh = useRef(0);
+  const verifyAgain = useCallback(() => {
+    // A browser that rejects the session cookie must not exchange it in a loop.
+    const now = Date.now();
+    if (now - lastRefresh.current < 3000) {
+      setGuard({ kind: 'unavailable' });
+      return;
+    }
+    lastRefresh.current = now;
+    setGuard({ kind: 'checking' });
+    setRevision((value) => value + 1);
+  }, []);
   useEffect(() => {
     if (!classroomId) return;
     let active = true;
@@ -81,8 +98,10 @@ export function GuestClassroomPage() {
         disconnect?.();
         disconnect = connectRealtime(
           { kind: 'guest', classroomId: classroomId! },
-          () => {
-            if (active) void verify();
+          {
+            'session:expired': () => {
+              if (active) verifyAgain();
+            },
           },
         );
         setGuard({ kind: 'admitted' });
@@ -124,7 +143,7 @@ export function GuestClassroomPage() {
       active = false;
       disconnect?.();
     };
-  }, [classroomId, navigate]);
+  }, [classroomId, navigate, revision, verifyAgain]);
 
   if (guard.kind === 'checking') {
     return (
@@ -213,30 +232,8 @@ export function GuestClassroomPage() {
             {savedMeta?.displayName ? ` · ${savedMeta.displayName}` : ''}
           </h1>
         </div>
-
-        <Button asChild variant="secondary">
-          <Link to="/">{en.guestClass.leaveButton}</Link>
-        </Button>
       </div>
-
-      {/* Dark #0D1117 student stage ready for the LiveKit stream subscriber (T13.82/T13.83) */}
-      <div
-        aria-live="polite"
-        className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-[14px] bg-stage px-6 text-center text-stage-ink"
-        role="status"
-      >
-        <Monitor
-          aria-hidden="true"
-          className="size-10 opacity-75"
-          strokeWidth={2}
-        />
-        <p className="text-lg font-semibold text-white">
-          {en.guestClass.waitingForScreenTitle}
-        </p>
-        <p className="max-w-md text-sm leading-relaxed text-stage-ink">
-          {en.guestClass.waitingForScreenBody}
-        </p>
-      </div>
+      <GuestPlayer classroomId={classroomId!} verify={verifyAgain} />
 
       <p className="text-xs text-ink-3">{en.guestClass.sessionNote}</p>
     </GuestShell>

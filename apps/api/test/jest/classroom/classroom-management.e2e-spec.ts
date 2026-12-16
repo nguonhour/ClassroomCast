@@ -1,5 +1,5 @@
-import { JoinEligibilityService } from '../../../src/modules/classroom/join-eligibility.service';
-import { LiveKitRoomService } from '../../../src/modules/media/livekit-room.service';
+import { JoinEligibilityService } from '../../../src/modules/admission/join-eligibility.service';
+import { LiveKitRoomService } from '../../../src/adapters/livekit/livekit-room.service';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -9,10 +9,10 @@ import type { App } from 'supertest/types';
 import { ConfigService } from '@nestjs/config';
 import type { ClassroomRecord } from '@classroomcast/shared';
 import { AppModule } from '../../../src/app.module';
-import { PrismaService } from '../../../src/prisma.service';
+import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import { ClassroomCodeService } from '../../../src/modules/classroom/classroom-code.service';
-import { ClassroomFixtures } from './classroom-fixtures';
+import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 
 describe('Teacher classroom management (T13.04–T13.19)', () => {
   let app: INestApplication<App>;

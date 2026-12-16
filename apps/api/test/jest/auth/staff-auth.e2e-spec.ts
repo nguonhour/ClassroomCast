@@ -8,13 +8,13 @@ import { hash } from '@node-rs/argon2';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../../../src/app.module';
-import { PrismaService } from '../../../src/prisma.service';
+import { PrismaService } from '../../../src/common/database/prisma.service';
 import {
   STAFF_ACCESS_TOKEN_PURPOSE,
   STAFF_JWT_AUDIENCE,
   STAFF_JWT_ISSUER,
-} from '../../../src/modules/auth/jwt-security';
-import { SecurityEventsService } from '../../../src/security-events.service';
+} from '../../../src/common/security/jwt-security';
+import { SecurityEventsService } from '../../../src/common/security/security-events.service';
 import { StaffSessionCleanupService } from '../../../src/modules/auth/staff-session-cleanup.service';
 
 describe('staff login and logout (HTTP and PostgreSQL)', () => {
