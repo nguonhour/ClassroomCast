@@ -339,69 +339,117 @@ test('absolute session expiry synchronizes after simulated browser sleep and foc
   });
 });
 
-test('Socket.IO authenticates staff, waiting and admitted browsers with HttpOnly cookies', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  const guest = await browser.newPage({ baseURL });
-  function watch(target: Page) {
-    const ready: unknown[] = [];
-    target.on('websocket', (socket) => {
-      if (!socket.url().includes('/api/sessions/socket.io/')) return;
-      socket.on('framereceived', ({ payload }) => {
-        const frame = payload.toString();
-        if (frame.startsWith('42["session:ready",'))
-          ready.push(JSON.parse(frame.slice(2))[1]);
-      });
+for (const action of ['APPROVE', 'REJECT'] as const) {
+  test(`Socket.IO delivers ${action} to the guest waiting screen`, async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const guest = await browser.newPage({
+      baseURL,
+      viewport: { width: 390, height: 844 },
     });
-    return ready;
-  }
-  const staffEvents = watch(page);
-  const guestEvents = watch(guest);
-  await withBrowserStaff(async (account, db) => {
-    const { userId, scopeId } = await prepareTeacherAndScope(
-      db,
-      account.username,
-    );
-    let id: string | undefined;
-    try {
-      await signInThroughForm(page, account);
-      await expect.poll(() => staffEvents).toContainEqual({ kind: 'staff' });
-      const classroom = await createClassroom(page, scopeId);
-      id = classroom.id;
-      await db.classroomSession.update({
-        where: { id },
-        data: { classroomState: 'OPEN', openedAt: new Date() },
-      });
-      await guest.goto('/join');
-      const participantId = await guest.evaluate(async (code) => {
-        const path = '/src/features/guest/guest-api.ts';
-        const { joinClassroomApi } = (await import(
-          path
-        )) as typeof import('../../apps/web/src/features/guest/guest-api.js');
-        const joined = await joinClassroomApi({
-          code,
-          displayName: 'Realtime Guest',
+    function watch(target: Page) {
+      const ready: unknown[] = [];
+      target.on('websocket', (socket) => {
+        if (!socket.url().includes('/api/sessions/socket.io/')) return;
+        socket.on('framereceived', ({ payload }) => {
+          const frame = payload.toString();
+          if (frame.startsWith('42["session:ready",'))
+            ready.push(JSON.parse(frame.slice(2))[1]);
+          if (frame.startsWith('42["admission:'))
+            ready.push(JSON.parse(frame.slice(2)));
         });
-        if (joined.status !== 'ok') throw new Error(joined.status);
-        return joined.data.participantId;
-      }, classroom.joinCode);
-      await guest.goto('/join/' + id + '/waiting');
-      await expect
-        .poll(() => guestEvents)
-        .toContainEqual({ kind: 'pending', classroomId: id });
-      await db.participant.update({
-        where: { id: participantId },
-        data: { admissionState: 'ADMITTED', admittedAt: new Date() },
       });
-      await guest.goto('/join/' + id + '/class');
-      await expect
-        .poll(() => guestEvents)
-        .toContainEqual({ kind: 'guest', classroomId: id });
-    } finally {
-      await guest.close();
-      await cleanupTeacherData(db, userId, scopeId, id);
+      return ready;
     }
+    const staffEvents = watch(page);
+    const guestEvents = watch(guest);
+    await withBrowserStaff(async (account, db) => {
+      const { userId, scopeId } = await prepareTeacherAndScope(
+        db,
+        account.username,
+      );
+      let id: string | undefined;
+      try {
+        await signInThroughForm(page, account);
+        await expect.poll(() => staffEvents).toContainEqual({ kind: 'staff' });
+        const classroom = await createClassroom(page, scopeId);
+        id = classroom.id;
+        await db.classroomSession.update({
+          where: { id },
+          data: { classroomState: 'OPEN', openedAt: new Date() },
+        });
+        await guest.goto('/join');
+        const participantId = await guest.evaluate(async (code) => {
+          const path = '/src/features/guest/guest-api.ts';
+          const { joinClassroomApi } = (await import(
+            path
+          )) as typeof import('../../apps/web/src/features/guest/guest-api.js');
+          const joined = await joinClassroomApi({
+            code,
+            displayName: 'Realtime Guest',
+          });
+          if (joined.status !== 'ok') throw new Error(joined.status);
+          return joined.data.participantId;
+        }, classroom.joinCode);
+        await guest.goto('/join/' + id + '/waiting');
+        await expect
+          .poll(() => guestEvents)
+          .toContainEqual({ kind: 'pending', classroomId: id });
+        const notice = { classroomSessionId: id, participantId };
+        await expect
+          .poll(() => staffEvents)
+          .toContainEqual(['admission:requested', notice]);
+        await page.evaluate(
+          async ({ classroomSessionId, participantId, action }) => {
+            const path = '/src/shared/lib/api-client.ts';
+            const { apiFetch } = (await import(
+              path
+            )) as typeof import('../../apps/web/src/shared/lib/api-client.js');
+            const response = await apiFetch(
+              `/sessions/${classroomSessionId}/participants/${participantId}/actions`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action }),
+              },
+            );
+            if (!response.ok)
+              throw new Error('Decision failed: ' + response.status);
+          },
+          { ...notice, action },
+        );
+        const approved = action === 'APPROVE';
+        await expect
+          .poll(() => guestEvents)
+          .toContainEqual([
+            approved ? 'admission:approved' : 'admission:rejected',
+            notice,
+          ]);
+        await expect(
+          guest.getByRole('heading', {
+            name: approved ? 'You’re in' : 'Your teacher didn’t let you in',
+          }),
+        ).toBeVisible();
+        expect(
+          await guest.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        const open = guest.getByRole('button', { name: 'Open the lesson' });
+        if (!approved) {
+          await expect(open).toHaveCount(0);
+          return;
+        }
+        await open.click();
+        await expect
+          .poll(() => guestEvents)
+          .toContainEqual({ kind: 'guest', classroomId: id });
+      } finally {
+        await guest.close();
+        await cleanupTeacherData(db, userId, scopeId, id);
+      }
+    });
   });
-});
+}

@@ -1,3 +1,4 @@
+import { RealtimeServer } from '../realtime/realtime.server';
 import {
   BadRequestException,
   Body,
@@ -73,7 +74,10 @@ function parseAction(body: unknown): ParticipantAction {
 @ApiTags('Admission')
 @Controller('sessions')
 export class ParticipantActionController {
-  constructor(private readonly decisions: AdmissionApprovalService) {}
+  constructor(
+    private readonly realtime: RealtimeServer,
+    private readonly decisions: AdmissionApprovalService,
+  ) {}
 
   @ApiOperation({ summary: 'Approve or reject a waiting student' })
   @ApiCookieAuth('staff_access')
@@ -130,6 +134,7 @@ export class ParticipantActionController {
     if (parseAction(body) === 'APPROVE') {
       const result = await this.decisions.approve(decision);
       if (result.status === 'admitted') {
+        await this.realtime.notifyAdmission('admission:approved', decision);
         return {
           participantId,
           admissionState: 'ADMITTED',
@@ -141,6 +146,7 @@ export class ParticipantActionController {
 
     const result = await this.decisions.reject(decision);
     if (result.status === 'rejected') {
+      await this.realtime.notifyAdmission('admission:rejected', decision);
       return {
         participantId,
         admissionState: 'REJECTED',

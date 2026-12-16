@@ -19,6 +19,7 @@ import type {
 } from '@classroomcast/shared';
 import { RequireStaffRole } from '../auth/staff-role.guard';
 import type { StaffRequest } from '../auth/staff-auth.guard';
+import { RealtimeServer } from '../realtime/realtime.server';
 import { ClassroomManagementService } from './classroom-management.service';
 
 const fields = {
@@ -58,7 +59,10 @@ const properties = {
 @RequireStaffRole('TCH')
 @Controller()
 export class ClassroomManagementController {
-  constructor(private readonly classrooms: ClassroomManagementService) {}
+  constructor(
+    private readonly classrooms: ClassroomManagementService,
+    private readonly realtime: RealtimeServer,
+  ) {}
 
   @Get('scopes')
   scopes(@Req() req: StaffRequest) {
@@ -81,8 +85,13 @@ export class ClassroomManagementController {
       },
     },
   })
-  create(@Req() req: StaffRequest, @Body() body: unknown) {
-    return this.classrooms.create(req.user.id, parse(createSchema, body));
+  async create(@Req() req: StaffRequest, @Body() body: unknown) {
+    const result = await this.classrooms.create(
+      req.user.id,
+      parse(createSchema, body),
+    );
+    await this.realtime.refreshTeacherRooms(req.user.id);
+    return result;
   }
 
   @Get('sessions')
@@ -120,14 +129,23 @@ export class ClassroomManagementController {
 
   @Post('sessions/:id/end')
   @HttpCode(200)
-  end(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.classrooms.end(req.user, id);
+  async end(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
+    try {
+      return await this.classrooms.end(req.user, id);
+    } finally {
+      await this.realtime.refreshTeacherRooms(req.user.id);
+    }
   }
 
   @Delete('sessions/:id')
   @HttpCode(204)
-  cancel(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.classrooms.cancel(req.user.id, id);
+  async cancel(
+    @Req() req: StaffRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const result = await this.classrooms.cancel(req.user.id, id);
+    await this.realtime.refreshTeacherRooms(req.user.id);
+    return result;
   }
 
   @Post('sessions/:id/join-code/rotate')

@@ -21,6 +21,7 @@ const MAX_NAME_LENGTH = 200;
 export type PendingRequest =
   | {
       status: 'pending';
+      newlyPending: boolean;
       participantId: string;
       classroomSessionId: string;
       /**
@@ -157,6 +158,7 @@ export class PendingRequestService {
       const pending = (participantId: string, requestedAt: Date) =>
         ({
           status: 'pending',
+          newlyPending: existing?.admissionState !== 'PENDING',
           participantId,
           classroomSessionId,
           credential,
