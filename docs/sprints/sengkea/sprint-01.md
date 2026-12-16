@@ -11,7 +11,7 @@ Teacher and administrator interface and UX
 - **Staff auth & local landing (`UI01`, `UI02`, `UI02b`, `T12.20–T12.28`)** merged in #32 and **tested locally** against live `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, and `/api/auth/refresh` (18 auth + 12 API client + 3 session-notice Vitest tests passing).
 - **Teacher classroom management UI (`UI03`, `UI04`, `UI05`, `UI05b`, `UI14`, `T13.20–T13.35`)** merged in #35 and now **fully integrated** with Nguonhour’s live Classroom Management & Lifecycle APIs (`#36`, `6d10140`: `GET /api/scopes`, `GET /api/policy-profiles`, `POST/GET/PATCH/DELETE /api/sessions`, `POST /api/sessions/:id/join-code/rotate`, `POST /api/sessions/:id/start`, `POST /api/sessions/:id/end` including `ENDING` unresolved-closure retry) on `feat/classroom-api-integration` (**46/46 web Vitest tests passing**).
 - **Screen capture preview & cancellation (`UI07`/`UI06`, `T13.80`, `T13.87`)** merged in #35 and **tested locally** using real `navigator.mediaDevices.getDisplayMedia()` capture on `#0D1117` stage.
-- **Remaining Sprint 1 integration** — connect the waiting list (`T13.72`) to the locally tested [admission events](../../architecture/05-api-design.md#admission-events-t1371); manual refresh + 5s polling already call live `GET /api/sessions/:id`.
+- **Realtime pending list (`T13.72`)** wired to the single authenticated staff Socket.IO connection (`auth-context.tsx`, `classroom-context.tsx`, `waiting-room-panel.tsx`): refetches authoritative classroom state immediately on `admission:requested`, `admission:approved`, `admission:rejected`, and `session:ready` reconnect (with stale-response protection and 5s polling fallback), verified with 3 new Vitest tests (**74/74 total web tests passing**).
 
 ## Staff interface
 
@@ -61,14 +61,7 @@ Prerequisite from the roadmap — Admission contract; integrate after APIs.
 | T13.63 | Create pending request list | Show the teacher which guests are waiting for a decision in this classroom. | S / Must | Tested locally | `WaitingRoomPanel` (`components/waiting-room-panel.tsx`) reads `participants` from live `GET /api/sessions/:id` (#35, #36, `6d10140`). |
 | T13.64 | Connect approve action | Send the teacher’s approval to the API and update the request using the confirmed result. | M / Must | Tested locally | Wired to live `POST /api/sessions/:id/participants/:pid/actions` (`{ action: 'APPROVE' }`, `#25`, `#33`) with all `409` conflict codes handled (`classroom-api.ts`, `waiting-room-panel.tsx`). |
 | T13.65 | Connect reject action | Send the rejection to the API and remove the request from the waiting list once confirmed. | M / Must | Tested locally | Wired to live `POST /api/sessions/:id/participants/:pid/actions` (`{ action: 'REJECT' }`, `#25`, `#33`) (`classroom-api.ts`, `waiting-room-panel.tsx`). |
-
-## Guest and approval UI
-
-Prerequisite from the roadmap — Admission contract; integrate after APIs.
-
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Tested locally | Handed over to Sengkea · `UI01` [guest landing page](../../../apps/web/src/features/landing/guest-landing-page.tsx) + QR entry flow tested in [guest-admission.test.tsx](../../../apps/web/src/features/guest/guest-admission.test.tsx). |
+| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Tested locally | Handed over to Sengkea (#39) · `UI01` [guest landing page](../../../apps/web/src/features/landing/guest-landing-page.tsx) + QR entry flow tested in [guest-admission.test.tsx](../../../apps/web/src/features/guest/guest-admission.test.tsx). |
 | T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Tested locally | Handed over to Sengkea · `UI12` [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx) with `?code=` prefill and 6-character code validation. |
 | T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Tested locally | Handed over to Sengkea · `2–200` trimmed character display name field and validation in [guest-join-page.tsx](../../../apps/web/src/features/guest/guest-join-page.tsx). |
 | T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Tested locally | Handed over to Sengkea · Strict HTTP client in [guest-api.ts](../../../apps/web/src/features/guest/guest-api.ts) wired to `POST /api/sessions/join` (stable UUID v4 `requestKey` across retries), `GET /api/sessions/:id/admission`, and `POST /api/sessions/:id/participant-session`. |
@@ -85,16 +78,15 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.72 | Update pending list | Refresh the teacher’s waiting list when a request arrives or receives a decision. | M / Must | Test added | Manual `Refresh list` + `5s` polling wired to live `GET /api/sessions/:id` in `WaitingRoomPanel`; Socket.IO event listeners remain to be wired. |
+| T13.72 | Update pending list | Refresh the teacher’s waiting list when a request arrives or receives a decision. | M / Must | Tested locally | Subscribed to staff Socket.IO `admission:requested`, `admission:approved`, `admission:rejected`, and `session:ready` events (`auth-context.tsx`, `classroom-context.tsx`) with stale-response ordering plus manual `Refresh list` and `5s` polling fallback (`waiting-room-panel.tsx`); verified in [classroom.test.tsx](../../../apps/web/src/features/classroom/classroom.test.tsx) (`74/74` web tests passing). |
 | T13.80 | Create preview | Show the teacher the selected screen locally so they can check what will be shared. | S / Must | Tested locally | Real `navigator.mediaDevices.getDisplayMedia()` preview on `#0D1117` stage in `ScreenCapturePreview` + standalone `UI07` `/teacher/screen-share` page (#35). |
 | T13.87 | Handle capture cancellation | Handle the teacher dismissing the screen picker and return the controls to a usable state. | M / Must | Tested locally | Handles `AbortError`/`NotAllowedError` cancellation, browser native "Stop sharing" `track.onended`, unsupported browsers, and unmount track cleanup (#35, tested in `classroom.test.tsx`). |
 
 ## Review and carry-over
 
-- **Remaining Sprint 1 backend dependency:**
-  - `T13.67–T13.71` (Socket.IO realtime waiting-room events) have been tested locally; `WaitingRoomPanel` currently supports manual refresh + `5s` polling against live `GET /api/sessions/:id`.
+- **Notes:**
   - Starting a class with a restriction profile returns `409` until network enforcement verification (`T16.96`) is implemented; UI guides the teacher to choose `No restrictions` before starting.
 - **Schema boundary respected:** Roster and attendance widgets remain omitted until `CR-01` (`docs/database/cr-01-roster-and-attendance.md`) is approved.
-- **Verification on `feat/classroom-api-integration`:** `pnpm --filter @classroomcast/web test` (46/46), `lint`, `typecheck`, `build` all pass locally; local DB migrations applied and `Development classroom network` scope seeded. Awaiting PR review and owner acceptance before marking tasks `Done`.
+- **Verification on `feat/teacher-waiting-realtime`:** `pnpm --filter @classroomcast/web test` (74/74), `lint`, `typecheck`, `build` all pass locally. All 31 individual Sprint 1 tasks (+ 10 handed-over guest admission UI tasks merged in #39) are now `Tested locally`; awaiting PR review, owner acceptance, and shared Sprint 1 testing (`T13.90`, `T14.01`, `T14.04`).
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

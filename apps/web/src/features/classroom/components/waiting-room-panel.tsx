@@ -4,7 +4,7 @@ import type {
   ParticipantAction,
 } from '@classroomcast/shared';
 import { RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
 import type { ParticipantDecisionResult } from '../classroom-api';
@@ -38,17 +38,23 @@ export function WaitingRoomPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const refreshInFlightRef = useRef(false);
 
   const waiting = participants
     .filter((p) => p.admissionState === 'PENDING')
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
 
+  // Fallback polling when Socket.IO events are delayed or unavailable (T13.72).
   useEffect(() => {
     if (!onRefresh || classroomState !== 'OPEN' || autoPollMs <= 0) {
       return;
     }
     const timer = window.setInterval(() => {
-      void onRefresh();
+      if (refreshInFlightRef.current) return;
+      refreshInFlightRef.current = true;
+      void onRefresh().finally(() => {
+        refreshInFlightRef.current = false;
+      });
     }, autoPollMs);
     return () => window.clearInterval(timer);
   }, [classroomState, onRefresh, autoPollMs]);
@@ -56,9 +62,11 @@ export function WaitingRoomPanel({
   async function handleRefresh() {
     if (!onRefresh) return;
     setRefreshing(true);
+    refreshInFlightRef.current = true;
     try {
       await onRefresh();
     } finally {
+      refreshInFlightRef.current = false;
       setRefreshing(false);
     }
   }
