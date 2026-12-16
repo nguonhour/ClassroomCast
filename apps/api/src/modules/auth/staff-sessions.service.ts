@@ -7,8 +7,8 @@ import {
 import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import type { StaffSessionRecord } from '@classroomcast/shared';
-import { PrismaService } from '../../prisma.service';
-import { SecurityEventsService } from '../../security-events.service';
+import { PrismaService } from '../../common/database/prisma.service';
+import { SecurityEventsService } from '../../common/security/security-events.service';
 
 const LAST_USED_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 export const STAFF_SESSION_RETENTION_DAYS = 90;

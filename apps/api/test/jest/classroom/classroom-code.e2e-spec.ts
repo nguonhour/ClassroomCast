@@ -3,8 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ClassroomCodeService } from '../../../src/modules/classroom/classroom-code.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
-import { PrismaService } from '../../../src/prisma.service';
-import { ClassroomFixtures } from './classroom-fixtures';
+import { PrismaService } from '../../../src/common/database/prisma.service';
+import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 
 // Runs against the development database (docker compose up, migrations
 // applied). Rows are removed in afterAll.

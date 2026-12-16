@@ -4,7 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import type { StaffRoleCode } from '@classroomcast/shared';
 import { StaffAuthGuard } from './staff-auth.guard';
-import { RequestOriginGuard } from './request-origin.guard';
+import { RequestOriginGuard } from '../../common/guards/request-origin.guard';
 import { RequireStaffRole, StaffRoleGuard } from './staff-role.guard';
 
 class ExampleController {

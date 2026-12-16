@@ -39,24 +39,24 @@ import {
   StaffLoginDoc,
   StaffRefreshDoc,
   StaffSessionDoc,
-  errorBody,
 } from './staff-auth.openapi';
+import { errorBody } from '../../common/openapi/error-body';
 import type { StaffAuthMetadata } from '@classroomcast/shared';
-import { RedisService } from '../../redis.service';
+import { RedisService } from '../../common/database/redis.service';
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
 import { StaffAuthGuard, type StaffRequest } from './staff-auth.guard';
 import { StaffCredentialsService } from './staff-credentials.service';
-import { RequestOriginGuard } from './request-origin.guard';
+import { RequestOriginGuard } from '../../common/guards/request-origin.guard';
 import { StaffSessionsService } from './staff-sessions.service';
 import {
   STAFF_ACCESS_TOKEN_PURPOSE,
   STAFF_ACCESS_TOKEN_TTL_SECONDS,
   STAFF_JWT_AUDIENCE,
   STAFF_JWT_ISSUER,
-} from './jwt-security';
+} from '../../common/security/jwt-security';
 import { createHmac } from 'node:crypto';
-import { SecurityEventsService } from '../../security-events.service';
+import { SecurityEventsService } from '../../common/security/security-events.service';
 
 const ACCESS_SECONDS = STAFF_ACCESS_TOKEN_TTL_SECONDS;
 const SESSION_MS = 8 * 60 * 60 * 1000;
