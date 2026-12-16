@@ -219,10 +219,16 @@ export function TeacherLivePage() {
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex flex-col gap-5">
-          <ScreenCapturePreview
-            hasHeroCta
-            onSharingStateChange={(next) => setSharingState(classroom.id, next)}
-          />
+          {classroom.classroomState === 'OPEN' && (
+            <ScreenCapturePreview
+              key={classroom.id}
+              classroomId={classroom.id}
+              hasHeroCta
+              onSharingStateChange={(next) =>
+                setSharingState(classroom.id, next)
+              }
+            />
+          )}
 
           <WaitingRoomPanel
             classroomState={classroom.classroomState}

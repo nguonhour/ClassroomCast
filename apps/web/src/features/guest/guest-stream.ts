@@ -6,7 +6,7 @@ import type { RemoteTrack, Room } from 'livekit-client';
 import { apiFetch } from '@/shared/lib/api-client';
 
 export type StreamState =
-  'waiting' | 'paused' | 'playing' | 'failed' | 'reconnecting';
+  'waiting' | 'paused' | 'playing' | 'failed' | 'unavailable' | 'reconnecting';
 
 export function watchGuestStream(
   classroomId: string,
@@ -18,6 +18,19 @@ export function watchGuestStream(
   const path = '/sessions/' + encodeURIComponent(classroomId) + '/stream/';
   let stopped = false;
   let timer: number | undefined;
+  let playbackTimer: number | undefined;
+  function watchPlayback() {
+    window.clearTimeout(playbackTimer);
+    playbackTimer = window.setTimeout(() => show('failed'), 15000);
+  }
+  function playing() {
+    if (!room || !video.srcObject) return;
+    window.clearTimeout(playbackTimer);
+    show('playing');
+  }
+  function buffering() {
+    if (room) watchPlayback();
+  }
   let room: Room | undefined;
   let broadcastId: string | undefined;
   let registered = false;
@@ -29,10 +42,14 @@ export function watchGuestStream(
     track.detach(element);
     attached.delete(track);
     if (element !== video) element.remove();
-    else if (!stopped) show('waiting');
+    else if (!stopped && room) {
+      show('reconnecting');
+      watchPlayback();
+    }
   }
 
   function leave() {
+    window.clearTimeout(playbackTimer);
     const old = room;
     room = undefined;
     broadcastId = undefined;
@@ -50,10 +67,16 @@ export function watchGuestStream(
   async function connect(id: string) {
     const { Room, RoomEvent, Track } = await import('livekit-client');
     if (stopped) return;
-    const response = await apiFetch(path + 'connect', { method: 'POST' });
+    const response = await apiFetch(path + 'connect', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12000),
+    });
     if (!response.ok) {
       if (stopped) return;
-      if ([401, 403].includes(response.status)) return verify();
+      if ([401, 403].includes(response.status)) {
+        stop();
+        return verify();
+      }
       if (response.status === 409) return show('waiting');
       throw new Error('Connection unavailable');
     }
@@ -72,6 +95,10 @@ export function watchGuestStream(
     const current = new Room();
     room = current;
     broadcastId = id;
+    watchPlayback();
+    current.on(RoomEvent.TrackSubscriptionFailed, () => {
+      if (current === room && !video.srcObject) show('failed');
+    });
     current.on(RoomEvent.TrackSubscribed, (track, _, publisher) => {
       if (current !== room || !publisher.identity.startsWith('teacher:'))
         return;
@@ -106,11 +133,15 @@ export function watchGuestStream(
     });
     current.on(RoomEvent.TrackUnsubscribed, detach);
     current.on(RoomEvent.Reconnecting, () => {
-      if (current === room) show('reconnecting');
+      if (current === room) {
+        show('reconnecting');
+        watchPlayback();
+      }
     });
     current.on(RoomEvent.Reconnected, () => {
-      if (current === room)
-        show(video.srcObject && !video.paused ? 'playing' : 'waiting');
+      if (current !== room) return;
+      if (video.srcObject && !video.paused && video.readyState >= 3) playing();
+      else watchPlayback();
     });
     current.on(RoomEvent.Disconnected, () => {
       if (current === room) {
@@ -124,7 +155,9 @@ export function watchGuestStream(
 
   async function poll() {
     try {
-      const response = await apiFetch(path + 'status');
+      const response = await apiFetch(path + 'status', {
+        signal: AbortSignal.timeout(12000),
+      });
       if (stopped) return;
       if ([401, 403].includes(response.status)) {
         leave();
@@ -153,7 +186,7 @@ export function watchGuestStream(
       }
     } catch {
       leave();
-      if (!stopped) show('failed');
+      if (!stopped) show('unavailable');
     }
     if (!stopped) timer = window.setTimeout(poll, 3000);
   }
@@ -167,10 +200,14 @@ export function watchGuestStream(
   function restore(event: PageTransitionEvent) {
     if (event.persisted) verify();
   }
+  video.addEventListener('playing', playing);
+  video.addEventListener('waiting', buffering);
   window.addEventListener('pagehide', stop);
   window.addEventListener('pageshow', restore);
   void poll();
   return () => {
+    video.removeEventListener('playing', playing);
+    video.removeEventListener('waiting', buffering);
     window.removeEventListener('pagehide', stop);
     window.removeEventListener('pageshow', restore);
     stop();

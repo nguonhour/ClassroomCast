@@ -73,6 +73,7 @@ export function GuestPlayer({
       )) {
         element.muted = false;
         void element.play().catch(() => {
+          if (!element.isConnected) return;
           setMuted(true);
           setBlocked(true);
         });
@@ -93,7 +94,6 @@ export function GuestPlayer({
           muted
           autoPlay
           playsInline
-          onPlaying={() => show('playing')}
           onError={() => show('failed')}
         />
         <div ref={audio} data-volume={volume} data-muted={muted} />
@@ -108,10 +108,11 @@ export function GuestPlayer({
             {state === 'waiting' && (
               <p className="max-w-md text-sm">{text.waitingForScreenBody}</p>
             )}
-            {state === 'failed' && (
+            {(state === 'failed' || state === 'unavailable') && (
               <Button
                 variant="secondary"
                 onClick={() => {
+                  setBlocked(false);
                   show('waiting');
                   retry((n) => n + 1);
                 }}

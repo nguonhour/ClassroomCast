@@ -126,6 +126,9 @@ async function cleanupTeacherData(
     await db.auditEvent.deleteMany({
       where: { classroomSessionId: classroomId },
     });
+    await db.classOperation.deleteMany({
+      where: { classroomSessionId: classroomId },
+    });
     await db.broadcastSession.deleteMany({
       where: { classroomSessionId: classroomId },
     });
@@ -339,12 +342,15 @@ test('absolute session expiry synchronizes after simulated browser sleep and foc
   });
 });
 
-for (const scenario of ['APPROVE', 'REJECT', 'playback'] as const) {
+for (const scenario of ['APPROVE', 'REJECT', 'playback', 'failure'] as const) {
   const playback = scenario === 'playback';
-  const action = playback ? 'APPROVE' : scenario;
-  const title = playback
-    ? 'T13.83 plays a live teacher screen in the guest player'
-    : `Socket.IO delivers ${action} to the guest waiting screen`;
+  const failure = scenario === 'failure';
+  const action = playback || failure ? 'APPROVE' : scenario;
+  const title = failure
+    ? 'T13.88 releases capture after sharing fails and retries guest playback'
+    : playback
+      ? 'T13.83 plays a live teacher screen in the guest player'
+      : `Socket.IO delivers ${action} to the guest waiting screen`;
   test(title, async ({ page, browser, baseURL }) => {
     test.skip(
       playback && process.env.TEST_LIVEKIT !== '1',
@@ -447,10 +453,107 @@ for (const scenario of ['APPROVE', 'REJECT', 'playback'] as const) {
           await expect(open).toHaveCount(0);
           return;
         }
+        if (failure) {
+          await guest.route('**/stream/status', (route) =>
+            route.fulfill({
+              status: 503,
+              json: { code: 'UNAVAILABLE' },
+              headers: {
+                'access-control-allow-origin': baseURL!,
+                'access-control-allow-credentials': 'true',
+              },
+            }),
+          );
+        }
         await open.click();
         await expect
           .poll(() => guestEvents)
           .toContainEqual({ kind: 'guest', classroomId: id });
+        if (failure) {
+          const retry = guest.getByRole('button', { name: 'Retry video' });
+          await expect(retry).toBeVisible();
+          await guest.unroute('**/stream/status');
+          await retry.click();
+          await expect(
+            guest.getByText('Waiting for your teacher’s screen'),
+          ).toBeVisible();
+          await page.goto('/teacher/classes/' + id + '/live');
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.route('**/media-token', (route) =>
+            route.fulfill({
+              status: 503,
+              json: { code: 'UNAVAILABLE' },
+              headers: {
+                'access-control-allow-origin': baseURL!,
+                'access-control-allow-credentials': 'true',
+              },
+            }),
+          );
+          const track = await page.evaluateHandle(() => {
+            const stream = document.createElement('canvas').captureStream();
+            navigator.mediaDevices.getDisplayMedia = async () => stream;
+            return stream.getVideoTracks()[0];
+          });
+          const share = page.getByRole('button', {
+            name: 'Share screen',
+            exact: true,
+          });
+          await share.click();
+          await expect(page.getByText(/Screen sharing failed/)).toBeVisible();
+          await expect(share).toBeEnabled();
+          expect(await track.evaluate((t) => t.readyState)).toBe('ended');
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          expect(
+            await db.broadcastSession.count({
+              where: { classroomSessionId: id },
+            }),
+          ).toBe(0);
+          if (process.env.TEST_LIVEKIT === '1') {
+            await page.unroute('**/media-token');
+            await page.evaluate(() => {
+              navigator.mediaDevices.getDisplayMedia = async () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d')!;
+                const stream = canvas.captureStream(10);
+                const timer = setInterval(() => {
+                  if (!stream.active) return clearInterval(timer);
+                  ctx.fillText(String(Date.now()), 10, 20);
+                }, 100);
+                return stream;
+              };
+            });
+            await share.click();
+            await expect(page.getByText(/Your screen is shared/)).toBeVisible({
+              timeout: 12000,
+            });
+            await expect
+              .poll(
+                () =>
+                  guest
+                    .locator('video')
+                    .evaluate(
+                      (v: HTMLVideoElement) =>
+                        v.getVideoPlaybackQuality().totalVideoFrames,
+                    ),
+                { timeout: 14000 },
+              )
+              .toBeGreaterThan(2);
+            await page
+              .getByRole('button', { name: 'Stop sharing', exact: true })
+              .click();
+            await expect(
+              page.getByText(/Screen sharing stopped/),
+            ).toBeVisible();
+            await expect(
+              guest.getByText('Waiting for your teacher’s screen'),
+            ).toBeVisible();
+          }
+          return;
+        }
         if (!playback) return;
         await verifyGuestPlayback(page, guest, db, id, participantId);
       } finally {

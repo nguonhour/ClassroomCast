@@ -20,7 +20,9 @@ T13.78 passed 6 HTTP and PostgreSQL tests and 107 media unit tests. The HTTP tes
 
 T13.83 passed a Chromium playback test at 390 px on a temporary local LiveKit server using a synthetic screen and audio track. Physical LAN playback still needs verification.
 
-**Next task — T13.88** · Test how the teacher and guest recover from capture, publishing and playback failures.
+T13.88 implemented teacher capture and LiveKit publication recovery, guest reconnect and playback errors, blocked-audio guidance, and cleanup when the classroom ends. The web suite passed 71 Vitest tests, and the T13.88 Chromium failure scenario passed with capture release and guest playback retry verified.
+
+**Next task — T13.89** · Preserve the unresolved closing state when media cleanup cannot be verified.
 
 ## Sprint planning
 
@@ -93,7 +95,7 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 | T13.73 | Update guest status | Update the guest’s waiting screen when a decision arrives and show either classroom access or rejection. | M / Must | Tested locally | Merged in [PR #44](https://github.com/nguonhour/ClassroomCast/pull/44). Verified approval and rejection without polling, stale response handling and opening the lesson. [Component tests](../../../apps/web/src/features/guest/guest-admission.test.tsx) · [Chromium](../../../tests/e2e/session-management.spec.ts) |
 | T13.78 | Verify media authorization | Verify that the owning teacher can publish and an admitted guest can view. Check that pending or rejected guests cannot receive viewing credentials. | M / Must | Tested locally | [Media authorization tests](../../../apps/api/test/jest/media/teacher-media-auth.e2e-spec.ts) verified owner publishing, guest viewing only in the approved room, and denial for pending, rejected and removed guests. Run `pnpm --filter @classroomcast/api test:e2e --runInBand teacher-media-auth`. |
 | T13.83 | Create guest player | Display the teacher’s live screen in the admitted guest’s browser using that guest’s viewing credential. | S / Must | Tested locally | [Guest player](../../../apps/web/src/features/guest/guest-player.tsx) · [Chromium playback test](../../../tests/e2e/session-management.spec.ts) verified moving video, audio controls, pause, resume and leave. [Run the test](../../testing/README.md#guest-playback-t1383). |
-| T13.88 | Handle media failure | If capture, publication or playback fails, tell the affected user what failed and how to recover. | M / Must | Planned | — |
+| T13.88 | Handle media failure | If capture, publication or playback fails, tell the affected user what failed and how to recover. | M / Must | Tested locally | [Media recovery tests](../../../apps/web/src/features/classroom/media-recovery.test.tsx) and [teacher UI tests](../../../apps/web/src/features/classroom/classroom.test.tsx): 71 web Vitest tests passed. [T13.88 Chromium scenario](../../../tests/e2e/session-management.spec.ts) passed; verified publish-failure cleanup and guest playback retry. |
 | T13.89 | Preserve unresolved closing state | If cleanup cannot be verified, keep the class marked as closing and record what needs recovery before reporting it ended. | M / Must | Planned | — |
 
 ## Review

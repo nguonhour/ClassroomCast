@@ -248,11 +248,13 @@ export const en = {
     screen: 'Teacher’s shared screen',
     paused: 'Paused by your teacher',
     reconnecting: 'Connection lost — reconnecting…',
-    failed: 'The lesson video can’t play',
+    failed: 'The lesson video can’t play. Retry video to reconnect.',
+    unavailable:
+      'Can’t connect to the lesson. Check your connection. We’ll retry automatically.',
     retry: 'Retry video',
     mute: 'Mute',
     unmute: 'Unmute',
-    blocked: 'Tap to turn the sound on',
+    blocked: 'Sound was blocked. Choose Unmute to try again.',
     volume: 'Volume',
     full: 'Full screen',
     exit: 'Exit full screen',
@@ -729,16 +731,30 @@ export const en = {
       startingButton: 'Opening picker…',
       changeSourceButton: 'Change what you share',
       stopButton: 'Stop sharing',
+      captureFailed:
+        'Your screen couldn’t be captured. Choose another window or tab and try again.',
+      sharingFailed:
+        'Screen sharing failed. Check your connection, then choose Share screen again.',
+      sharingDenied:
+        'You don’t have access to share here. Sign in as the teacher who opened this class.',
+      alreadySharing:
+        'This class already has a screen share. Stop it on the original device before trying again.',
+      unconfirmed:
+        'Local capture stopped. We couldn’t confirm that sharing stopped for the class. Check your connection and retry stopping.',
+      retryStop: 'Retry stop',
+      shared:
+        'Your screen is shared with the class. Stop sharing before choosing another screen.',
       stageIdle:
         'Not sharing yet. Click Share screen and choose a display, window or tab in your browser.',
       stageCancelled:
-        'You cancelled screen selection. Your class is still open — click Share screen whenever you’re ready.',
+        'You cancelled screen selection or sharing was blocked. Allow screen sharing in your browser permissions, then choose Share screen to try again.',
       stagePermissionDenied:
         'Your browser blocked screen capture. Allow screen sharing in browser permissions, then try again.',
       stageUnsupported:
         'This browser cannot share a screen here. Open ClassroomCast on localhost or HTTPS in a desktop browser.',
       stageStopped:
         'Screen sharing stopped. Your class is still open and students remain in class.',
+      preview: 'Local preview',
       stageActiveNote:
         'Local preview active. Stopping sharing never ends the class or removes students.',
       audioOnChip: 'Audio included',

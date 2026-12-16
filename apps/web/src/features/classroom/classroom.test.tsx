@@ -588,11 +588,14 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
     expect(
       await screen.findByText(/you cancelled screen selection/i),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/allow screen sharing in your browser permissions/i),
+    ).toBeInTheDocument();
     expect(screen.getByText('Not sharing')).toBeInTheDocument();
 
-    // 2. Share succeeds -> Live chip + Audio included + <video>.srcObject bound
+    // 2. Preview succeeds -> local preview chip + Audio included + <video>.srcObject bound
     await user.click(screen.getByRole('button', { name: 'Share screen' }));
-    expect(await screen.findByText('Live')).toBeInTheDocument();
+    expect(await screen.findByText('Local preview')).toBeInTheDocument();
     expect(screen.getByText('Audio included')).toBeInTheDocument();
     const videoEl = screen.getByLabelText(
       /live preview of the screen you are sharing/i,
@@ -613,7 +616,7 @@ describe('Teacher classroom UI, waiting room approvals, and screen capture', () 
       'STARTING',
       'NOT_SHARING',
       'STARTING',
-      'LIVE',
+      'NOT_SHARING',
       'STOPPED',
     ]);
   });
