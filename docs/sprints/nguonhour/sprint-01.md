@@ -22,7 +22,9 @@ T13.83 passed a Chromium playback test at 390 px on a temporary local LiveKit se
 
 T13.88 implemented teacher capture and LiveKit publication recovery, guest reconnect and playback errors, blocked-audio guidance, and cleanup when the classroom ends. The web suite passed 71 Vitest tests, and the T13.88 Chromium failure scenario passed with capture release and guest playback retry verified.
 
-**Next task — T13.89** · Preserve the unresolved closing state when media cleanup cannot be verified.
+T13.89 verified that failed media cleanup persists the classroom as `ENDING`, records the unresolved close operation and broadcast, and only transitions to `ENDED` after a successful retry. The closure service tests (7/7), database-backed recovery scenario, and web suite (71 tests) passed. The full LiveKit-backed termination scenario remains blocked by a local JWT signature mismatch.
+
+**Next shared task — T13.90** · Verify two viewers receive the screen and both lose access after safe closure.
 
 ## Sprint planning
 
@@ -96,7 +98,7 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 | T13.78 | Verify media authorization | Verify that the owning teacher can publish and an admitted guest can view. Check that pending or rejected guests cannot receive viewing credentials. | M / Must | Tested locally | [Media authorization tests](../../../apps/api/test/jest/media/teacher-media-auth.e2e-spec.ts) verified owner publishing, guest viewing only in the approved room, and denial for pending, rejected and removed guests. Run `pnpm --filter @classroomcast/api test:e2e --runInBand teacher-media-auth`. |
 | T13.83 | Create guest player | Display the teacher’s live screen in the admitted guest’s browser using that guest’s viewing credential. | S / Must | Tested locally | [Guest player](../../../apps/web/src/features/guest/guest-player.tsx) · [Chromium playback test](../../../tests/e2e/session-management.spec.ts) verified moving video, audio controls, pause, resume and leave. [Run the test](../../testing/README.md#guest-playback-t1383). |
 | T13.88 | Handle media failure | If capture, publication or playback fails, tell the affected user what failed and how to recover. | M / Must | Tested locally | [Media recovery tests](../../../apps/web/src/features/classroom/media-recovery.test.tsx) and [teacher UI tests](../../../apps/web/src/features/classroom/classroom.test.tsx): 71 web Vitest tests passed. [T13.88 Chromium scenario](../../../tests/e2e/session-management.spec.ts) passed; verified publish-failure cleanup and guest playback retry. |
-| T13.89 | Preserve unresolved closing state | If cleanup cannot be verified, keep the class marked as closing and record what needs recovery before reporting it ended. | M / Must | Planned | — |
+| T13.89 | Preserve unresolved closing state | If cleanup cannot be verified, keep the class marked as closing and record what needs recovery before reporting it ended. | M / Must | Tested locally | [Closure service tests](../../../apps/api/src/modules/media/media-closure.service.spec.ts) (7/7), [database-backed recovery test](../../../apps/api/test/jest/media/media-termination.e2e-spec.ts), and [web closure tests](../../../apps/web/src/features/classroom/classroom.test.tsx) (71 web tests). The full LiveKit-backed termination scenario is blocked by a local JWT signature mismatch. |
 
 ## Review
 
