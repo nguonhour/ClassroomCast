@@ -1,4 +1,5 @@
 import type {
+  AdmissionNotice,
   ClassroomRecord,
   ClassroomSharingState,
   CreateClassroomRequest,
@@ -13,9 +14,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { useAuth } from '@/features/auth/auth-context';
 import {
   cancelClassroomApi,
   createClassroomApi,
@@ -89,11 +92,19 @@ function preserveJoinCode(
 const ClassroomContext = createContext<ClassroomContextValue | null>(null);
 
 export function ClassroomProvider({ children }: { children: ReactNode }) {
+  const { subscribeRealtime } = useAuth();
   const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([]);
   const [scopes, setScopes] = useState<EnforcementScopeOption[]>([]);
   const [profiles, setProfiles] = useState<PolicyProfileOption[]>([]);
   const [loadStatus, setLoadStatus] = useState<ClassroomLoadStatus>('loading');
   const [optionsAvailable, setOptionsAvailable] = useState(false);
+
+  const classroomsRef = useRef<ClassroomRecord[]>([]);
+  const requestSeqRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    classroomsRef.current = classrooms;
+  }, [classrooms]);
 
   const refreshOptions = useCallback(async () => {
     const optionsResult = await listClassroomOptionsApi();
@@ -196,7 +207,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const loadClassroomById = useCallback(
     async (id: string): Promise<ClassroomRecord | null> => {
+      const seq = (requestSeqRef.current.get(id) ?? 0) + 1;
+      requestSeqRef.current.set(id, seq);
+
       const result = await getClassroomApi(id);
+      if (requestSeqRef.current.get(id) !== seq) {
+        return null;
+      }
+
       if (result.status === 'ok') {
         setClassrooms((prev) => {
           const existing = prev.find((c) => c.id === id);
@@ -211,6 +229,33 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  // T13.72: Refetch authoritative classroom state on Socket.IO admission notices
+  // and on reconnect (`session:ready`) so waiting room lists and sidebar badges
+  // update immediately while keeping 5s polling as fallback.
+  useEffect(() => {
+    const handleAdmissionNotice = ({ classroomSessionId }: AdmissionNotice) => {
+      if (classroomsRef.current.some((c) => c.id === classroomSessionId)) {
+        void loadClassroomById(classroomSessionId);
+      }
+    };
+
+    return subscribeRealtime({
+      'session:ready': () => {
+        for (const classroom of classroomsRef.current) {
+          if (
+            classroom.classroomState === 'CREATED' ||
+            classroom.classroomState === 'OPEN'
+          ) {
+            void loadClassroomById(classroom.id);
+          }
+        }
+      },
+      'admission:requested': handleAdmissionNotice,
+      'admission:approved': handleAdmissionNotice,
+      'admission:rejected': handleAdmissionNotice,
+    });
+  }, [subscribeRealtime, loadClassroomById]);
 
   const createClassroom = useCallback(
     async (input: CreateClassroomRequest): Promise<CreateClassroomResult> => {
@@ -347,6 +392,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       });
 
       if (result.status === 'ok') {
+        requestSeqRef.current.set(
+          classroomId,
+          (requestSeqRef.current.get(classroomId) ?? 0) + 1,
+        );
         setClassrooms((prev) =>
           prev.map((c) => {
             if (c.id !== classroomId) return c;
