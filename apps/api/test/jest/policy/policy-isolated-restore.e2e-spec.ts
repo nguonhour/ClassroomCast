@@ -3,8 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
-import { PrismaService } from '../../../src/prisma.service';
-import { ClassroomFixtures } from '../classroom/classroom-fixtures';
+import { PrismaService } from '../../../src/common/database/prisma.service';
+import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 
 interface DnsConfigState {
   networkSelector: string;

@@ -119,7 +119,7 @@ These remaining items do not reopen the approved 16-entity inventory or its rela
 - [Prisma schema](../../apps/api/prisma/schema.prisma) declares `provider = "postgresql"` and `DATABASE_URL`, but contains no business models.
 - [API package manifest](../../apps/api/package.json) pins Prisma and `@prisma/client` to `6.19.3` and defines generate/migrate scripts.
 - [Docker Compose](../../infrastructure/docker/docker-compose.yml) declares PostgreSQL `17-alpine`, a named external volume, and a loopback-only host binding for port 5432. This is local development configuration, not proof of a production database decision.
-- [Prisma service](../../apps/api/src/prisma.service.ts) connects/disconnects the Prisma client as a Nest lifecycle service.
+- [Prisma service](../../apps/api/src/common/database/prisma.service.ts) connects/disconnects the Prisma client as a Nest lifecycle service.
 - API source currently contains the health route and infrastructure scaffolding; repository search found no authentication, role, classroom, participant, or business authorization implementation.
 - No migration files are present under `apps/api/prisma/`. No database commands were run for this review.
 

@@ -8,17 +8,17 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { RealtimeServer } from '../../../src/modules/realtime/realtime.server';
 import { AppModule } from '../../../src/app.module';
-import { PrismaService } from '../../../src/prisma.service';
+import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import {
   newCredential,
   participantReference,
-} from '../../../src/modules/classroom/participant-credential';
+} from '../../../src/modules/participants/participant-credential';
 import {
   ParticipantSessionService,
   SESSION_SECONDS,
-} from '../../../src/modules/classroom/participant-session.service';
-import { ClassroomFixtures } from '../classroom/classroom-fixtures';
+} from '../../../src/modules/participants/participant-session.service';
+import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 
 describe('Authenticated Socket.IO (T13.67–T13.71)', () => {
   let app: INestApplication<App>;

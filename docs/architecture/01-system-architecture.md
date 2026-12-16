@@ -25,7 +25,7 @@ flowchart LR
 
 ## 3. Responsibility and communication
 
-Backend owns user/resource authorization and class admission. SFU handles publication and subscriptions; media signaling establishes those connections. Application roster/status events are distinct from media signaling. Policy manager persists operations and requests approved enforcement; it is not itself a guarantee that a client uses that path. Database stores metadata and recovery records, not live video streams.
+The API runs as one [NestJS modular monolith](../development/backend-modular-monolith.md). The backend owns user/resource authorization and class admission. SFU handles publication and subscriptions; media signaling establishes those connections. Application roster/status events are distinct from media signaling. Policy manager persists operations and requests approved enforcement; it is not itself a guarantee that a client uses that path. Database stores metadata and recovery records, not live video streams.
 
 ## 4. State and failure boundaries
 

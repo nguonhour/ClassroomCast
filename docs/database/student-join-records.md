@@ -29,7 +29,7 @@ The QR code is not built yet (US-T08, US-S01). Once it is, it opens the join pag
 | 5. Start watching          | `POST /api/sessions/:id/stream/connect`                                | `connection_state = CONNECTED`, `last_seen_at`                                                                                                                                                                                            |
 | 6. Stop watching           | `POST /api/sessions/:id/stream/disconnect`                             | `connection_state = DISCONNECTED`, `last_seen_at`                                                                                                                                                                                         |
 
-Code: [pending-request.service.ts](../../apps/api/src/modules/classroom/pending-request.service.ts), [seat-allocation.service.ts](../../apps/api/src/modules/classroom/seat-allocation.service.ts), [admission-approval.service.ts](../../apps/api/src/modules/classroom/admission-approval.service.ts), [student-stream.service.ts](../../apps/api/src/modules/media/student-stream.service.ts).
+Code: [pending-request.service.ts](../../apps/api/src/modules/admission/pending-request.service.ts), [seat-allocation.service.ts](../../apps/api/src/modules/admission/seat-allocation.service.ts), [admission-approval.service.ts](../../apps/api/src/modules/admission/admission-approval.service.ts), [student-stream.service.ts](../../apps/api/src/modules/broadcast/student-stream.service.ts).
 
 ### When the same browser joins again
 

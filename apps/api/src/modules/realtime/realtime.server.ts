@@ -13,14 +13,14 @@ import type {
   RealtimeHandshake,
 } from '@classroomcast/shared';
 import { StaffAuthGuard } from '../auth/staff-auth.guard';
-import { ParticipantSessionService } from '../classroom/participant-session.service';
+import { ParticipantSessionService } from '../participants/participant-session.service';
 import {
   pendingCredentialFrom,
   readCookie,
   SESSION_COOKIE,
-} from '../classroom/participant-credential';
-import { StudentAdmissionService } from '../classroom/student-admission.service';
-import { PrismaService } from '../../prisma.service';
+} from '../participants/participant-credential';
+import { StudentAdmissionService } from '../admission/student-admission.service';
+import { PrismaService } from '../../common/database/prisma.service';
 
 const teacherRoom = (id: string) => 'teacher:' + id.toLowerCase();
 const pendingRoom = (id: string, participant: string) =>
