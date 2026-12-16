@@ -47,3 +47,15 @@ The HTML report is generated locally at `playwright-report/classroom-api/index.h
 - [Requirements traceability](traceability.md)
 
 Start with the strategy, then the relevant test/evaluation plan and catalogue. Use traceability to connect requirements to planned checks. Record execution results only when supported by actual evidence.
+
+## Guest playback (T13.83)
+
+Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. For Docker on a LAN, check that `LIVEKIT_NODE_IP` in `infrastructure/docker/.env` matches the host’s current LAN IPv4 address. A passing HTTP health check alone does not verify WebRTC connectivity.
+
+Run from the repository root.
+
+```sh
+TEST_LIVEKIT=1 pnpm test:e2e --workers=1 --grep T13.83
+```
+
+This opt-in test uses a synthetic screen and audio track, a teacher account and a separate guest browser at 390 px. It opens a classroom and sets broadcast states through test fixtures. The guest joins through the API, receives teacher approval, opens the lesson and plays the stream through the production guest player. The test checks video frames, audio controls, pause, resume and the disconnected participant record after leaving. It does not exercise the OS screen picker or a second physical device.

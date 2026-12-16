@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRouter } from '@/app/router';
 import { AuthProvider } from '@/features/auth/auth-context';
 import { connectRealtime } from '@/shared/lib/realtime';
+import { GuestPlayer } from './guest-player';
 import { GuestWaitingPage } from './guest-waiting-page';
 
 vi.mock('@/shared/lib/realtime', () => ({ connectRealtime: vi.fn() }));
@@ -49,6 +50,47 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
     vi.mocked(connectRealtime).mockReset();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it.each([401, 403])(
+    'requests a fresh admission check on stream status %i without connecting',
+    async (status) => {
+      const verify = vi.fn();
+      fetchMock.mockResolvedValue(jsonResponse({}, status));
+      render(
+        <MemoryRouter>
+          <GuestPlayer classroomId="cls-1" verify={verify} />
+        </MemoryRouter>,
+      );
+      await waitFor(() => expect(verify).toHaveBeenCalledTimes(1));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(getRequestUrl(fetchMock.mock.calls[0][0])).toMatch(
+        /\/stream\/status$/,
+      );
+    },
+  );
+
+  it('can retry an unavailable stream and wait for a paused lesson', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, 503))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          classroomState: 'OPEN',
+          admissionState: 'ADMITTED',
+          broadcast: { broadcastState: 'PAUSED' },
+        }),
+      );
+    render(
+      <MemoryRouter>
+        <GuestPlayer classroomId="cls-1" verify={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry video' }),
+    );
+    expect(await screen.findByText('Paused by your teacher')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('opens the QR tip from the guest landing page without requiring an account (T13.54)', async () => {
@@ -185,6 +227,13 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
           admissionState: 'PENDING',
           classState: 'NOT_STARTED',
           requestedAt: '2026-12-14T08:09:14.000Z',
+        });
+      }
+      if (url.endsWith('/sessions/cls-101/stream/status')) {
+        return jsonResponse({
+          classroomState: 'OPEN',
+          admissionState: 'ADMITTED',
+          broadcast: null,
         });
       }
       if (url.endsWith('/sessions/cls-101/admission')) {
@@ -409,6 +458,13 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
           participantId: 'part-auto',
           classroomSessionId: 'cls-auto',
           expiresAt: '2026-12-14T11:00:00.000Z',
+        });
+      }
+      if (url.endsWith('/sessions/cls-auto/stream/status')) {
+        return jsonResponse({
+          classroomState: 'OPEN',
+          admissionState: 'ADMITTED',
+          broadcast: null,
         });
       }
       if (url.endsWith('/sessions/cls-auto/admission')) {
