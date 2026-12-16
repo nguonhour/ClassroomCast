@@ -301,7 +301,7 @@ describe('Verify media termination at closure (database + LiveKit)', () => {
     });
     const student = await createAdmittedStudent(classroom.id, 'Student Retry');
 
-    await broadcastService.applyAction({
+    const started = await broadcastService.applyAction({
       classroomSessionId: classroom.id,
       teacher: teacher(),
       operationId: `op-start-retry-${randomUUID()}`,
@@ -318,16 +318,48 @@ describe('Verify media termination at closure (database + LiveKit)', () => {
     } as unknown as LiveKitRoomService;
     const failingClosure = new MediaClosureService(prisma, failingRooms);
 
+    const failureOperationId = `op-close-fail-${randomUUID()}`;
     const firstAttempt = await failingClosure.closeClassroomMedia({
       classroomSessionId: classroom.id,
       teacher: teacher(),
-      operationId: `op-close-fail-${randomUUID()}`,
+      operationId: failureOperationId,
       now,
     });
 
     expect(firstAttempt.classroomState).toBe('ENDING');
     expect(firstAttempt.endedAt).toBeNull();
     expect(firstAttempt.mediaClosureStatus).toBe('UNRESOLVED');
+    await expect(
+      prisma.classroomSession.findUniqueOrThrow({
+        where: { id: classroom.id },
+      }),
+    ).resolves.toMatchObject({
+      classroomState: 'ENDING',
+      endedAt: null,
+    });
+    await expect(
+      prisma.classOperation.findUniqueOrThrow({
+        where: {
+          classroomSessionId_operationId: {
+            classroomSessionId: classroom.id,
+            operationId: failureOperationId,
+          },
+        },
+      }),
+    ).resolves.toMatchObject({
+      action: 'CLOSE_CLASSROOM_MEDIA',
+      progressState: 'FAILED',
+      resultState: 'UNRESOLVED',
+      verifiedAt: null,
+    });
+    await expect(
+      prisma.broadcastSession.findUniqueOrThrow({
+        where: { id: started.broadcast.id },
+      }),
+    ).resolves.toMatchObject({
+      broadcastState: 'UNRESOLVED',
+      endedAt: null,
+    });
 
     // Even while ENDING (UNRESOLVED), no new tokens or connections can be issued.
     await expect(
@@ -353,7 +385,11 @@ describe('Verify media termination at closure (database + LiveKit)', () => {
 
     // Retry once LiveKit is reachable -> recovers cleanly to ENDED + CONFIRMED.
     const recoveryTime = new Date(now.getTime() + 120_000);
-    const recovered = await mediaClosure.closeClassroomMedia({
+    const recoveredRooms = {
+      terminateRoom: jest.fn().mockResolvedValue({ status: 'terminated' }),
+    } as unknown as LiveKitRoomService;
+    const recoveredClosure = new MediaClosureService(prisma, recoveredRooms);
+    const recovered = await recoveredClosure.closeClassroomMedia({
       classroomSessionId: classroom.id,
       teacher: teacher(),
       operationId: `op-close-recover-${randomUUID()}`,
@@ -363,5 +399,16 @@ describe('Verify media termination at closure (database + LiveKit)', () => {
     expect(recovered.classroomState).toBe('ENDED');
     expect(recovered.endedAt).toBe(recoveryTime.toISOString());
     expect(recovered.mediaClosureStatus).toBe('CONFIRMED');
+    expect(recoveredRooms.terminateRoom).toHaveBeenCalledWith({
+      roomName: `classroom-${classroom.id}`,
+    });
+    await expect(
+      prisma.broadcastSession.findUniqueOrThrow({
+        where: { id: started.broadcast.id },
+      }),
+    ).resolves.toMatchObject({
+      broadcastState: 'STOPPED',
+      endedAt: recoveryTime,
+    });
   });
 });
