@@ -1,3 +1,4 @@
+import { RealtimeServer } from '../realtime/realtime.server';
 import {
   BadRequestException,
   Body,
@@ -115,6 +116,7 @@ function requireCredential(cookies: string | undefined): string {
 @Controller('sessions')
 export class StudentAdmissionController {
   constructor(
+    private readonly realtime: RealtimeServer,
     private readonly config: ConfigService,
     private readonly redis: RedisService,
     private readonly joins: StudentJoinService,
@@ -223,6 +225,8 @@ export class StudentAdmissionController {
 
     switch (result.status) {
       case 'pending':
+        if (result.newlyPending)
+          await this.realtime.notifyAdmission('admission:requested', result);
         res.cookie(PENDING_COOKIE, result.credential, studentCookie);
         return {
           participantId: result.participantId,
@@ -233,6 +237,8 @@ export class StudentAdmissionController {
         };
       case 'admitted':
       case 'already_admitted':
+        if (result.status === 'admitted')
+          await this.realtime.notifyAdmission('admission:approved', result);
         res.cookie(PENDING_COOKIE, result.credential, studentCookie);
         return {
           participantId: result.participantId,

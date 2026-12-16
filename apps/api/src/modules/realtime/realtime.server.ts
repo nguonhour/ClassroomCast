@@ -7,7 +7,11 @@ import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
-import type { RealtimeEvents, RealtimeHandshake } from '@classroomcast/shared';
+import type {
+  AdmissionNotice,
+  RealtimeEvents,
+  RealtimeHandshake,
+} from '@classroomcast/shared';
 import { StaffAuthGuard } from '../auth/staff-auth.guard';
 import { ParticipantSessionService } from '../classroom/participant-session.service';
 import {
@@ -17,6 +21,10 @@ import {
 } from '../classroom/participant-credential';
 import { StudentAdmissionService } from '../classroom/student-admission.service';
 import { PrismaService } from '../../prisma.service';
+
+const teacherRoom = (id: string) => 'teacher:' + id.toLowerCase();
+const pendingRoom = (id: string, participant: string) =>
+  `pending:${id.toLowerCase()}:${participant.toLowerCase()}`;
 
 type Identity = {
   scope: RealtimeHandshake;
@@ -63,8 +71,7 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
       );
     });
     io.on('connection', (socket) => {
-      socket.emit('session:ready', socket.data.scope);
-      this.monitor(socket);
+      void this.initializeRooms(socket).catch(() => socket.disconnect(true));
     });
   }
 
@@ -128,6 +135,110 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
+  async notifyAdmission(
+    event: 'admission:requested' | 'admission:approved' | 'admission:rejected',
+    { classroomSessionId, participantId }: AdmissionNotice,
+  ) {
+    const io = this.io;
+    if (!io) return;
+    // Build an allowlisted payload. Join results also contain private credentials.
+    const notice = { classroomSessionId, participantId };
+    if (event !== 'admission:requested') {
+      io.to(pendingRoom(classroomSessionId, participantId)).emit(event, notice);
+    }
+
+    // A session or teacher role may have been revoked since the last timer check.
+    const room = teacherRoom(classroomSessionId);
+    const members = io.sockets.adapter.rooms.get(room);
+    if (!members) return;
+    await Promise.all(
+      [...members].map(async (id) => {
+        const peer = io.sockets.sockets.get(id);
+        if (!peer || peer.data.scope.kind !== 'staff') return;
+        await this.syncTeacherRooms(peer);
+        if (peer.connected && peer.rooms.has(room)) peer.emit(event, notice);
+      }),
+    );
+  }
+
+  private async initializeRooms(socket: Peer) {
+    const { scope, subjectId } = socket.data;
+    if (scope.kind === 'staff') {
+      await this.syncTeacherRooms(socket);
+    } else {
+      // Only verified identities reach this point. Never accept a client room name.
+      await socket.join(
+        scope.kind === 'pending'
+          ? pendingRoom(scope.classroomId, subjectId)
+          : `classroom:${scope.classroomId}`,
+      );
+    }
+    if (!socket.connected) return;
+    socket.emit('session:ready', scope);
+    this.monitor(socket);
+  }
+
+  // Serialize lifecycle and timer checks so an older lookup cannot restore access.
+  private readonly updates = new WeakMap<Peer, Promise<void>>();
+
+  async refreshTeacherRooms(teacherId: string) {
+    if (!this.io) return;
+    const jobs: Promise<void>[] = [];
+    for (const peer of this.io.sockets.sockets.values()) {
+      if (peer.data.scope.kind === 'staff' && peer.data.subjectId === teacherId)
+        jobs.push(this.syncTeacherRooms(peer));
+    }
+    await Promise.all(jobs);
+  }
+
+  private syncTeacherRooms(socket: Peer) {
+    const update = (this.updates.get(socket) ?? Promise.resolve())
+      .then(() => this.updateTeacherRooms(socket))
+      .catch(() => {
+        socket.disconnect(true);
+      });
+    this.updates.set(socket, update);
+    return update;
+  }
+
+  private async updateTeacherRooms(socket: Peer) {
+    const { sessionId, subjectId, expiresAt } = socket.data;
+    if (!sessionId || !expiresAt) return void socket.disconnect(true);
+    const ownedClassrooms = {
+      where: {
+        classroomState: { in: ['CREATED', 'OPEN'] },
+        teacher: {
+          roleAssignments: {
+            some: { revokedAt: null, role: { code: 'TCH', status: 'ACTIVE' } },
+          },
+        },
+      },
+      select: { id: true },
+    };
+    // Background checks must not extend staff activity.
+    const session = await this.db.authSession.findFirst({
+      where: {
+        id: sessionId,
+        userId: subjectId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { accountStatus: 'ACTIVE' },
+      },
+      select: { user: { select: { classroomSessions: ownedClassrooms } } },
+    });
+    if (!socket.connected) return;
+    if (!session || expiresAt <= Date.now())
+      return void socket.disconnect(true);
+    const allowed = new Set(
+      session.user.classroomSessions.map(({ id }) => teacherRoom(id)),
+    );
+    for (const room of socket.rooms) {
+      if (room.startsWith('teacher:') && !allowed.has(room))
+        await socket.leave(room);
+    }
+    if (allowed.size) await socket.join([...allowed]);
+  }
+
   private monitor(socket: Peer) {
     const { expiresAt, subjectId } = socket.data;
     const expiry =
@@ -144,28 +255,15 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     let timer: NodeJS.Timeout;
     const check = async () => {
       try {
-        const { sessionId } = socket.data;
-        // A background check must not update staff lastUsedAt.
-        const valid = sessionId
-          ? await this.db.authSession.findFirst({
-              where: {
-                id: sessionId,
-                userId: subjectId,
-                revokedAt: null,
-                expiresAt: { gt: new Date() },
-                user: { accountStatus: 'ACTIVE' },
-              },
-              select: { id: true },
-            })
-          : (await this.authenticate(socket))?.subjectId === subjectId;
-        if (valid && socket.connected) {
-          timer = setTimeout(() => void check(), 30000);
-          return;
+        if (socket.data.scope.kind === 'staff') {
+          await this.syncTeacherRooms(socket);
+        } else if ((await this.authenticate(socket))?.subjectId !== subjectId) {
+          socket.disconnect(true);
         }
+        if (socket.connected) timer = setTimeout(() => void check(), 30000);
       } catch {
-        // Deny access when current membership cannot be verified.
+        socket.disconnect(true);
       }
-      socket.disconnect(true);
     };
     timer = setTimeout(() => void check(), 30000);
     socket.once('disconnect', () => {

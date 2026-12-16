@@ -50,7 +50,36 @@ Socket.IO shares the API port at `/api/sessions/socket.io`. A reverse proxy must
 
 The client selects `staff`, `pending` or `guest` and supplies the classroom ID for either guest mode. The API verifies the staff session, pending request or admitted participant session against the database. It derives identity from verified credentials and emits `session:ready` with the connection kind and applicable classroom ID.
 
-The server rechecks session or membership validity every 30 seconds and disconnects if verification fails. At signed token expiry it emits `session:expired` and closes the connection. Room authorization and admission events follow in T13.70 and T13.71. The waiting page still polls for admission status.
+The server rechecks session or membership validity every 30 seconds and disconnects if verification fails. At signed token expiry it emits `session:expired` and closes the connection.
+
+### Socket.IO room authorization (T13.70)
+
+The server assigns application rooms before sending `session:ready`. Clients cannot subscribe by supplying room names, roles or participant IDs.
+
+| Verified connection | Application rooms |
+| --- | --- |
+| Staff with an active TCH assignment | One `teacher:<classroomId>` per owned CREATED or OPEN classroom |
+| Other staff | None |
+| Pending guest | Only `pending:<classroomId>:<participantId>` for their own request |
+| Admitted guest | Only `classroom:<classroomId>` for the verified OPEN class |
+
+Creation, cancellation and end requests refresh the teacher's connected sockets. Periodic checks also reconcile teacher access and disconnect guests whose credentials or membership no longer qualify. Changes outside these requests can take until the next check to appear. A pending guest must exchange credentials and reconnect as admitted to enter the classroom room.
+
+### Admission events (T13.71)
+
+After a successful database change the API sends only `classroomSessionId` and `participantId` to connected recipients. The server rechecks staff access before delivery.
+
+| Socket.IO event | Trigger | Recipients |
+| --- | --- | --- |
+| `admission:requested` | New or reopened request that remains pending | Classroom owner |
+| `admission:approved` | Teacher approval or immediate automatic admission | Classroom owner and the affected guest if already waiting on a socket |
+| `admission:rejected` | Teacher rejection | Classroom owner and the affected waiting guest |
+
+Pending retries, already admitted joins and failed decisions emit nothing. An automatic join also returns its outcome in the HTTP response. Notifications are best effort and have no replay. Clients should refetch current state on notification or reconnect. Keep polling as a fallback. T13.72 covers updating the teacher list.
+
+### Guest status updates (T13.73)
+
+The waiting page reads its own admission status when the socket becomes ready and when an approval or rejection arrives for the current class. It ignores older responses if a newer check has started. A confirmed admission triggers the participant session exchange before the guest opens the lesson. A rejection shows the existing outcome screen. The page disconnects the pending socket on exit from the waiting state. Manual checks and three-second polling remain available if a message is missed.
 
 ## 3. Shared request and response semantics
 

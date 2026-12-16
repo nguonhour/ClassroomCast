@@ -81,8 +81,10 @@ export function GuestClassroomPage() {
         disconnect?.();
         disconnect = connectRealtime(
           { kind: 'guest', classroomId: classroomId! },
-          () => {
-            if (active) void verify();
+          {
+            'session:expired': () => {
+              if (active) void verify();
+            },
           },
         );
         setGuard({ kind: 'admitted' });

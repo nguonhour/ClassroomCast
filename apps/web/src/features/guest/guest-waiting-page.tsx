@@ -1,7 +1,11 @@
 import { connectRealtime } from '@/shared/lib/realtime';
-import type { AdmissionState, ClassState } from '@classroomcast/shared';
+import type {
+  AdmissionNotice,
+  AdmissionState,
+  ClassState,
+} from '@classroomcast/shared';
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
@@ -57,94 +61,75 @@ export function GuestWaitingPage({
   const [activationError, setActivationError] = useState(false);
   const [openingClass, setOpeningClass] = useState(false);
 
-  const checkStatus = useCallback(async () => {
-    if (!classroomId) {
-      setMissingRequest(true);
-      return;
-    }
-
-    setChecking(true);
-    const result = await getAdmissionStatusApi(classroomId);
-    setChecking(false);
-
-    if (result.status === 'ok') {
-      setRetryingConnection(false);
-      setMissingRequest(false);
-      setAdmissionState(result.data.admissionState);
-      setClassState(result.data.classState);
-      setRequestedAt(result.data.requestedAt);
-      return;
-    }
-
-    if (
-      result.status === 'credential_required' ||
-      result.status === 'not_found' ||
-      result.status === 'invalid_request'
-    ) {
-      setMissingRequest(true);
-      return;
-    }
-
-    // Transient server/Wi-Fi blip: stay on waiting screen and keep retrying.
-    setRetryingConnection(true);
-  }, [classroomId]);
-
-  useEffect(() => {
+  // A decision may arrive while an earlier status request is still in flight.
+  const requests = useRef({ latest: 0, pending: false });
+  const checkStatus = useCallback(() => {
     if (!classroomId) return;
-    let active = true;
+    const state = requests.current;
+    const check = ++state.latest;
+    state.pending = true;
     void getAdmissionStatusApi(classroomId).then((result) => {
-      if (!active) return;
+      if (check !== state.latest) return;
+      state.pending = false;
+      setChecking(false);
+
       if (result.status === 'ok') {
         setRetryingConnection(false);
         setMissingRequest(false);
         setAdmissionState(result.data.admissionState);
         setClassState(result.data.classState);
         setRequestedAt(result.data.requestedAt);
-      } else if (
+        return;
+      }
+
+      if (
         result.status === 'credential_required' ||
         result.status === 'not_found' ||
         result.status === 'invalid_request'
       ) {
         setMissingRequest(true);
-      } else {
-        setRetryingConnection(true);
+        return;
       }
+
+      // Transient server/Wi-Fi blip: stay on waiting screen and keep retrying.
+      setRetryingConnection(true);
     });
-    return () => {
-      active = false;
-    };
   }, [classroomId]);
+
+  useEffect(() => {
+    const state = requests.current;
+    checkStatus();
+    return () => {
+      state.latest++;
+    };
+  }, [checkStatus]);
 
   const waiting =
     !missingRequest && admissionState === 'PENDING' && classState !== 'ENDED';
   useEffect(() => {
     if (!classroomId || !waiting) return;
-    return connectRealtime({ kind: 'pending', classroomId });
-  }, [classroomId, waiting]);
+    const refresh = ({ classroomSessionId }: AdmissionNotice) => {
+      if (classroomSessionId === classroomId) checkStatus();
+    };
+    return connectRealtime(
+      { kind: 'pending', classroomId },
+      {
+        // Recover changes missed between the initial read and connecting.
+        'session:ready': () => void checkStatus(),
+        'admission:approved': refresh,
+        'admission:rejected': refresh,
+      },
+    );
+  }, [classroomId, waiting, checkStatus]);
 
-  // Poll automatically while still waiting and class has not ended.
+  // Keep a fallback for missed notifications and unavailable sockets.
   useEffect(() => {
-    if (
-      !classroomId ||
-      missingRequest ||
-      admissionState !== 'PENDING' ||
-      classState === 'ENDED' ||
-      pollIntervalMs <= 0
-    ) {
-      return;
-    }
+    if (!waiting || checking || pollIntervalMs <= 0) return;
     const timer = window.setInterval(() => {
-      void checkStatus();
+      if (!requests.current.pending) checkStatus();
     }, pollIntervalMs);
     return () => window.clearInterval(timer);
-  }, [
-    classroomId,
-    missingRequest,
-    admissionState,
-    classState,
-    pollIntervalMs,
-    checkStatus,
-  ]);
+  }, [waiting, checking, pollIntervalMs, checkStatus]);
 
   // Automatically exchange pending credential for student_session once admitted.
   useEffect(() => {
@@ -163,7 +148,8 @@ export function GuestWaitingPage({
         setSessionReady(true);
         setActivationError(false);
       } else if (exchange.status === 'not_admitted') {
-        void checkStatus();
+        setActivationError(true);
+        checkStatus();
       } else {
         setActivationError(true);
       }
@@ -189,7 +175,7 @@ export function GuestWaitingPage({
       return;
     }
     if (exchange.status === 'not_admitted') {
-      void checkStatus();
+      checkStatus();
       return;
     }
     setActivationError(true);
@@ -272,6 +258,7 @@ export function GuestWaitingPage({
             )}
             <Button
               className="mt-1 min-h-[48px] px-7 text-base"
+              disabled={!sessionReady && !activationError}
               loading={openingClass}
               onClick={() => void handleOpenLesson()}
               variant="primary"
@@ -349,7 +336,10 @@ export function GuestWaitingPage({
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
             <Button
               loading={checking}
-              onClick={() => void checkStatus()}
+              onClick={() => {
+                setChecking(true);
+                checkStatus();
+              }}
               variant="secondary"
             >
               {!checking && (

@@ -11,7 +11,7 @@ Teacher and administrator interface and UX
 - **Staff auth & local landing (`UI01`, `UI02`, `UI02b`, `T12.20–T12.28`)** merged in #32 and **tested locally** against live `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, and `/api/auth/refresh` (18 auth + 12 API client + 3 session-notice Vitest tests passing).
 - **Teacher classroom management UI (`UI03`, `UI04`, `UI05`, `UI05b`, `UI14`, `T13.20–T13.35`)** merged in #35 and now **fully integrated** with Nguonhour’s live Classroom Management & Lifecycle APIs (`#36`, `6d10140`: `GET /api/scopes`, `GET /api/policy-profiles`, `POST/GET/PATCH/DELETE /api/sessions`, `POST /api/sessions/:id/join-code/rotate`, `POST /api/sessions/:id/start`, `POST /api/sessions/:id/end` including `ENDING` unresolved-closure retry) on `feat/classroom-api-integration` (**46/46 web Vitest tests passing**).
 - **Screen capture preview & cancellation (`UI07`/`UI06`, `T13.80`, `T13.87`)** merged in #35 and **tested locally** using real `navigator.mediaDevices.getDisplayMedia()` capture on `#0D1117` stage.
-- **Remaining Sprint 1 backend dependency:** realtime waiting-room push (`T13.72`) awaits Socket.IO events (`T13.67–T13.71`); manual refresh + 5s polling already call live `GET /api/sessions/:id`.
+- **Remaining Sprint 1 integration** — connect the waiting list (`T13.72`) to the locally tested [admission events](../../architecture/05-api-design.md#admission-events-t1371); manual refresh + 5s polling already call live `GET /api/sessions/:id`.
 
 ## Staff interface
 
@@ -68,14 +68,14 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.72 | Update pending list | Refresh the teacher’s waiting list when a request arrives or receives a decision. | M / Must | Test added | Manual `Refresh list` + `5s` polling wired to live `GET /api/sessions/:id` in `WaitingRoomPanel`; realtime push awaits backend Socket.IO (`T13.67–T13.71`). |
+| T13.72 | Update pending list | Refresh the teacher’s waiting list when a request arrives or receives a decision. | M / Must | Test added | Manual `Refresh list` + `5s` polling wired to live `GET /api/sessions/:id` in `WaitingRoomPanel`; Socket.IO event listeners remain to be wired. |
 | T13.80 | Create preview | Show the teacher the selected screen locally so they can check what will be shared. | S / Must | Tested locally | Real `navigator.mediaDevices.getDisplayMedia()` preview on `#0D1117` stage in `ScreenCapturePreview` + standalone `UI07` `/teacher/screen-share` page (#35). |
 | T13.87 | Handle capture cancellation | Handle the teacher dismissing the screen picker and return the controls to a usable state. | M / Must | Tested locally | Handles `AbortError`/`NotAllowedError` cancellation, browser native "Stop sharing" `track.onended`, unsupported browsers, and unmount track cleanup (#35, tested in `classroom.test.tsx`). |
 
 ## Review and carry-over
 
 - **Remaining Sprint 1 backend dependency:**
-  - `T13.67–T13.71` (Socket.IO realtime waiting-room events) are still `Planned`; `WaitingRoomPanel` currently supports manual refresh + `5s` polling against live `GET /api/sessions/:id`.
+  - `T13.67–T13.71` (Socket.IO realtime waiting-room events) have been tested locally; `WaitingRoomPanel` currently supports manual refresh + `5s` polling against live `GET /api/sessions/:id`.
   - Starting a class with a restriction profile returns `409` until network enforcement verification (`T16.96`) is implemented; UI guides the teacher to choose `No restrictions` before starting.
 - **Schema boundary respected:** Roster and attendance widgets remain omitted until `CR-01` (`docs/database/cr-01-roster-and-attendance.md`) is approved.
 - **Verification on `feat/classroom-api-integration`:** `pnpm --filter @classroomcast/web test` (46/46), `lint`, `typecheck`, `build` all pass locally; local DB migrations applied and `Development classroom network` scope seeded. Awaiting PR review and owner acceptance before marking tasks `Done`.
