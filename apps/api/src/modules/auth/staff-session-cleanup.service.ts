@@ -4,7 +4,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma.service';
+import { PrismaService } from '../../common/database/prisma.service';
 import { STAFF_SESSION_RETENTION_DAYS } from './staff-sessions.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

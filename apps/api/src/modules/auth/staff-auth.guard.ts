@@ -13,8 +13,8 @@ import {
   STAFF_ACCESS_TOKEN_TTL_SECONDS,
   STAFF_JWT_AUDIENCE,
   STAFF_JWT_ISSUER,
-} from './jwt-security';
-import { SecurityEventsService } from '../../security-events.service';
+} from '../../common/security/jwt-security';
+import { SecurityEventsService } from '../../common/security/security-events.service';
 
 export interface StaffRequest extends Request {
   user: Awaited<ReturnType<StaffSessionsService['currentUser']>>['user'];

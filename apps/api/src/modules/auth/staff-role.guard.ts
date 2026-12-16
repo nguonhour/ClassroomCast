@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { StaffRoleCode } from '@classroomcast/shared';
 import { StaffAuthGuard, type StaffRequest } from './staff-auth.guard';
-import { RequestOriginGuard } from './request-origin.guard';
+import { RequestOriginGuard } from '../../common/guards/request-origin.guard';
 
 const requiredRole = Reflector.createDecorator<StaffRoleCode>();
 

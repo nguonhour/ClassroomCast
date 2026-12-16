@@ -1,5 +1,7 @@
 # Development architecture
 
+See the [API module map](backend-modular-monolith.md) for NestJS ownership, application lifecycles and the migration inventory.
+
 ## Runtime boundaries
 
 | Component    | Development runtime           | Host address                |
@@ -61,7 +63,7 @@ Terminal sessions and all associated refresh-token hashes are retained for 90 da
 
 The global staff warning appears five minutes before the absolute session deadline, synchronizes through the existing same-origin authentication metadata channel, and recalculates after tab visibility, focus, page restoration, or network recovery. Choosing reauthentication opens the sign-in form and returns to the current authorized route after successful credentials. Reauthentication creates a new session; it does not extend the prior session's eight-hour deadline. At the old deadline, the browser marks the session expired and blocks protected operations. Classroom records are not ended by staff-session expiry; after sign-in, classroom APIs recheck active account, current roles, teacher ownership, and current classroom lifecycle state. Recovery navigates to the existing classroom and does not create one.
 
-The web app currently has no LiveKit publisher client: its screen-capture component only captures a local preview, while the API issues short-lived publisher credentials. Backend authorization and persisted classroom/broadcast behavior can be tested here, but LiveKit publisher survival, termination, or reconnection cannot be represented as verified browser behavior. Session expiry does not itself terminate a persisted classroom or an existing SFU connection; explicit classroom/media closure continues to use the existing lifecycle operation.
+The browser sends teacher screen video through LiveKit. The API authorizes publishing and viewing. Run the opt-in LiveKit playback test with `TEST_LIVEKIT=1 pnpm test:e2e --workers=1 --grep T13.83`. Session expiry does not itself terminate a persisted classroom or an existing SFU connection; explicit classroom/media closure continues to use the existing lifecycle operation.
 
 ## Environment responsibilities
 
