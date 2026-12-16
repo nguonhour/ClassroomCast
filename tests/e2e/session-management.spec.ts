@@ -339,12 +339,17 @@ test('absolute session expiry synchronizes after simulated browser sleep and foc
   });
 });
 
-for (const action of ['APPROVE', 'REJECT'] as const) {
-  test(`Socket.IO delivers ${action} to the guest waiting screen`, async ({
-    page,
-    browser,
-    baseURL,
-  }) => {
+for (const scenario of ['APPROVE', 'REJECT', 'playback'] as const) {
+  const playback = scenario === 'playback';
+  const action = playback ? 'APPROVE' : scenario;
+  const title = playback
+    ? 'T13.83 plays a live teacher screen in the guest player'
+    : `Socket.IO delivers ${action} to the guest waiting screen`;
+  test(title, async ({ page, browser, baseURL }) => {
+    test.skip(
+      playback && process.env.TEST_LIVEKIT !== '1',
+      'Requires the local LiveKit service',
+    );
     const guest = await browser.newPage({
       baseURL,
       viewport: { width: 390, height: 844 },
@@ -446,10 +451,110 @@ for (const action of ['APPROVE', 'REJECT'] as const) {
         await expect
           .poll(() => guestEvents)
           .toContainEqual({ kind: 'guest', classroomId: id });
+        if (!playback) return;
+        await verifyGuestPlayback(page, guest, db, id, participantId);
       } finally {
         await guest.close();
         await cleanupTeacherData(db, userId, scopeId, id);
       }
     });
   });
+}
+
+async function verifyGuestPlayback(
+  page: Page,
+  guest: Page,
+  db: BrowserStaffDatabase,
+  id: string,
+  participantId: string,
+) {
+  await expect(
+    guest.getByText('Waiting for your teacher’s screen'),
+  ).toBeVisible();
+  await page.evaluate(async (classroomId) => {
+    const path = '/src/shared/lib/api-client.ts';
+    const { apiFetch } = await import(path);
+    const result = await apiFetch('/sessions/' + classroomId + '/media-token', {
+      method: 'POST',
+    });
+    if (!result.ok) throw new Error('Publisher grant unavailable');
+    const probe = '/src/test/phase6-livekit-probe.ts';
+    const { connectProbe } = await import(probe);
+    await connectProbe(await result.json(), true, true);
+  }, id);
+  const broadcast = await db.broadcastSession.create({
+    data: {
+      classroomSessionId: id,
+      sfuRoomReference: 'classroom-' + id,
+      broadcastState: 'BROADCASTING',
+      publicationVersion: 1,
+      startedAt: new Date(),
+    },
+  });
+  const screen = guest.locator('video');
+  await expect
+    .poll(
+      () =>
+        screen.evaluate(
+          (video: HTMLVideoElement) =>
+            video.getVideoPlaybackQuality().totalVideoFrames,
+        ),
+      { timeout: 14000 },
+    )
+    .toBeGreaterThan(3);
+  expect(
+    await screen.evaluate((video: HTMLVideoElement) => video.videoWidth),
+  ).toBe(320);
+  expect(
+    await guest.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const audio = guest.locator('audio');
+  await expect(audio).toHaveJSProperty('muted', true);
+  await guest.getByRole('button', { name: 'Unmute' }).click();
+  await expect(audio).toHaveJSProperty('muted', false);
+  await expect(audio).toHaveJSProperty('paused', false);
+  await guest.getByRole('slider', { name: 'Volume' }).press('Home');
+  await expect(audio).toHaveJSProperty('volume', 0);
+
+  await expect(
+    guest.getByRole('button', { name: 'Mute', exact: true }),
+  ).toBeVisible();
+  await db.broadcastSession.update({
+    where: { id: broadcast.id },
+    data: { broadcastState: 'PAUSED' },
+  });
+  await expect(guest.getByText('Paused by your teacher')).toBeVisible();
+  await expect
+    .poll(() =>
+      screen.evaluate((video: HTMLVideoElement) => video.srcObject === null),
+    )
+    .toBe(true);
+  await expect(audio).toHaveCount(0);
+  await db.broadcastSession.update({
+    where: { id: broadcast.id },
+    data: { broadcastState: 'BROADCASTING' },
+  });
+  await expect
+    .poll(
+      () => screen.evaluate((video: HTMLVideoElement) => video.readyState),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(1);
+  await expect(audio).toHaveJSProperty('volume', 0);
+  await expect(audio).toHaveJSProperty('muted', false);
+  await guest.getByRole('button', { name: 'Leave class' }).click();
+  await guest.getByRole('link', { name: 'Leave', exact: true }).click();
+  await expect(guest).toHaveURL('/');
+  await expect
+    .poll(
+      async () =>
+        (
+          await db.participant.findUniqueOrThrow({
+            where: { id: participantId },
+          })
+        ).connectionState,
+    )
+    .toBe('DISCONNECTED');
 }

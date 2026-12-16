@@ -17,7 +17,11 @@ declare global {
   }
 }
 
-export async function connectProbe(grant: MediaGrant, publish: boolean) {
+export async function connectProbe(
+  grant: MediaGrant,
+  publish: boolean,
+  withAudio = false,
+) {
   const room = new Room();
   const probe: MediaProbe = { frames: 0, sid: null, room };
   window.mediaProbe = probe;
@@ -62,5 +66,22 @@ export async function connectProbe(grant: MediaGrant, publish: boolean) {
       source: Track.Source.ScreenShare,
     });
     probe.sid = publication.trackSid;
+    if (withAudio) {
+      const context = new AudioContext();
+      const output = context.createMediaStreamDestination();
+      const tone = context.createOscillator();
+      const gain = context.createGain();
+      gain.gain.value = 0.01;
+      tone.connect(gain).connect(output);
+      tone.start();
+      room.once(RoomEvent.Disconnected, () => {
+        tone.stop();
+        void context.close();
+      });
+      const [audio] = output.stream.getAudioTracks();
+      await room.localParticipant.publishTrack(audio, {
+        source: Track.Source.ScreenShareAudio,
+      });
+    }
   }
 }
