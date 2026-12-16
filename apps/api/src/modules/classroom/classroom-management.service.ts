@@ -1,3 +1,4 @@
+import { auditClassroom } from './classroom-audit';
 import { randomUUID } from 'node:crypto';
 import { MediaClosureService } from '../media/media-closure.service';
 import {
@@ -178,6 +179,7 @@ export class ClassroomManagementService {
           },
           include: relations,
         });
+        await auditClassroom(tx, teacherId, row.id, 'CREATE_CLASSROOM');
         return {
           ...record(row, issued.code),
           joinUrl: new URL(
@@ -241,13 +243,13 @@ export class ClassroomManagementService {
         throw new ConflictException(
           'Capacity is below the number already admitted',
         );
-      return record(
-        await tx.classroomSession.update({
-          where: { id },
-          data: patch,
-          include: relations,
-        }),
-      );
+      const updated = await tx.classroomSession.update({
+        where: { id },
+        data: patch,
+        include: relations,
+      });
+      await auditClassroom(tx, teacherId, id, 'EDIT_CLASSROOM');
+      return record(updated);
     });
   }
 
@@ -295,6 +297,7 @@ export class ClassroomManagementService {
         throw new ConflictException(
           'Check network scope access and join code expiry',
         );
+      await auditClassroom(tx, teacherId, id, 'START_CLASSROOM');
       return record(
         await tx.classroomSession.findUniqueOrThrow({
           where: { id },
@@ -305,6 +308,7 @@ export class ClassroomManagementService {
   }
 
   async end(user: { id: string; fullName: string }, id: string) {
+    const operationId = randomUUID();
     await this.db.$transaction(async (tx) => {
       const row = await this.lockOwned(tx, user.id, id);
       if (row.state === 'ENDING') return;
@@ -314,13 +318,20 @@ export class ClassroomManagementService {
         where: { id },
         data: { classroomState: 'ENDING' },
       });
+      await auditClassroom(
+        tx,
+        user.id,
+        id,
+        'BEGIN_CLASSROOM_CLOSURE',
+        operationId,
+      );
     });
 
     // Commit the join barrier before contacting LiveKit. Each retry needs a fresh verification.
     await this.closure.closeClassroomMedia({
       classroomSessionId: id,
       teacher: { userId: user.id, fullName: user.fullName },
-      operationId: randomUUID(),
+      operationId,
     });
     return this.detail(user.id, id);
   }
@@ -344,6 +355,7 @@ export class ClassroomManagementService {
         where: { id },
         data: { classroomState: 'ENDED', endedAt: new Date() },
       });
+      await auditClassroom(tx, teacherId, id, 'CANCEL_CLASSROOM');
     });
   }
 

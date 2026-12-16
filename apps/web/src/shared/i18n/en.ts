@@ -145,12 +145,128 @@ export const en = {
   },
   guestJoin: {
     eyebrow: 'Student join',
-    title: 'Join a class',
-    qrNote:
-      'QR code join links open straight into the class code form once the student join screen is connected.',
-    description:
-      'The student class-code entry screen is being built next. Students join as guests — no account needed.',
+    title: 'Join your class',
+    subtitle: 'Enter the code your teacher shows on the board.',
+    qrTipTitle: 'Using a QR code?',
+    qrTipBody:
+      'Point your phone camera at the QR code on the board to fill the code in automatically, or type the 6-character code below.',
+    prefilledCodeHint: 'Filled in from your QR link. Enter your name to join.',
+    codeLabel: 'Class code',
+    codePlaceholder: 'K7Q-42M',
+    codeHint: 'Letters and numbers, like K7Q-42M. Not case-sensitive.',
+    codeFormatError: 'Class codes have 6 letters and numbers, like K7Q-42M.',
+    codeNotFoundError:
+      'Code not found. Check the code on the board and try again — 0 and O look alike.',
+    codeExpiredTitle: 'This class code has expired.',
+    codeExpiredBody:
+      'Ask your teacher for the current code on the board and enter it below.',
+    codeExpiredFieldError: 'Enter the current code from the board.',
+    nameLabel: 'Your name',
+    namePlaceholder: 'Enter your name',
+    nameHint:
+      'Use the name your teacher knows you by. Only your teacher sees it.',
+    nameTooShortError: 'Enter your name — at least 2 letters.',
+    nameTooLongError: 'Use a shorter name (200 characters or fewer).',
+    submitButton: 'Join class',
+    submittingButton: 'Checking the code…',
+    footerNote:
+      'Or scan the QR code on the board with your phone camera — the code fills itself in. No account needed.',
+    fullTitle: 'Class is full.',
+    fullBody:
+      'Ask your teacher — they can add seats or let someone out, then try again.',
+    rateLimitedTitle: 'Too many tries right now.',
+    rateLimitedBody: 'Wait a moment, then check the code and try again.',
+    unavailableTitle: 'Can’t reach the classroom server.',
+    unavailableBody:
+      'Check you’re connected to the classroom Wi-Fi (not mobile data), then try again.',
     staffLink: 'Staff sign in',
+  },
+  guestWaiting: {
+    waitingTitle: 'Waiting for your teacher to let you in',
+    waitingBody:
+      'Keep this tab open. This page moves on by itself as soon as your teacher lets you in.',
+    notStartedTitle: 'Your teacher hasn’t started the class yet',
+    notStartedBody:
+      'Your request is saved. This page updates by itself when your teacher starts the class and lets you in.',
+    nameLabel: 'Your name',
+    askedAtLabel: 'Asked at',
+    checkNowButton: 'Check status',
+    checkingButton: 'Checking…',
+    useAnotherCodeButton: 'Use a different code',
+    retryingNotice:
+      'Checking connection to the classroom server. We’ll keep trying automatically.',
+    admittedTitle: 'You’re in',
+    admittedBody: 'Your teacher let you in.',
+    admittedAutoBody: 'This class lets students straight in.',
+    openLessonButton: 'Open the lesson',
+    activatingButton: 'Opening class…',
+    activationErrorTitle: 'Almost in — couldn’t open the class yet.',
+    activationErrorBody:
+      'Check you’re still on the classroom Wi-Fi, then try again.',
+    noRequestTitle: 'We couldn’t find your join request',
+    noRequestBody:
+      'Enter the class code on the join page to ask your teacher to let you in.',
+    goToJoinButton: 'Join a class',
+    checkingStatus: 'Checking your class status…',
+  },
+  guestOutcomes: {
+    privacyFooter:
+      'Nothing from the lesson is saved on this device. ClassroomCast doesn’t keep your browsing history.',
+    rejected: {
+      chip: 'Rejected',
+      title: 'Your teacher didn’t let you in',
+      body: 'Your request wasn’t approved, so the class stays closed on this browser. Ask your teacher in person if you think that’s a mistake.',
+      action: 'Back to join',
+    },
+    ended: {
+      chip: 'Class ended',
+      title: 'This class has ended',
+      body: 'This class is no longer open and its join code no longer works. You can close this tab or join another class.',
+      action: 'Join another class',
+    },
+    blocked: {
+      chip: 'Blocked',
+      title: 'This browser can’t join this class',
+      body: 'Your teacher blocked this browser for this class. If you think it’s a mistake, talk to your teacher in person.',
+      action: 'Back to home',
+    },
+    removed: {
+      chip: 'Removed',
+      title: 'You were removed from the class',
+      body: 'Your teacher removed you from the class. You can ask to join again with the code — your teacher decides.',
+      action: 'Ask to join again',
+    },
+    full: {
+      chip: 'Class full',
+      title: 'This class is full',
+      body: 'Every seat is taken right now. Ask your teacher — they can add seats or make room, then try again.',
+      action: 'Try again',
+    },
+  },
+  guestClass: {
+    heading: 'You’re in class',
+    screen: 'Teacher’s shared screen',
+    paused: 'Paused by your teacher',
+    reconnecting: 'Connection lost — reconnecting…',
+    failed: 'The lesson video can’t play. Retry video to reconnect.',
+    unavailable:
+      'Can’t connect to the lesson. Check your connection. We’ll retry automatically.',
+    retry: 'Retry video',
+    mute: 'Mute',
+    unmute: 'Unmute',
+    blocked: 'Sound was blocked. Choose Unmute to try again.',
+    volume: 'Volume',
+    full: 'Full screen',
+    exit: 'Exit full screen',
+    leaveTitle: 'Leave the class?',
+    leaveHint: 'You can come back with the code while the class is open.',
+    stay: 'Stay',
+    leave: 'Leave',
+    waitingForScreenTitle: 'Waiting for your teacher’s screen',
+    waitingForScreenBody:
+      'You are in the class. When your teacher shares their screen, it will appear right here.',
+    leaveButton: 'Leave class',
+    sessionNote: 'Connected as a guest on this classroom network.',
   },
   login: {
     aboutLabel: 'About ClassroomCast',
@@ -365,9 +481,12 @@ export const en = {
       inClassLabel: 'In class (seats)',
       waitingLabel: 'Waiting for approval',
       joinCodeLabel: 'Join code',
+      joinCodeHidden: 'Hidden',
       openLiveButton: 'Open live class',
       seeJoinInfoButton: 'Join info',
       seeSummaryButton: 'See closure summary',
+      finishClosingButton: 'Finish closing class',
+      finishClosingShortButton: 'Finish closing',
       startClassButton: 'Start class',
       readinessEyebrow: 'Local readiness',
       readinessTitle: 'Is everything here working?',
@@ -404,6 +523,10 @@ export const en = {
       scopesNotReadyTitle: 'Portable kits aren’t available from the server yet',
       scopesNotReadyBody:
         'Once the local server provides your assigned kits, they will appear here automatically. You can still test the class title and seat checks below.',
+      allKitsBusyTitle: 'All your portable kits currently have an active class',
+      allKitsBusyBody:
+        'Only one active class per kit is allowed. Cancel or end your current class on My classes before creating another.',
+      allKitsBusyOption: 'No free kits available right now',
       noKitsOption: 'No kits returned by server yet',
       scopeRequiredError:
         'A portable kit from the server is required before creating a class.',
@@ -459,6 +582,20 @@ export const en = {
       startingClassButton: 'Starting…',
       goToLiveButton: 'Go to live class',
       endClassButton: 'End class…',
+      retryEndButton: 'Retry closing class',
+      retryingEndButton: 'Retrying…',
+      startConflicts: {
+        restrictionsUnverified:
+          'This class has website restrictions selected, and restriction checking isn’t ready on this server yet. Edit the class to choose No restrictions, then press Start class.',
+        scopeOrCode:
+          'Can’t start this class right now. Replace the join code if it expired, or check with IT that you still have access to this portable kit.',
+        invalidState:
+          'This class can’t be started because it has already started or ended. Refresh to see its latest status.',
+      },
+      endConflicts: {
+        invalidState:
+          'Only an open class can be ended. Refresh to see its latest status.',
+      },
       endDialogTitle: 'End this class?',
       endDialogConsequences: [
         'Screen sharing stops and every student loses access.',
@@ -477,8 +614,12 @@ export const en = {
       copiedCodeButton: 'Copied',
       replaceCodeButton: 'Replace code',
       codeUnavailable: 'Replace the code to show it again.',
+      notFoundActionError:
+        'This class could not be found or is no longer available.',
       qrCaptionPrefix: 'The QR code opens',
       qrCaptionSuffix: '— the same page and code shown here.',
+      qrNoCodeCaptionSuffix:
+        '— click Replace code to include a fresh class code in the QR.',
       joiningAsideEyebrow: 'Joining',
       waitingRowLabel: 'Waiting to be let in',
       inClassRowLabel: 'In class',
@@ -492,6 +633,13 @@ export const en = {
       closureTrackNetwork: '2 · Network restore',
       closureAccessStopped: 'Screen sharing stopped and join code closed.',
       closureAccessNote: 'Students can no longer join or view this class.',
+      closurePendingTitle: 'Stopping screen sharing and closing the join code…',
+      closurePendingNote:
+        'New students are blocked from joining. Press Retry closing class if this does not complete.',
+      closureUnresolvedTitle:
+        'Screen sharing closure hasn’t been confirmed yet.',
+      closureUnresolvedNote:
+        'New students are blocked from joining, but stopping the live screen room could not be confirmed. Press Retry closing class once the media server is running — this portable kit stays reserved until closure is confirmed.',
       closureNetworkRestored: 'Prior network rules restored and verified.',
       closureNetworkNone:
         'No temporary website restrictions were applied for this class.',
@@ -502,6 +650,7 @@ export const en = {
       eyebrow: 'Join the class',
       exitButton: 'Exit projector view',
       closedBanner: 'This class has ended. The join code no longer works.',
+      closingBanner: 'This class is closing. The join code no longer works.',
       stepWifi: '1 · Connect to Wi-Fi',
       stepScan: '2 · Scan the QR code, or open',
       stepCode: '3 · Enter the class code',
@@ -517,6 +666,10 @@ export const en = {
     live: {
       backToDetails: 'Join info & details',
       eyebrowFallback: 'Live class',
+      closingAlertTitle: 'This class is closing.',
+      closingAlertBody:
+        'New students are blocked from joining, but stopping the live screen room hasn’t been confirmed yet. Open closure status to retry.',
+      seeClosureStatusButton: 'See closure status',
       waitingHeading: 'Waiting to be let in',
       waitingCountSuffix: 'waiting',
       waitingEmpty: 'Nobody is waiting.',
@@ -578,16 +731,30 @@ export const en = {
       startingButton: 'Opening picker…',
       changeSourceButton: 'Change what you share',
       stopButton: 'Stop sharing',
+      captureFailed:
+        'Your screen couldn’t be captured. Choose another window or tab and try again.',
+      sharingFailed:
+        'Screen sharing failed. Check your connection, then choose Share screen again.',
+      sharingDenied:
+        'You don’t have access to share here. Sign in as the teacher who opened this class.',
+      alreadySharing:
+        'This class already has a screen share. Stop it on the original device before trying again.',
+      unconfirmed:
+        'Local capture stopped. We couldn’t confirm that sharing stopped for the class. Check your connection and retry stopping.',
+      retryStop: 'Retry stop',
+      shared:
+        'Your screen is shared with the class. Stop sharing before choosing another screen.',
       stageIdle:
         'Not sharing yet. Click Share screen and choose a display, window or tab in your browser.',
       stageCancelled:
-        'You cancelled screen selection. Your class is still open — click Share screen whenever you’re ready.',
+        'You cancelled screen selection or sharing was blocked. Allow screen sharing in your browser permissions, then choose Share screen to try again.',
       stagePermissionDenied:
         'Your browser blocked screen capture. Allow screen sharing in browser permissions, then try again.',
       stageUnsupported:
         'This browser cannot share a screen here. Open ClassroomCast on localhost or HTTPS in a desktop browser.',
       stageStopped:
         'Screen sharing stopped. Your class is still open and students remain in class.',
+      preview: 'Local preview',
       stageActiveNote:
         'Local preview active. Stopping sharing never ends the class or removes students.',
       audioOnChip: 'Audio included',

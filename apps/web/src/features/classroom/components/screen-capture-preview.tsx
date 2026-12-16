@@ -6,18 +6,32 @@ import { cn } from '@/shared/lib/utils';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
 import { getSharingStatusDisplay } from '../status-helpers';
 
+import {
+  createPublication,
+  AlreadySharing,
+  SharingDenied,
+} from '../teacher-publication';
+
 type CaptureSourceOption = 'screen' | 'window' | 'tab';
 
 type LocalCaptureStatus =
   | 'idle'
   | 'picking'
+  | 'preview'
   | 'live'
   | 'cancelled'
   | 'denied'
+  | 'captureFailed'
+  | 'sharingFailed'
+  | 'sharingDenied'
+  | 'alreadySharing'
+  | 'unconfirmed'
+  | 'stopping'
   | 'unsupported'
   | 'stopped';
 
 export interface ScreenCapturePreviewProps {
+  classroomId?: string;
   /** Notifies parent classroom state when local sharing status changes. */
   onSharingStateChange?: (state: ClassroomSharingState) => void;
   /** Use the saffron hero CTA when this component holds the page's primary step. */
@@ -28,6 +42,7 @@ export interface ScreenCapturePreviewProps {
 
 function toSharingState(status: LocalCaptureStatus): ClassroomSharingState {
   switch (status) {
+    case 'preview':
     case 'idle':
     case 'cancelled':
       return 'NOT_SHARING';
@@ -37,8 +52,9 @@ function toSharingState(status: LocalCaptureStatus): ClassroomSharingState {
       return 'LIVE';
     case 'stopped':
       return 'STOPPED';
-    case 'denied':
-    case 'unsupported':
+    case 'stopping':
+      return 'STOPPING';
+    default:
       return 'PROBLEM';
   }
 }
@@ -59,7 +75,9 @@ function buildDisplayConstraints(
   };
 }
 
-function classifyCaptureError(error: unknown): 'cancelled' | 'denied' {
+function classifyCaptureError(
+  error: unknown,
+): 'cancelled' | 'denied' | 'captureFailed' {
   if (error && typeof error === 'object') {
     const name = 'name' in error ? String(error.name) : '';
     const message = 'message' in error ? String(error.message) : '';
@@ -73,7 +91,7 @@ function classifyCaptureError(error: unknown): 'cancelled' | 'denied' {
       return 'cancelled';
     }
   }
-  return 'denied';
+  return 'captureFailed';
 }
 
 const SOURCE_OPTIONS: readonly CaptureSourceOption[] = [
@@ -83,13 +101,14 @@ const SOURCE_OPTIONS: readonly CaptureSourceOption[] = [
 ];
 
 /**
- * Local screen capture preview & cancellation handler — T13.80, T13.87 (UI06/UI07).
+ * UI07 is local-only. UI06 publishes to the open classroom after consent.
  * Calls the browser's real navigator.mediaDevices.getDisplayMedia(), binds the
  * MediaStream to a dark #0D1117 stage <video>, and cleans up all tracks cleanly
  * on Stop sharing, browser native "Stop sharing" bar, or unmount.
  */
 export function ScreenCapturePreview({
   onSharingStateChange,
+  classroomId,
   hasHeroCta = false,
   showSetupOptions = true,
 }: ScreenCapturePreviewProps) {
@@ -124,96 +143,118 @@ export function ScreenCapturePreview({
     setHasAudioTrack(false);
   }, []);
 
-  // Always stop browser capture tracks when navigating away.
+  const publication = useRef<ReturnType<typeof createPublication> | null>(null);
+  const generation = useRef(0);
+
   useEffect(() => {
+    const element = videoRef.current;
     return () => {
+      generation.current = -1;
       endedCleanupRef.current?.();
-      endedCleanupRef.current = null;
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      if (element) element.srcObject = null;
+      void publication.current?.stop().catch(() => {});
     };
   }, []);
 
-  // Keep <video>.srcObject attached whenever status transitions to live.
-  useEffect(() => {
-    if (status === 'live' && videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
+  async function finish(next: LocalCaptureStatus) {
+    const attempt = ++generation.current;
+    releaseCurrentStream();
+    const active = publication.current;
+    if (active) {
+      updateStatus('stopping');
+      try {
+        await active.stop();
+        publication.current = null;
+      } catch {
+        if (attempt === generation.current) updateStatus('unconfirmed');
+        return;
+      }
     }
-  }, [status]);
+    if (attempt === generation.current) updateStatus(next);
+  }
 
   async function handleStartCapture() {
-    if (
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices ||
-      typeof navigator.mediaDevices.getDisplayMedia !== 'function'
-    ) {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
       updateStatus('unsupported');
       return;
     }
-
-    const hadLiveStream = status === 'live' && streamRef.current !== null;
-    if (!hadLiveStream) {
-      updateStatus('picking');
-    }
-
+    const attempt = ++generation.current;
+    const previous = streamRef.current;
+    if (!previous) updateStatus('picking');
+    let stream: MediaStream;
     try {
-      const nextStream = await navigator.mediaDevices.getDisplayMedia(
+      stream = await navigator.mediaDevices.getDisplayMedia(
         buildDisplayConstraints(source, shareAudio),
       );
-
-      // Only release any previous stream after the teacher picks a replacement.
-      releaseCurrentStream();
-      streamRef.current = nextStream;
-
-      const audioTracks = nextStream.getAudioTracks();
-      setHasAudioTrack(audioTracks.length > 0);
-
-      const primaryVideoTrack = nextStream.getVideoTracks()[0];
-      if (primaryVideoTrack) {
-        const handleTrackEnded = () => {
-          releaseCurrentStream();
-          updateStatus('stopped');
-        };
-        primaryVideoTrack.addEventListener('ended', handleTrackEnded);
-        endedCleanupRef.current = () => {
-          primaryVideoTrack.removeEventListener('ended', handleTrackEnded);
-        };
-      }
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = nextStream;
-      }
-      updateStatus('live');
     } catch (error) {
-      if (hadLiveStream) {
-        // Keep the existing live capture running if "Change what you share" was cancelled.
+      if (attempt === generation.current && !previous)
+        updateStatus(classifyCaptureError(error));
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    if (
+      attempt !== generation.current ||
+      !track ||
+      track.readyState === 'ended'
+    ) {
+      stream.getTracks().forEach((t) => t.stop());
+      if (attempt === generation.current && !previous)
+        updateStatus('captureFailed');
+      return;
+    }
+    releaseCurrentStream();
+    streamRef.current = stream;
+    setHasAudioTrack(stream.getAudioTracks().length > 0);
+    const ended = () => {
+      void finish('stopped');
+    };
+    track.addEventListener('ended', ended);
+    endedCleanupRef.current = () => track.removeEventListener('ended', ended);
+    if (videoRef.current) videoRef.current.srcObject = stream;
+    if (classroomId) {
+      const active = createPublication(classroomId, () => {
+        if (attempt === generation.current) void finish('sharingFailed');
+      });
+      publication.current = active;
+      try {
+        await active.start(stream);
+      } catch (error) {
+        if (attempt === generation.current)
+          await finish(
+            error instanceof SharingDenied
+              ? 'sharingDenied'
+              : error instanceof AlreadySharing
+                ? 'alreadySharing'
+                : 'sharingFailed',
+          );
         return;
       }
-      updateStatus(classifyCaptureError(error));
     }
-  }
-
-  function handleStopCapture() {
-    releaseCurrentStream();
-    updateStatus('stopped');
+    if (attempt === generation.current)
+      updateStatus(classroomId ? 'live' : 'preview');
   }
 
   const sharingDisplay = getSharingStatusDisplay(toSharingState(status));
-  const isLive = status === 'live';
+  const isLive = status === 'live' || status === 'preview';
   const isPicking = status === 'picking';
 
+  const copy = en.classroom.screenCapture;
+  const feedback = {
+    cancelled: copy.stageCancelled,
+    denied: copy.stagePermissionDenied,
+    unsupported: copy.stageUnsupported,
+    stopped: copy.stageStopped,
+    captureFailed: copy.captureFailed,
+    sharingFailed: copy.sharingFailed,
+    sharingDenied: copy.sharingDenied,
+    alreadySharing: copy.alreadySharing,
+    unconfirmed: copy.unconfirmed,
+  };
   const stageFeedback =
-    status === 'cancelled'
-      ? en.classroom.screenCapture.stageCancelled
-      : status === 'denied'
-        ? en.classroom.screenCapture.stagePermissionDenied
-        : status === 'unsupported'
-          ? en.classroom.screenCapture.stageUnsupported
-          : status === 'stopped'
-            ? en.classroom.screenCapture.stageStopped
-            : en.classroom.screenCapture.stageIdle;
+    status === 'idle' || isLive || isPicking || status === 'stopping'
+      ? null
+      : feedback[status];
 
   return (
     <Card aria-labelledby="screen-capture-heading">
@@ -227,7 +268,7 @@ export function ScreenCapturePreview({
           </h2>
           <div aria-live="polite" className="flex flex-wrap items-center gap-2">
             <StatusChip
-              label={sharingDisplay.label}
+              label={status === 'preview' ? copy.preview : sharingDisplay.label}
               tone={sharingDisplay.tone}
             />
             {isLive && (
@@ -258,15 +299,17 @@ export function ScreenCapturePreview({
           />
           {!isLive && (
             <p className="max-w-md px-6 text-center text-[15px] leading-6 text-stage-ink">
-              {en.classroom.screenCapture.stageIdle}
+              {isPicking || status === 'stopping'
+                ? sharingDisplay.label
+                : copy.stageIdle}
             </p>
           )}
         </div>
 
         {/* Live accessible status / failure notice */}
-        {status === 'live' && (
+        {isLive && (
           <p className="text-[13px] text-ink-2" role="status">
-            {en.classroom.screenCapture.stageActiveNote}
+            {classroomId ? copy.shared : copy.stageActiveNote}
           </p>
         )}
 
@@ -280,7 +323,7 @@ export function ScreenCapturePreview({
           </div>
         )}
 
-        {(status === 'denied' || status === 'unsupported') && (
+        {toSharingState(status) === 'PROBLEM' && (
           <div
             className="rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-ink"
             role="alert"
@@ -351,9 +394,13 @@ export function ScreenCapturePreview({
         )}
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {!isLive ? (
+          {status === 'unconfirmed' ? (
+            <Button onClick={() => void finish('stopped')}>
+              {copy.retryStop}
+            </Button>
+          ) : !isLive ? (
             <Button
-              loading={isPicking}
+              loading={isPicking || status === 'stopping'}
               onClick={() => void handleStartCapture()}
               variant={hasHeroCta ? 'hero' : 'primary'}
             >
@@ -364,24 +411,28 @@ export function ScreenCapturePreview({
                   strokeWidth={2}
                 />
               )}
-              {isPicking
-                ? en.classroom.screenCapture.startingButton
-                : en.classroom.screenCapture.shareButton}
+              {status === 'stopping'
+                ? sharingDisplay.label
+                : isPicking
+                  ? en.classroom.screenCapture.startingButton
+                  : en.classroom.screenCapture.shareButton}
             </Button>
           ) : (
             <>
-              <Button
-                onClick={() => void handleStartCapture()}
-                variant="secondary"
-              >
-                <MonitorUp
-                  aria-hidden="true"
-                  className="size-[18px]"
-                  strokeWidth={2}
-                />
-                {en.classroom.screenCapture.changeSourceButton}
-              </Button>
-              <Button onClick={handleStopCapture} variant="danger">
+              {!classroomId && (
+                <Button
+                  onClick={() => void handleStartCapture()}
+                  variant="secondary"
+                >
+                  <MonitorUp
+                    aria-hidden="true"
+                    className="size-[18px]"
+                    strokeWidth={2}
+                  />
+                  {en.classroom.screenCapture.changeSourceButton}
+                </Button>
+              )}
+              <Button onClick={() => void finish('stopped')} variant="danger">
                 <Square aria-hidden="true" className="size-4" strokeWidth={2} />
                 {en.classroom.screenCapture.stopButton}
               </Button>

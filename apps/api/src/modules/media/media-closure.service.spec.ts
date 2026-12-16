@@ -25,7 +25,7 @@ describe('MediaClosureService', () => {
     auditEvent: { create: jest.Mock };
   };
   let prisma: {
-    classroomSession: { findUnique: jest.Mock; updateMany: jest.Mock };
+    classroomSession: { findUnique: jest.Mock };
     classOperation: { findUnique: jest.Mock };
     broadcastSession: { findMany: jest.Mock };
     $transaction: jest.Mock;
@@ -44,7 +44,7 @@ describe('MediaClosureService', () => {
       auditEvent: { create: jest.fn() },
     };
     prisma = {
-      classroomSession: { findUnique: jest.fn(), updateMany: jest.fn() },
+      classroomSession: { findUnique: jest.fn() },
       classOperation: { findUnique: jest.fn() },
       broadcastSession: { findMany: jest.fn() },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
@@ -66,7 +66,6 @@ describe('MediaClosureService', () => {
       endedAt: null,
     });
     prisma.classOperation.findUnique.mockResolvedValue(null);
-    prisma.classroomSession.updateMany.mockResolvedValue({ count: 1 });
     prisma.broadcastSession.findMany.mockResolvedValue([
       { id: 'b1', sfuRoomReference: 'room-custom-1' },
     ]);
@@ -91,7 +90,7 @@ describe('MediaClosureService', () => {
       now: NOW,
     });
 
-    expect(prisma.classroomSession.updateMany).toHaveBeenCalledWith({
+    expect(tx.classroomSession.updateMany).toHaveBeenNthCalledWith(1, {
       where: { id: CLASSROOM_ID, classroomState: { in: ['CREATED', 'OPEN'] } },
       data: { classroomState: 'ENDING' },
     });
@@ -148,7 +147,6 @@ describe('MediaClosureService', () => {
       endedAt: null,
     });
     prisma.classOperation.findUnique.mockResolvedValue(null);
-    prisma.classroomSession.updateMany.mockResolvedValue({ count: 1 });
     prisma.broadcastSession.findMany.mockResolvedValue([]);
     livekitRooms.terminateRoom.mockResolvedValue({
       status: 'unresolved',
@@ -218,7 +216,7 @@ describe('MediaClosureService', () => {
       now: NOW,
     });
 
-    expect(prisma.classroomSession.updateMany).not.toHaveBeenCalled();
+    expect(tx.classroomSession.updateMany).toHaveBeenCalledTimes(1);
     expect(result.classroomState).toBe('ENDED');
     expect(result.mediaClosureStatus).toBe('CONFIRMED');
   });

@@ -12,6 +12,20 @@ Staff login, logout, profile and guard tested locally. Staff login rate limiting
 
 T13.04–T13.08 passed local HTTP and PostgreSQL tests. The teacher form requires an active network scope. Cancellation records an end time for an unstarted class and releases its scope.
 
+Guest and approval UI (`T13.54–T13.62`, `T13.66`) handed over to Sengkea, wired to live `StudentAdmissionController` endpoints (`#29`) on `feat/guest-admission-ui`, and verified with 12 Vitest + React Testing Library tests (53/53 web tests passing locally).
+
+Room authorization, admission events and guest status updates (T13.70, T13.71, T13.73) merged into `develop` in [PR #44](https://github.com/nguonhour/ClassroomCast/pull/44) (`8a0164f`). All 60 web tests and 18 Chromium tests passed locally. Approval and rejection each passed three consecutive runs.
+
+T13.78 passed 6 HTTP and PostgreSQL tests and 107 media unit tests. The HTTP tests verify signed LiveKit permissions using test broadcast records. Disconnecting an existing viewer after removal remains unverified.
+
+T13.83 passed a Chromium playback test at 390 px on a temporary local LiveKit server using a synthetic screen and audio track. Physical LAN playback still needs verification.
+
+T13.88 implemented teacher capture and LiveKit publication recovery, guest reconnect and playback errors, blocked-audio guidance, and cleanup when the classroom ends. The web suite passed 71 Vitest tests, and the T13.88 Chromium failure scenario passed with capture release and guest playback retry verified.
+
+T13.89 verified that failed media cleanup persists the classroom as `ENDING`, records the unresolved close operation and broadcast, and only transitions to `ENDED` after a successful retry. The closure service tests (7/7), database-backed recovery scenario, and web suite (71 tests) passed. The full LiveKit-backed termination scenario remains blocked by a local JWT signature mismatch.
+
+**Next shared task — T13.90** · Verify two viewers receive the screen and both lose access after safe closure.
+
 ## Sprint planning
 
 Prerequisite from the roadmap — Design baseline for selected work.
@@ -55,9 +69,9 @@ Prerequisite from the roadmap — Auth guards and schema.
 | T13.13 | Implement start API | Accept the teacher’s start request and mark the classroom active after readiness checks pass. Screen sharing starts separately. | M / Must | Tested locally | POST /api/sessions/:id/start checks scope access and code expiry. Restricted starts await T16.96. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 | T13.14 | Implement lifecycle transitions | Define which classroom states may follow one another. For example, reject a request to restart an ended classroom. | M / Must | Tested locally | Concurrent start, invalid transitions and ownership checks passed. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 | T13.15 | Implement end API | Let the owning teacher end an active class and begin shutting down guest access and media sessions. | M / Must | Tested locally | POST /api/sessions/:id/end blocks joins during ENDING. Simulated LiveKit timeout and successful retry passed. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
-| T13.17 | Record lifecycle audit events | Record who performed a lifecycle action, which classroom it affected, when it happened and the outcome. | S / Must | Planned | — |
-| T13.18 | Reject new operations during closure | Once closing begins, reject new joins and broadcasts so cleanup can finish. | M / Must | Planned | — |
-| T13.19 | Test state transitions and ownership | Test valid and invalid state changes, including a second teacher trying to change someone else’s classroom. | M / Must | Planned | — |
+| T13.17 | Record lifecycle audit events | Record who performed a lifecycle action, which classroom it affected, when it happened and the outcome. | S / Must | Tested locally | Verified actor, classroom, timestamp and outcome for lifecycle changes, including a closure retry. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.18 | Reject new operations during closure | Once closing begins, reject new joins and broadcasts so cleanup can finish. | M / Must | Tested locally | Verified that late joins, broadcast starts and resumes fail during ENDING without creating new records. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
+| T13.19 | Test state transitions and ownership | Test valid and invalid state changes, including a second teacher trying to change someone else’s classroom. | M / Must | Tested locally | Verified concurrent starts, invalid transitions, cancellation, closure retry and second-teacher denial. [HTTP tests](../../../apps/api/test/jest/classroom/classroom-management.e2e-spec.ts) |
 
 ## Guest admission service
 
@@ -65,25 +79,9 @@ Prerequisite from the roadmap — Classroom state and code validation.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Planned | — |
-| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Planned | — |
+| T13.50 | Add admission rate limits | Limit repeated join requests so excessive attempts cannot overwhelm admission or repeatedly guess codes. | M / Must | Tested locally | Redis checks passed for concurrent attempts, separate IPs, Retry-After and window reset. [HTTP tests](../../../apps/api/test/jest/classroom/student-admission.e2e-spec.ts) |
+| T13.51 | Verify class-scoped authorization | Verify that a guest credential for one classroom cannot read admission information or grant access in another. | M / Must | Tested locally | Two occupied classrooms verified for status, exchange, subscription and stream isolation. [HTTP tests](../../../apps/api/test/jest/classroom/student-admission.e2e-spec.ts) |
 
-## Guest and approval UI
-
-Prerequisite from the roadmap — Admission contract; integrate after APIs.
-
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T13.54 | Create guest landing page | Give guests a page they can open from a link or QR code to request access without a student account. | S / Must | Planned | — |
-| T13.55 | Create join code input | Let a guest enter the teacher’s code or use the code supplied by the join link. | S / Must | Planned | — |
-| T13.56 | Create guest name input | Collect the display name the teacher will see when deciding whom to admit. | S / Must | Planned | — |
-| T13.57 | Connect admission API | Send the code and display name to the admission API. Use the returned status to show the guest what happens next. | M / Must | Planned | — |
-| T13.58 | Create waiting screen | Tell a pending guest that the teacher must approve the request before classroom access begins. | S / Must | Planned | — |
-| T13.59 | Create rejection screen | Tell the guest when the teacher rejects their request and keep classroom content inaccessible. | S / Must | Planned | — |
-| T13.60 | Create full-class state | Show that the classroom is full when the server cannot allocate a seat. | S / Must | Planned | — |
-| T13.61 | Create invalid-code state | Explain that the join code is invalid or expired and let the guest enter a current code. | S / Must | Planned | — |
-| T13.62 | Create ended state | Tell the guest the class has ended and stop offering entry to that session. | S / Must | Planned | — |
-| T13.66 | Test guest admission states | Exercise the guest interface for approved, pending, rejected, full, invalid-code and ended outcomes. | M / Must | Planned | — |
 
 ## Realtime and basic broadcast
 
@@ -91,16 +89,16 @@ Prerequisite from the roadmap — Admission grants; LiveKit spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Planned | — |
-| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Planned | — |
-| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Planned | — |
-| T13.70 | Authorize rooms | Let the server choose which event groups a connection may join. A pending guest may receive updates only about their own request. | M / Must | Planned | — |
-| T13.71 | Emit admission events | Send an event when admission is requested, approved or rejected so the authorized teacher or affected guest sees the change. | M / Must | Planned | — |
-| T13.73 | Update guest status | Update the guest’s waiting screen when a decision arrives and show either classroom access or rejection. | M / Must | Planned | — |
-| T13.78 | Verify media authorization | Verify that the owning teacher can publish and an admitted guest can view. Check that pending or rejected guests cannot receive viewing credentials. | M / Must | Planned | — |
-| T13.83 | Create guest player | Display the teacher’s live screen in the admitted guest’s browser using that guest’s viewing credential. | S / Must | Planned | — |
-| T13.88 | Handle media failure | If capture, publication or playback fails, tell the affected user what failed and how to recover. | M / Must | Planned | — |
-| T13.89 | Preserve unresolved closing state | If cleanup cannot be verified, keep the class marked as closing and record what needs recovery before reporting it ended. | M / Must | Planned | — |
+| T13.67 | Initialize Socket.IO server | Start Socket.IO on the backend so the server can send updates to connected browsers. | M / Must | Tested locally | Verified WebSocket connections on the API port and rejection of untrusted origins. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
+| T13.68 | Initialize Socket.IO client | Connect the frontend to Socket.IO so users receive changes without refreshing the page. | M / Must | Tested locally | Verified staff, waiting guest and admitted guest connections in [Chromium](../../../tests/e2e/session-management.spec.ts). |
+| T13.69 | Authenticate sockets | Check the session behind each socket connection so the server knows which staff member or guest is connected. | M / Must | Tested locally | Verified cookie authentication, revoked sessions, classroom isolation and disconnection at token expiry. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
+| T13.70 | Authorize rooms | Let the server choose which event groups a connection may join. A pending guest may receive updates only about their own request. | M / Must | Tested locally | Merged in [PR #44](https://github.com/nguonhour/ClassroomCast/pull/44). Verified teacher ownership, role revocation, create/cancel updates and isolation between pending and admitted guests. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) |
+| T13.71 | Emit admission events | Send an event when admission is requested, approved or rejected so the authorized teacher or affected guest sees the change. | M / Must | Tested locally | Merged in [PR #44](https://github.com/nguonhour/ClassroomCast/pull/44). Verified private request and decision events, automatic admission, retries and revoked access. [Socket tests](../../../apps/api/test/jest/realtime/socket.e2e-spec.ts) · [Chromium](../../../tests/e2e/session-management.spec.ts) |
+| T13.73 | Update guest status | Update the guest’s waiting screen when a decision arrives and show either classroom access or rejection. | M / Must | Tested locally | Merged in [PR #44](https://github.com/nguonhour/ClassroomCast/pull/44). Verified approval and rejection without polling, stale response handling and opening the lesson. [Component tests](../../../apps/web/src/features/guest/guest-admission.test.tsx) · [Chromium](../../../tests/e2e/session-management.spec.ts) |
+| T13.78 | Verify media authorization | Verify that the owning teacher can publish and an admitted guest can view. Check that pending or rejected guests cannot receive viewing credentials. | M / Must | Tested locally | [Media authorization tests](../../../apps/api/test/jest/media/teacher-media-auth.e2e-spec.ts) verified owner publishing, guest viewing only in the approved room, and denial for pending, rejected and removed guests. Run `pnpm --filter @classroomcast/api test:e2e --runInBand teacher-media-auth`. |
+| T13.83 | Create guest player | Display the teacher’s live screen in the admitted guest’s browser using that guest’s viewing credential. | S / Must | Tested locally | [Guest player](../../../apps/web/src/features/guest/guest-player.tsx) · [Chromium playback test](../../../tests/e2e/session-management.spec.ts) verified moving video, audio controls, pause, resume and leave. [Run the test](../../testing/README.md#guest-playback-t1383). |
+| T13.88 | Handle media failure | If capture, publication or playback fails, tell the affected user what failed and how to recover. | M / Must | Tested locally | [Media recovery tests](../../../apps/web/src/features/classroom/media-recovery.test.tsx) and [teacher UI tests](../../../apps/web/src/features/classroom/classroom.test.tsx): 71 web Vitest tests passed. [T13.88 Chromium scenario](../../../tests/e2e/session-management.spec.ts) passed; verified publish-failure cleanup and guest playback retry. |
+| T13.89 | Preserve unresolved closing state | If cleanup cannot be verified, keep the class marked as closing and record what needs recovery before reporting it ended. | M / Must | Tested locally | [Closure service tests](../../../apps/api/src/modules/media/media-closure.service.spec.ts) (7/7), [database-backed recovery test](../../../apps/api/test/jest/media/media-termination.e2e-spec.ts), and [web closure tests](../../../apps/web/src/features/classroom/classroom.test.tsx) (71 web tests). The full LiveKit-backed termination scenario is blocked by a local JWT signature mismatch. |
 
 ## Review
 

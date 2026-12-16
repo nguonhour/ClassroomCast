@@ -28,6 +28,59 @@ The following endpoints come from the prior architecture sketch. They are propos
 | Emergency restore        | POST /api/scopes/:id/restore                     | Administrator; recorded, idempotent operation                                                                                                                                    |
 | Diagnostics              | GET /api/health                                  | Public minimal readiness; detailed network status is restricted                                                                                                                  |
 
+### Classroom lifecycle implementation (T13.17–T13.19)
+
+Each successful create, edit, join-code rotation, start, cancellation, closure start and verified end writes a CONFIRMED audit event in the same transaction as the change. Events identify the acting teacher, classroom and time. They omit join codes and credentials. Action names remain provisional under D27.
+
+The owning teacher moves an OPEN classroom to ENDING before media cleanup. New joins recheck the state under a database lock, even when the initial eligibility check succeeded. Broadcast starts, resumes, new media tokens and stream connections also require an active classroom. Cleanup and closure retries remain available.
+
+An unresolved LiveKit result leaves the class in ENDING and records CLOSE_CLASSROOM_MEDIA with outcome UNRESOLVED. A successful retry records the confirmed media outcome and END_CLASSROOM with the same operation ID, without repeating BEGIN_CLASSROOM_CLOSURE. Cancelling a CREATED classroom records CANCEL_CLASSROOM separately.
+
+### Guest admission controls (T13.50–T13.51)
+
+After origin validation, `POST /api/sessions/join` reserves an attempt in Redis before checking the request fields or classroom code. The default is 30 attempts per source IP in a fixed 60-second window starting at the first attempt. All codes and browser sessions from that IP share the allowance. Adjust `ADMISSION_MAX_ATTEMPTS` and `ADMISSION_WINDOW_SECONDS` in the API environment if a proxy or NAT combines multiple guests under one address.
+
+Excess requests receive HTTP 429 with `RATE_LIMITED` and a `Retry-After` header in seconds. Rejected attempts do not extend the window. An unavailable counter returns HTTP 503 with `ADMISSION_UNAVAILABLE`. Neither response creates a participant. Status polling and session exchange do not consume join attempts.
+
+A pending cookie can retrieve status or exchange a credential only for a classroom where that browser has a matching participant. Missing membership returns HTTP 404. Media requests require the signed classroom ID to match the route and the participant to be admitted in that classroom. A valid session for another class returns HTTP 403.
+
+### Socket.IO connections (T13.67–T13.69)
+
+Socket.IO shares the API port at `/api/sessions/socket.io`. A reverse proxy must forward WebSocket upgrades on this path. Only the configured `WEB_ORIGIN` is accepted. The path lets browsers send existing HttpOnly staff and guest cookies.
+
+The client selects `staff`, `pending` or `guest` and supplies the classroom ID for either guest mode. The API verifies the staff session, pending request or admitted participant session against the database. It derives identity from verified credentials and emits `session:ready` with the connection kind and applicable classroom ID.
+
+The server rechecks session or membership validity every 30 seconds and disconnects if verification fails. At signed token expiry it emits `session:expired` and closes the connection.
+
+### Socket.IO room authorization (T13.70)
+
+The server assigns application rooms before sending `session:ready`. Clients cannot subscribe by supplying room names, roles or participant IDs.
+
+| Verified connection | Application rooms |
+| --- | --- |
+| Staff with an active TCH assignment | One `teacher:<classroomId>` per owned CREATED or OPEN classroom |
+| Other staff | None |
+| Pending guest | Only `pending:<classroomId>:<participantId>` for their own request |
+| Admitted guest | Only `classroom:<classroomId>` for the verified OPEN class |
+
+Creation, cancellation and end requests refresh the teacher's connected sockets. Periodic checks also reconcile teacher access and disconnect guests whose credentials or membership no longer qualify. Changes outside these requests can take until the next check to appear. A pending guest must exchange credentials and reconnect as admitted to enter the classroom room.
+
+### Admission events (T13.71)
+
+After a successful database change the API sends only `classroomSessionId` and `participantId` to connected recipients. The server rechecks staff access before delivery.
+
+| Socket.IO event | Trigger | Recipients |
+| --- | --- | --- |
+| `admission:requested` | New or reopened request that remains pending | Classroom owner |
+| `admission:approved` | Teacher approval or immediate automatic admission | Classroom owner and the affected guest if already waiting on a socket |
+| `admission:rejected` | Teacher rejection | Classroom owner and the affected waiting guest |
+
+Pending retries, already admitted joins and failed decisions emit nothing. An automatic join also returns its outcome in the HTTP response. Notifications are best effort and have no replay. Clients should refetch current state on notification or reconnect. Keep polling as a fallback. T13.72 covers updating the teacher list.
+
+### Guest status updates (T13.73)
+
+The waiting page reads its own admission status when the socket becomes ready and when an approval or rejection arrives for the current class. It ignores older responses if a newer check has started. A confirmed admission triggers the participant session exchange before the guest opens the lesson. A rejection shows the existing outcome screen. The page disconnects the pending socket on exit from the waiting state. Manual checks and three-second polling remain available if a message is missed.
+
 ## 3. Shared request and response semantics
 
 | Contract concern  | Proposed requirement                                                                                                                                                                  |

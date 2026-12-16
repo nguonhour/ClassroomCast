@@ -30,6 +30,8 @@ const NOW = new Date('2026-12-09T09:00:00.000Z');
 
 describe('StudentStreamService', () => {
   let prisma: {
+    $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
     classroomSession: { findUnique: jest.Mock };
     participant: { updateMany: jest.Mock; findFirst: jest.Mock };
   };
@@ -38,6 +40,10 @@ describe('StudentStreamService', () => {
 
   beforeEach(() => {
     prisma = {
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn((work: (tx: typeof prisma) => unknown) =>
+        work(prisma),
+      ),
       classroomSession: { findUnique: jest.fn() },
       participant: { updateMany: jest.fn(), findFirst: jest.fn() },
     };

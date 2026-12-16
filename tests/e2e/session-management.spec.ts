@@ -62,7 +62,7 @@ async function synchronizeSessionMetadata(page: Page): Promise<void> {
 async function createClassroom(
   page: Page,
   scopeId: string,
-): Promise<{ id: string }> {
+): Promise<{ id: string; joinCode: string }> {
   return page.evaluate(async (scopeId) => {
     const modulePath = '/src/shared/lib/api-client.ts';
     const { staffApiFetch } = (await import(
@@ -82,7 +82,7 @@ async function createClassroom(
     if (!response.ok) {
       throw new Error(`Classroom creation failed with ${response.status}.`);
     }
-    return response.json() as Promise<{ id: string }>;
+    return response.json() as Promise<{ id: string; joinCode: string }>;
   }, scopeId);
 }
 
@@ -120,6 +120,15 @@ async function cleanupTeacherData(
   classroomId?: string,
 ): Promise<void> {
   if (classroomId) {
+    await db.participant.deleteMany({
+      where: { classroomSessionId: classroomId },
+    });
+    await db.auditEvent.deleteMany({
+      where: { classroomSessionId: classroomId },
+    });
+    await db.classOperation.deleteMany({
+      where: { classroomSessionId: classroomId },
+    });
     await db.broadcastSession.deleteMany({
       where: { classroomSessionId: classroomId },
     });
@@ -332,3 +341,323 @@ test('absolute session expiry synchronizes after simulated browser sleep and foc
     await second.close();
   });
 });
+
+for (const scenario of ['APPROVE', 'REJECT', 'playback', 'failure'] as const) {
+  const playback = scenario === 'playback';
+  const failure = scenario === 'failure';
+  const action = playback || failure ? 'APPROVE' : scenario;
+  const title = failure
+    ? 'T13.88 releases capture after sharing fails and retries guest playback'
+    : playback
+      ? 'T13.83 plays a live teacher screen in the guest player'
+      : `Socket.IO delivers ${action} to the guest waiting screen`;
+  test(title, async ({ page, browser, baseURL }) => {
+    test.skip(
+      playback && process.env.TEST_LIVEKIT !== '1',
+      'Requires the local LiveKit service',
+    );
+    const guest = await browser.newPage({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+    });
+    function watch(target: Page) {
+      const ready: unknown[] = [];
+      target.on('websocket', (socket) => {
+        if (!socket.url().includes('/api/sessions/socket.io/')) return;
+        socket.on('framereceived', ({ payload }) => {
+          const frame = payload.toString();
+          if (frame.startsWith('42["session:ready",'))
+            ready.push(JSON.parse(frame.slice(2))[1]);
+          if (frame.startsWith('42["admission:'))
+            ready.push(JSON.parse(frame.slice(2)));
+        });
+      });
+      return ready;
+    }
+    const staffEvents = watch(page);
+    const guestEvents = watch(guest);
+    await withBrowserStaff(async (account, db) => {
+      const { userId, scopeId } = await prepareTeacherAndScope(
+        db,
+        account.username,
+      );
+      let id: string | undefined;
+      try {
+        await signInThroughForm(page, account);
+        await expect.poll(() => staffEvents).toContainEqual({ kind: 'staff' });
+        const classroom = await createClassroom(page, scopeId);
+        id = classroom.id;
+        await db.classroomSession.update({
+          where: { id },
+          data: { classroomState: 'OPEN', openedAt: new Date() },
+        });
+        await guest.goto('/join');
+        const participantId = await guest.evaluate(async (code) => {
+          const path = '/src/features/guest/guest-api.ts';
+          const { joinClassroomApi } = (await import(
+            path
+          )) as typeof import('../../apps/web/src/features/guest/guest-api.js');
+          const joined = await joinClassroomApi({
+            code,
+            displayName: 'Realtime Guest',
+          });
+          if (joined.status !== 'ok') throw new Error(joined.status);
+          return joined.data.participantId;
+        }, classroom.joinCode);
+        await guest.goto('/join/' + id + '/waiting');
+        await expect
+          .poll(() => guestEvents)
+          .toContainEqual({ kind: 'pending', classroomId: id });
+        const notice = { classroomSessionId: id, participantId };
+        await expect
+          .poll(() => staffEvents)
+          .toContainEqual(['admission:requested', notice]);
+        await page.evaluate(
+          async ({ classroomSessionId, participantId, action }) => {
+            const path = '/src/shared/lib/api-client.ts';
+            const { apiFetch } = (await import(
+              path
+            )) as typeof import('../../apps/web/src/shared/lib/api-client.js');
+            const response = await apiFetch(
+              `/sessions/${classroomSessionId}/participants/${participantId}/actions`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action }),
+              },
+            );
+            if (!response.ok)
+              throw new Error('Decision failed: ' + response.status);
+          },
+          { ...notice, action },
+        );
+        const approved = action === 'APPROVE';
+        await expect
+          .poll(() => guestEvents)
+          .toContainEqual([
+            approved ? 'admission:approved' : 'admission:rejected',
+            notice,
+          ]);
+        await expect(
+          guest.getByRole('heading', {
+            name: approved ? 'You’re in' : 'Your teacher didn’t let you in',
+          }),
+        ).toBeVisible();
+        expect(
+          await guest.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        const open = guest.getByRole('button', { name: 'Open the lesson' });
+        if (!approved) {
+          await expect(open).toHaveCount(0);
+          return;
+        }
+        if (failure) {
+          await guest.route('**/stream/status', (route) =>
+            route.fulfill({
+              status: 503,
+              json: { code: 'UNAVAILABLE' },
+              headers: {
+                'access-control-allow-origin': baseURL!,
+                'access-control-allow-credentials': 'true',
+              },
+            }),
+          );
+        }
+        await open.click();
+        await expect
+          .poll(() => guestEvents)
+          .toContainEqual({ kind: 'guest', classroomId: id });
+        if (failure) {
+          const retry = guest.getByRole('button', { name: 'Retry video' });
+          await expect(retry).toBeVisible();
+          await guest.unroute('**/stream/status');
+          await retry.click();
+          await expect(
+            guest.getByText('Waiting for your teacher’s screen'),
+          ).toBeVisible();
+          await page.goto('/teacher/classes/' + id + '/live');
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.route('**/media-token', (route) =>
+            route.fulfill({
+              status: 503,
+              json: { code: 'UNAVAILABLE' },
+              headers: {
+                'access-control-allow-origin': baseURL!,
+                'access-control-allow-credentials': 'true',
+              },
+            }),
+          );
+          const track = await page.evaluateHandle(() => {
+            const stream = document.createElement('canvas').captureStream();
+            navigator.mediaDevices.getDisplayMedia = async () => stream;
+            return stream.getVideoTracks()[0];
+          });
+          const share = page.getByRole('button', {
+            name: 'Share screen',
+            exact: true,
+          });
+          await share.click();
+          await expect(page.getByText(/Screen sharing failed/)).toBeVisible();
+          await expect(share).toBeEnabled();
+          expect(await track.evaluate((t) => t.readyState)).toBe('ended');
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          expect(
+            await db.broadcastSession.count({
+              where: { classroomSessionId: id },
+            }),
+          ).toBe(0);
+          if (process.env.TEST_LIVEKIT === '1') {
+            await page.unroute('**/media-token');
+            await page.evaluate(() => {
+              navigator.mediaDevices.getDisplayMedia = async () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d')!;
+                const stream = canvas.captureStream(10);
+                const timer = setInterval(() => {
+                  if (!stream.active) return clearInterval(timer);
+                  ctx.fillText(String(Date.now()), 10, 20);
+                }, 100);
+                return stream;
+              };
+            });
+            await share.click();
+            await expect(page.getByText(/Your screen is shared/)).toBeVisible({
+              timeout: 12000,
+            });
+            await expect
+              .poll(
+                () =>
+                  guest
+                    .locator('video')
+                    .evaluate(
+                      (v: HTMLVideoElement) =>
+                        v.getVideoPlaybackQuality().totalVideoFrames,
+                    ),
+                { timeout: 14000 },
+              )
+              .toBeGreaterThan(2);
+            await page
+              .getByRole('button', { name: 'Stop sharing', exact: true })
+              .click();
+            await expect(
+              page.getByText(/Screen sharing stopped/),
+            ).toBeVisible();
+            await expect(
+              guest.getByText('Waiting for your teacher’s screen'),
+            ).toBeVisible();
+          }
+          return;
+        }
+        if (!playback) return;
+        await verifyGuestPlayback(page, guest, db, id, participantId);
+      } finally {
+        await guest.close();
+        await cleanupTeacherData(db, userId, scopeId, id);
+      }
+    });
+  });
+}
+
+async function verifyGuestPlayback(
+  page: Page,
+  guest: Page,
+  db: BrowserStaffDatabase,
+  id: string,
+  participantId: string,
+) {
+  await expect(
+    guest.getByText('Waiting for your teacher’s screen'),
+  ).toBeVisible();
+  await page.evaluate(async (classroomId) => {
+    const path = '/src/shared/lib/api-client.ts';
+    const { apiFetch } = await import(path);
+    const result = await apiFetch('/sessions/' + classroomId + '/media-token', {
+      method: 'POST',
+    });
+    if (!result.ok) throw new Error('Publisher grant unavailable');
+    const probe = '/src/test/phase6-livekit-probe.ts';
+    const { connectProbe } = await import(probe);
+    await connectProbe(await result.json(), true, true);
+  }, id);
+  const broadcast = await db.broadcastSession.create({
+    data: {
+      classroomSessionId: id,
+      sfuRoomReference: 'classroom-' + id,
+      broadcastState: 'BROADCASTING',
+      publicationVersion: 1,
+      startedAt: new Date(),
+    },
+  });
+  const screen = guest.locator('video');
+  await expect
+    .poll(
+      () =>
+        screen.evaluate(
+          (video: HTMLVideoElement) =>
+            video.getVideoPlaybackQuality().totalVideoFrames,
+        ),
+      { timeout: 14000 },
+    )
+    .toBeGreaterThan(3);
+  expect(
+    await screen.evaluate((video: HTMLVideoElement) => video.videoWidth),
+  ).toBe(320);
+  expect(
+    await guest.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const audio = guest.locator('audio');
+  await expect(audio).toHaveJSProperty('muted', true);
+  await guest.getByRole('button', { name: 'Unmute' }).click();
+  await expect(audio).toHaveJSProperty('muted', false);
+  await expect(audio).toHaveJSProperty('paused', false);
+  await guest.getByRole('slider', { name: 'Volume' }).press('Home');
+  await expect(audio).toHaveJSProperty('volume', 0);
+
+  await expect(
+    guest.getByRole('button', { name: 'Mute', exact: true }),
+  ).toBeVisible();
+  await db.broadcastSession.update({
+    where: { id: broadcast.id },
+    data: { broadcastState: 'PAUSED' },
+  });
+  await expect(guest.getByText('Paused by your teacher')).toBeVisible();
+  await expect
+    .poll(() =>
+      screen.evaluate((video: HTMLVideoElement) => video.srcObject === null),
+    )
+    .toBe(true);
+  await expect(audio).toHaveCount(0);
+  await db.broadcastSession.update({
+    where: { id: broadcast.id },
+    data: { broadcastState: 'BROADCASTING' },
+  });
+  await expect
+    .poll(
+      () => screen.evaluate((video: HTMLVideoElement) => video.readyState),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(1);
+  await expect(audio).toHaveJSProperty('volume', 0);
+  await expect(audio).toHaveJSProperty('muted', false);
+  await guest.getByRole('button', { name: 'Leave class' }).click();
+  await guest.getByRole('link', { name: 'Leave', exact: true }).click();
+  await expect(guest).toHaveURL('/');
+  await expect
+    .poll(
+      async () =>
+        (
+          await db.participant.findUniqueOrThrow({
+            where: { id: participantId },
+          })
+        ).connectionState,
+    )
+    .toBe('DISCONNECTED');
+}

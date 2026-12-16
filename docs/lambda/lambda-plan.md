@@ -99,9 +99,9 @@ All five members attended. The portal roles are confirmed. The assignments below
 
 ### Managing the AWS lab
 
-1. **Before deployment**, Chantha records the Region, bucket and function names in the PR, keeps the bucket private and applies the course tag `Project=team16`. The function runs under the existing LabRole. Members use their course-provided access.
-2. **During the demo**, Hak uploads one known sample. If the receipt is missing, Chantha checks the S3 filter and Lambda Invocations. If the function ran and reported an error, Bun checks the exception in CloudWatch. Hong records the retest result and matching receipt key.
-3. **After testing**, Hong saves evidence before cleanup. Chantha removes the disposable trigger, function, bucket contents, bucket and log group when the lab is finished. HENG Nguonhour checks the resource list and submission status. For a plan-only submission, record AWS testing as pending.
+1. **Before deployment**, Chantha Mengkong records the Region, bucket and function names in the PR, keeps the bucket private and applies the course tag `Project=team16`. The function runs under the existing LabRole. Members use their course-provided access.
+2. **During the demo**, Hak Sengkea uploads one known sample. If the receipt is missing, Chantha Mengkong checks the S3 filter and Lambda Invocations. If the function ran and reported an error, Bun Sengleang checks the exception in CloudWatch. Hong Dyhengmesa records the retest result and matching receipt key.
+3. **After testing**, Hong Dyhengmesa saves evidence before cleanup. Chantha Mengkong removes the disposable trigger, function, bucket contents, bucket and log group when the lab is finished. HENG Nguonhour checks the resource list and submission status. For a plan-only submission, record AWS testing as pending.
 
 ## 8. Questions
 

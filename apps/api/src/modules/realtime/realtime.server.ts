@@ -1,0 +1,274 @@
+import {
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { HttpAdapterHost } from '@nestjs/core';
+import type { Server as HttpServer } from 'node:http';
+import { Server, type Socket } from 'socket.io';
+import type {
+  AdmissionNotice,
+  RealtimeEvents,
+  RealtimeHandshake,
+} from '@classroomcast/shared';
+import { StaffAuthGuard } from '../auth/staff-auth.guard';
+import { ParticipantSessionService } from '../classroom/participant-session.service';
+import {
+  pendingCredentialFrom,
+  readCookie,
+  SESSION_COOKIE,
+} from '../classroom/participant-credential';
+import { StudentAdmissionService } from '../classroom/student-admission.service';
+import { PrismaService } from '../../prisma.service';
+
+const teacherRoom = (id: string) => 'teacher:' + id.toLowerCase();
+const pendingRoom = (id: string, participant: string) =>
+  `pending:${id.toLowerCase()}:${participant.toLowerCase()}`;
+
+type Identity = {
+  scope: RealtimeHandshake;
+  subjectId: string;
+  sessionId?: string;
+  expiresAt?: number;
+};
+type Peer = Socket<object, RealtimeEvents, object, Identity>;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+@Injectable()
+export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
+  private io?: Server<object, RealtimeEvents, object, Identity>;
+
+  constructor(
+    private readonly adapter: HttpAdapterHost,
+    private readonly config: ConfigService,
+    private readonly staff: StaffAuthGuard,
+    private readonly admission: StudentAdmissionService,
+    private readonly participants: ParticipantSessionService,
+    private readonly db: PrismaService,
+  ) {}
+
+  onApplicationBootstrap() {
+    const origin = this.config.getOrThrow<string>('WEB_ORIGIN');
+    const http = this.adapter.httpAdapter.getHttpServer() as HttpServer;
+    const io = new Server<object, RealtimeEvents, object, Identity>(http, {
+      path: '/api/sessions/socket.io',
+      serveClient: false,
+      transports: ['websocket'],
+      allowRequest: (req, done) => done(null, req.headers.origin === origin),
+      maxHttpBufferSize: 16384,
+      connectTimeout: 10000,
+    });
+    this.io = io;
+    io.use((socket, next) => {
+      void this.authenticate(socket).then(
+        (identity) => {
+          if (!identity) return next(new Error('UNAUTHORIZED'));
+          socket.data = identity;
+          next();
+        },
+        () => next(new Error('UNAUTHORIZED')),
+      );
+    });
+    io.on('connection', (socket) => {
+      void this.initializeRooms(socket).catch(() => socket.disconnect(true));
+    });
+  }
+
+  onModuleDestroy() {
+    this.io?.disconnectSockets(true);
+    this.io?.engine.close();
+  }
+
+  private async authenticate(socket: Peer): Promise<Identity | null> {
+    const { kind, classroomId }: Record<string, unknown> =
+      socket.handshake.auth;
+    const cookies = socket.handshake.headers.cookie;
+    if (kind === 'staff') {
+      const { user, sessionId, authMetadata } =
+        await this.staff.authenticate(cookies);
+      return {
+        scope: { kind },
+        subjectId: user.id,
+        sessionId,
+        expiresAt: Math.min(
+          Date.parse(authMetadata.accessExpiresAt),
+          Date.parse(authMetadata.sessionExpiresAt),
+        ),
+      };
+    }
+    if (typeof classroomId !== 'string' || !uuid.test(classroomId)) return null;
+    if (kind === 'pending') {
+      const credential = pendingCredentialFrom(cookies);
+      if (!credential) return null;
+      const row = await this.admission.status({
+        credential,
+        classroomSessionId: classroomId,
+      });
+      if (
+        row.status !== 'found' ||
+        row.admissionState !== 'PENDING' ||
+        row.classState === 'ENDED'
+      )
+        return null;
+      return { scope: { kind, classroomId }, subjectId: row.participantId };
+    }
+    if (kind !== 'guest') return null;
+    const token = readCookie(cookies, SESSION_COOKIE);
+    const claims = token && this.participants.verifyWithExpiry(token);
+    if (!claims || claims.classroomSessionId !== classroomId) return null;
+    const row = await this.db.participant.findFirst({
+      where: {
+        id: claims.participantId,
+        classroomSessionId: classroomId,
+        admissionState: 'ADMITTED',
+        classroomSession: { classroomState: 'OPEN' },
+      },
+      select: { id: true },
+    });
+    return (
+      row && {
+        scope: { kind, classroomId },
+        subjectId: row.id,
+        expiresAt: claims.expiresAt,
+      }
+    );
+  }
+
+  async notifyAdmission(
+    event: 'admission:requested' | 'admission:approved' | 'admission:rejected',
+    { classroomSessionId, participantId }: AdmissionNotice,
+  ) {
+    const io = this.io;
+    if (!io) return;
+    // Build an allowlisted payload. Join results also contain private credentials.
+    const notice = { classroomSessionId, participantId };
+    if (event !== 'admission:requested') {
+      io.to(pendingRoom(classroomSessionId, participantId)).emit(event, notice);
+    }
+
+    // A session or teacher role may have been revoked since the last timer check.
+    const room = teacherRoom(classroomSessionId);
+    const members = io.sockets.adapter.rooms.get(room);
+    if (!members) return;
+    await Promise.all(
+      [...members].map(async (id) => {
+        const peer = io.sockets.sockets.get(id);
+        if (!peer || peer.data.scope.kind !== 'staff') return;
+        await this.syncTeacherRooms(peer);
+        if (peer.connected && peer.rooms.has(room)) peer.emit(event, notice);
+      }),
+    );
+  }
+
+  private async initializeRooms(socket: Peer) {
+    const { scope, subjectId } = socket.data;
+    if (scope.kind === 'staff') {
+      await this.syncTeacherRooms(socket);
+    } else {
+      // Only verified identities reach this point. Never accept a client room name.
+      await socket.join(
+        scope.kind === 'pending'
+          ? pendingRoom(scope.classroomId, subjectId)
+          : `classroom:${scope.classroomId}`,
+      );
+    }
+    if (!socket.connected) return;
+    socket.emit('session:ready', scope);
+    this.monitor(socket);
+  }
+
+  // Serialize lifecycle and timer checks so an older lookup cannot restore access.
+  private readonly updates = new WeakMap<Peer, Promise<void>>();
+
+  async refreshTeacherRooms(teacherId: string) {
+    if (!this.io) return;
+    const jobs: Promise<void>[] = [];
+    for (const peer of this.io.sockets.sockets.values()) {
+      if (peer.data.scope.kind === 'staff' && peer.data.subjectId === teacherId)
+        jobs.push(this.syncTeacherRooms(peer));
+    }
+    await Promise.all(jobs);
+  }
+
+  private syncTeacherRooms(socket: Peer) {
+    const update = (this.updates.get(socket) ?? Promise.resolve())
+      .then(() => this.updateTeacherRooms(socket))
+      .catch(() => {
+        socket.disconnect(true);
+      });
+    this.updates.set(socket, update);
+    return update;
+  }
+
+  private async updateTeacherRooms(socket: Peer) {
+    const { sessionId, subjectId, expiresAt } = socket.data;
+    if (!sessionId || !expiresAt) return void socket.disconnect(true);
+    const ownedClassrooms = {
+      where: {
+        classroomState: { in: ['CREATED', 'OPEN'] },
+        teacher: {
+          roleAssignments: {
+            some: { revokedAt: null, role: { code: 'TCH', status: 'ACTIVE' } },
+          },
+        },
+      },
+      select: { id: true },
+    };
+    // Background checks must not extend staff activity.
+    const session = await this.db.authSession.findFirst({
+      where: {
+        id: sessionId,
+        userId: subjectId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { accountStatus: 'ACTIVE' },
+      },
+      select: { user: { select: { classroomSessions: ownedClassrooms } } },
+    });
+    if (!socket.connected) return;
+    if (!session || expiresAt <= Date.now())
+      return void socket.disconnect(true);
+    const allowed = new Set(
+      session.user.classroomSessions.map(({ id }) => teacherRoom(id)),
+    );
+    for (const room of socket.rooms) {
+      if (room.startsWith('teacher:') && !allowed.has(room))
+        await socket.leave(room);
+    }
+    if (allowed.size) await socket.join([...allowed]);
+  }
+
+  private monitor(socket: Peer) {
+    const { expiresAt, subjectId } = socket.data;
+    const expiry =
+      expiresAt === undefined
+        ? undefined
+        : setTimeout(
+            () => {
+              socket.emit('session:expired');
+              socket.disconnect(true);
+            },
+            Math.max(0, expiresAt - Date.now()),
+          );
+    // Recheck revocation even when an idle connection sends no packets.
+    let timer: NodeJS.Timeout;
+    const check = async () => {
+      try {
+        if (socket.data.scope.kind === 'staff') {
+          await this.syncTeacherRooms(socket);
+        } else if ((await this.authenticate(socket))?.subjectId !== subjectId) {
+          socket.disconnect(true);
+        }
+        if (socket.connected) timer = setTimeout(() => void check(), 30000);
+      } catch {
+        socket.disconnect(true);
+      }
+    };
+    timer = setTimeout(() => void check(), 30000);
+    socket.once('disconnect', () => {
+      clearTimeout(timer);
+      clearTimeout(expiry);
+    });
+  }
+}

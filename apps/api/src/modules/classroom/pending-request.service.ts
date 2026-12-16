@@ -21,6 +21,7 @@ const MAX_NAME_LENGTH = 200;
 export type PendingRequest =
   | {
       status: 'pending';
+      newlyPending: boolean;
       participantId: string;
       classroomSessionId: string;
       /**
@@ -134,6 +135,15 @@ export class PendingRequestService {
       // other students joining are not held up.
       await tx.$executeRaw`
         SELECT pg_advisory_xact_lock(hashtextextended(${identityReference}, 0))`;
+      // Eligibility was checked before this transaction. Share the row with
+      // other joiners but serialize the write with closure and cancellation.
+      const [active] = await tx.$queryRaw<
+        { classroom_state: string; admission_mode: string }[]
+      >`
+        SELECT classroom_state, admission_mode FROM classroom_sessions
+        WHERE id = ${classroomSessionId}::uuid AND classroom_state IN ('CREATED', 'OPEN')
+        FOR SHARE`;
+      if (!active) return { status: 'class_ended' };
       const existing = await tx.participant.findFirst({
         where: { classroomSessionId, identityReference },
         orderBy: { createdAt: 'desc' },
@@ -148,12 +158,13 @@ export class PendingRequestService {
       const pending = (participantId: string, requestedAt: Date) =>
         ({
           status: 'pending',
+          newlyPending: existing?.admissionState !== 'PENDING',
           participantId,
           classroomSessionId,
           credential,
           identityReference,
-          admissionMode: eligibility.admissionMode,
-          classStarted: eligibility.classStarted,
+          admissionMode: active.admission_mode,
+          classStarted: active.classroom_state === 'OPEN',
           requestedAt,
         }) as const;
 

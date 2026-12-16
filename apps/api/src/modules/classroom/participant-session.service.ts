@@ -72,10 +72,20 @@ export class ParticipantSessionService {
 
   /** The claims of a valid, unexpired token, or null. */
   verify(token: string): ParticipantSessionClaims | null {
+    const verified = this.verifyWithExpiry(token);
+    if (!verified) return null;
+    return {
+      participantId: verified.participantId,
+      classroomSessionId: verified.classroomSessionId,
+    };
+  }
+
+  verifyWithExpiry(token: string) {
     try {
       const claims = this.jwt.verify<{
         sub?: unknown;
         cid?: unknown;
+        exp?: unknown;
         token_use?: unknown;
       }>(token, {
         secret: this.secret,
@@ -87,6 +97,8 @@ export class ParticipantSessionService {
       if (
         typeof claims.sub !== 'string' ||
         typeof claims.cid !== 'string' ||
+        typeof claims.exp !== 'number' ||
+        !Number.isSafeInteger(claims.exp) ||
         claims.token_use !== PARTICIPANT_SESSION_TOKEN_PURPOSE
       ) {
         if (claims.token_use !== PARTICIPANT_SESSION_TOKEN_PURPOSE) {
@@ -97,7 +109,11 @@ export class ParticipantSessionService {
         }
         return null;
       }
-      return { participantId: claims.sub, classroomSessionId: claims.cid };
+      return {
+        participantId: claims.sub,
+        classroomSessionId: claims.cid,
+        expiresAt: claims.exp * 1000,
+      };
     } catch (error) {
       this.logJwtClaimRejection(error);
       return null;

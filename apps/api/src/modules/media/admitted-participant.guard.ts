@@ -27,6 +27,7 @@ export interface RequestWithParticipant extends Request {
    * populated from untrusted request body or query fields.
    */
   participantSession?: {
+    classroomSessionId: string;
     participantId?: string;
     identityReference?: string;
   };
@@ -44,8 +45,7 @@ export interface RequestWithParticipant extends Request {
  * rejected with 401; participants who are `PENDING`, `REJECTED`, `REMOVED`,
  * `BLOCKED`, or belong to another classroom are rejected with 403.
  *
- * TODO(D03): integrate with the classroom-scoped student session middleware
- * once student identity transport and reconnect semantics are finalized.
+ * TODO(D03): guest identity and reconnect semantics remain provisional.
  */
 @Injectable()
 export class AdmittedParticipantGuard implements CanActivate {
@@ -71,6 +71,12 @@ export class AdmittedParticipantGuard implements CanActivate {
       typeof rawClassroomId === 'string' ? rawClassroomId : '';
     if (!UUID_PATTERN.test(classroomSessionId)) {
       throw new BadRequestException('Validation failed (uuid is expected)');
+    }
+
+    if (session?.classroomSessionId !== classroomSessionId.toLowerCase()) {
+      throw new ForbiddenException(
+        'Participant is not admitted to this classroom',
+      );
     }
 
     const participant = participantId

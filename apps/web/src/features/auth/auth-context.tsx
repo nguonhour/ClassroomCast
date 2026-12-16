@@ -1,4 +1,6 @@
+import { connectRealtime } from '@/shared/lib/realtime';
 import type {
+  RealtimeEvents,
   StaffAuthMetadata,
   StaffLoginRequest,
   StaffUser,
@@ -73,6 +75,7 @@ export interface AuthContextValue {
   logout: () => Promise<LogoutResult>;
   refreshSession: () => Promise<void>;
   clearSessionExpired: () => void;
+  subscribeRealtime: (handlers: Partial<RealtimeEvents>) => () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -437,11 +440,56 @@ export function AuthProvider({ children }: AuthProviderProps) {
       updateState({ status: 'unauthenticated' });
   }, [updateState]);
 
+  const realtimeListenersRef = useRef<Set<Partial<RealtimeEvents>>>(new Set());
+  const subscribeRealtime = useCallback((handlers: Partial<RealtimeEvents>) => {
+    realtimeListenersRef.current.add(handlers);
+    return () => {
+      realtimeListenersRef.current.delete(handlers);
+    };
+  }, []);
+
   const status = state.status;
   const user = userFromState(state);
   const currentMetadata = metadataFromState(state);
   const sessionExpired = state.status === 'session-expired';
   const logoutPending = state.status === 'logout-pending' || isLogoutPending();
+  const staffId =
+    status === 'authenticated' && !logoutPending ? user?.id : undefined;
+  const accessExpiry = currentMetadata?.accessExpiresAt;
+  useEffect(() => {
+    if (!staffId || !accessExpiry) return;
+    return connectRealtime(
+      { kind: 'staff' },
+      {
+        'session:ready': (session) => {
+          for (const listener of realtimeListenersRef.current) {
+            listener['session:ready']?.(session);
+          }
+        },
+        'session:expired': () => {
+          for (const listener of realtimeListenersRef.current) {
+            listener['session:expired']?.();
+          }
+        },
+        'admission:requested': (notice) => {
+          for (const listener of realtimeListenersRef.current) {
+            listener['admission:requested']?.(notice);
+          }
+        },
+        'admission:approved': (notice) => {
+          for (const listener of realtimeListenersRef.current) {
+            listener['admission:approved']?.(notice);
+          }
+        },
+        'admission:rejected': (notice) => {
+          for (const listener of realtimeListenersRef.current) {
+            listener['admission:rejected']?.(notice);
+          }
+        },
+      },
+    );
+  }, [staffId, accessExpiry]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
@@ -454,6 +502,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       logout,
       refreshSession,
       clearSessionExpired,
+      subscribeRealtime,
     }),
     [
       state,
@@ -466,6 +515,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       logout,
       refreshSession,
       clearSessionExpired,
+      subscribeRealtime,
     ],
   );
 

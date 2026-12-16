@@ -1,3 +1,4 @@
+import { RealtimeServer } from '../realtime/realtime.server';
 import {
   BadRequestException,
   Body,
@@ -7,6 +8,7 @@ import {
   Header,
   Headers,
   HttpCode,
+  HttpException,
   HttpStatus,
   NotFoundException,
   Param,
@@ -25,15 +27,19 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiServiceUnavailableResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type {
   AdmissionStatusResponse,
-  JoinErrorCode,
+  JoinApiErrorCode,
   JoinResponse,
   ParticipantSessionResponse,
   StudentAdmissionErrorCode,
 } from '@classroomcast/shared';
+import { ConfigService } from '@nestjs/config';
+import { RedisService } from '../../redis.service';
 import type { Response } from 'express';
 import { errorBody } from '../auth/staff-auth.openapi';
 import { RequestOriginGuard } from '../auth/request-origin.guard';
@@ -57,7 +63,7 @@ const ADMISSION_STATES = [
 ];
 const CLASS_STATES = ['NOT_STARTED', 'OPEN', 'ENDED'];
 
-const fail = (code: JoinErrorCode | StudentAdmissionErrorCode) => ({ code });
+const fail = (code: JoinApiErrorCode | StudentAdmissionErrorCode) => ({ code });
 
 const uuid = new ParseUUIDPipe({
   exceptionFactory: () => new BadRequestException(fail('INVALID_REQUEST')),
@@ -104,13 +110,15 @@ function requireCredential(cookies: string | undefined): string {
  * same participant (T13.49).
  *
  * TODO(D03): provisional, not approved; see participant-credential.ts.
- * TODO: join requests are not rate limited yet (05-api-design.md).
  */
 @ApiTags('Student admission')
 @UseGuards(RequestOriginGuard)
 @Controller('sessions')
 export class StudentAdmissionController {
   constructor(
+    private readonly realtime: RealtimeServer,
+    private readonly config: ConfigService,
+    private readonly redis: RedisService,
     private readonly joins: StudentJoinService,
     private readonly admission: StudentAdmissionService,
   ) {}
@@ -175,6 +183,17 @@ export class StudentAdmissionController {
       },
     },
   })
+  @ApiTooManyRequestsResponse({
+    description: 'Join attempt limit reached for this IP.',
+    headers: {
+      'Retry-After': {
+        description: 'Seconds until another attempt is allowed.',
+        schema: { type: 'integer', minimum: 1 },
+      },
+    },
+    schema: errorBody('RATE_LIMITED'),
+  })
+  @ApiServiceUnavailableResponse({ schema: errorBody('ADMISSION_UNAVAILABLE') })
   @Post('join')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -183,6 +202,19 @@ export class StudentAdmissionController {
     @Headers('cookie') cookies: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<JoinResponse> {
+    const ip = res.req.socket.remoteAddress ?? 'unknown';
+    const delay = await this.redis.admissionRetryAfter(
+      ip.replace(/^::ffff:/i, '').toLowerCase(),
+      this.config.getOrThrow<number>('ADMISSION_MAX_ATTEMPTS'),
+      this.config.getOrThrow<number>('ADMISSION_WINDOW_SECONDS'),
+    );
+    if (delay > 0) {
+      res.setHeader('Retry-After', delay);
+      throw new HttpException(
+        fail('RATE_LIMITED'),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const { code, displayName, requestKey } = parseJoin(body);
     const result = await this.joins.join({
       code,
@@ -193,6 +225,8 @@ export class StudentAdmissionController {
 
     switch (result.status) {
       case 'pending':
+        if (result.newlyPending)
+          await this.realtime.notifyAdmission('admission:requested', result);
         res.cookie(PENDING_COOKIE, result.credential, studentCookie);
         return {
           participantId: result.participantId,
@@ -203,6 +237,8 @@ export class StudentAdmissionController {
         };
       case 'admitted':
       case 'already_admitted':
+        if (result.status === 'admitted')
+          await this.realtime.notifyAdmission('admission:approved', result);
         res.cookie(PENDING_COOKIE, result.credential, studentCookie);
         return {
           participantId: result.participantId,

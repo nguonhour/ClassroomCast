@@ -89,10 +89,12 @@ describe('rejected and expired requests (database, T13.53)', () => {
   }) => [
     () =>
       mediaAccess(student.classroomSessionId, {
+        classroomSessionId: student.classroomSessionId,
         participantId: student.participantId,
       }),
     () =>
       mediaAccess(student.classroomSessionId, {
+        classroomSessionId: student.classroomSessionId,
         identityReference: student.identityReference,
       }),
   ];

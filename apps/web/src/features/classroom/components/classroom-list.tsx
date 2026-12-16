@@ -89,7 +89,9 @@ export function ClassroomList({ classrooms, loading }: ClassroomListProps) {
                 ? en.classroom.dashboard.openLiveButton
                 : classroom.classroomState === 'CREATED'
                   ? en.classroom.dashboard.seeJoinInfoButton
-                  : en.classroom.dashboard.seeSummaryButton;
+                  : classroom.classroomState === 'ENDING'
+                    ? en.classroom.dashboard.finishClosingShortButton
+                    : en.classroom.dashboard.seeSummaryButton;
 
             return (
               <tr

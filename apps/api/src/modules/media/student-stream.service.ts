@@ -1,3 +1,4 @@
+import { withClassroomLock } from './with-classroom-lock';
 import {
   ConflictException,
   ForbiddenException,
@@ -66,83 +67,89 @@ export class StudentStreamService {
     }
 
     const now = params.now ?? new Date();
-    const classroom = await this.prisma.classroomSession.findUnique({
-      where: { id: params.classroomSessionId },
-      select: {
-        id: true,
-        classroomState: true,
-        broadcasts: {
-          where: { endedAt: null },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
+    return withClassroomLock<StudentStreamConnectResponse>(
+      this.prisma,
+      params.classroomSessionId,
+      async (tx) => {
+        const classroom = await tx.classroomSession.findUnique({
+          where: { id: params.classroomSessionId },
           select: {
             id: true,
-            sfuRoomReference: true,
-            broadcastState: true,
-            publicationVersion: true,
-            startedAt: true,
+            classroomState: true,
+            broadcasts: {
+              where: { endedAt: null },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: {
+                id: true,
+                sfuRoomReference: true,
+                broadcastState: true,
+                publicationVersion: true,
+                startedAt: true,
+              },
+            },
           },
-        },
+        });
+
+        if (!classroom) {
+          throw new NotFoundException('Classroom session not found');
+        }
+
+        if (classroom.classroomState !== SUBSCRIBABLE_CLASSROOM_STATE) {
+          throw new ConflictException(
+            'Classroom session is not open for subscribing',
+          );
+        }
+
+        const activeBroadcast = classroom.broadcasts[0];
+        const roomName = activeBroadcast?.sfuRoomReference.trim();
+        if (!activeBroadcast || !roomName) {
+          throw new ConflictException('No active broadcast in this classroom');
+        }
+
+        // Atomic re-check: ensures a student removed or blocked concurrently
+        // cannot transition to CONNECTED or receive a LiveKit token.
+        const { count } = await tx.participant.updateMany({
+          where: {
+            id: params.participant.participantId,
+            classroomSessionId: classroom.id,
+            admissionState: ADMITTED_STATE,
+          },
+          data: {
+            connectionState: 'CONNECTED',
+            lastSeenAt: now,
+          },
+        });
+
+        if (count !== 1) {
+          throw new ForbiddenException(
+            'Participant is not admitted to this classroom',
+          );
+        }
+
+        const participantIdentity = `student:${params.participant.participantId}`;
+        const issued = await this.livekitTokens.issueStudentSubscribeToken({
+          roomName,
+          participantIdentity,
+          participantName: params.participant.displayName ?? undefined,
+          now,
+        });
+
+        return {
+          classroomSessionId: classroom.id,
+          participantId: params.participant.participantId,
+          token: issued.token,
+          livekitUrl: issued.livekitUrl,
+          roomName: issued.roomName,
+          participantIdentity: issued.participantIdentity,
+          role: 'subscriber',
+          expiresAt: issued.expiresAt.toISOString(),
+          connectionState: 'CONNECTED',
+          lastSeenAt: now.toISOString(),
+          broadcast: toBroadcastInfo(activeBroadcast),
+        };
       },
-    });
-
-    if (!classroom) {
-      throw new NotFoundException('Classroom session not found');
-    }
-
-    if (classroom.classroomState !== SUBSCRIBABLE_CLASSROOM_STATE) {
-      throw new ConflictException(
-        'Classroom session is not open for subscribing',
-      );
-    }
-
-    const activeBroadcast = classroom.broadcasts[0];
-    const roomName = activeBroadcast?.sfuRoomReference.trim();
-    if (!activeBroadcast || !roomName) {
-      throw new ConflictException('No active broadcast in this classroom');
-    }
-
-    // Atomic re-check: ensures a student removed or blocked concurrently
-    // cannot transition to CONNECTED or receive a LiveKit token.
-    const { count } = await this.prisma.participant.updateMany({
-      where: {
-        id: params.participant.participantId,
-        classroomSessionId: classroom.id,
-        admissionState: ADMITTED_STATE,
-      },
-      data: {
-        connectionState: 'CONNECTED',
-        lastSeenAt: now,
-      },
-    });
-
-    if (count !== 1) {
-      throw new ForbiddenException(
-        'Participant is not admitted to this classroom',
-      );
-    }
-
-    const participantIdentity = `student:${params.participant.participantId}`;
-    const issued = await this.livekitTokens.issueStudentSubscribeToken({
-      roomName,
-      participantIdentity,
-      participantName: params.participant.displayName ?? undefined,
-      now,
-    });
-
-    return {
-      classroomSessionId: classroom.id,
-      participantId: params.participant.participantId,
-      token: issued.token,
-      livekitUrl: issued.livekitUrl,
-      roomName: issued.roomName,
-      participantIdentity: issued.participantIdentity,
-      role: 'subscriber',
-      expiresAt: issued.expiresAt.toISOString(),
-      connectionState: 'CONNECTED',
-      lastSeenAt: now.toISOString(),
-      broadcast: toBroadcastInfo(activeBroadcast),
-    };
+    );
   }
 
   /**
