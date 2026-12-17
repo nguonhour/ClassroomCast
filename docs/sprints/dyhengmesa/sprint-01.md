@@ -8,7 +8,7 @@ Policy service, media integration and Scrum facilitation
 
 ## Current position
 
-Media token APIs, stop and closure operations present. Attach the closure test result (T13.86) and verify capture and subscription with two viewers (T13.90).
+Media token APIs (`T13.76`–`T13.77`), backend broadcast/guest-stream lifecycle APIs (`T13.79`, `T13.81`–`T13.82`), verified SFU stop (`T13.84`), closure revocation (`T13.85`), media termination e2e test (`T13.86`, `2/2` passed locally against Docker PostgreSQL + LiveKit), and Scrum Master Sprint 1 records (`T11.37`, `T11.40`, `T14.02`) are evidenced. Next: wire browser capture/playback UI for `T13.79`/`T13.81`/`T13.82` and run the shared two-viewer & safe-closure test (`T13.90`) once `apps/web` screens and `T11.26` HTTPS are ready.
 
 ## Sprint planning
 
@@ -44,6 +44,8 @@ Prerequisite from the roadmap — Sprint 1 integrated build.
 
 ## Review and carry-over
 
-Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+- **Test results:** API media unit suites (`15 suites`, `149 tests`) passed; `T13.86` integration test (`apps/api/test/media-termination.e2e-spec.ts`) passed `2/2` against local Docker PostgreSQL + LiveKit (`0.622 s`).
+- **Blockers / open decisions:** Browser screen capture and two-viewer LAN testing (`T13.79`, `T13.81`, `T13.82`, `T13.90`) wait on Sprint 1 frontend UI (`apps/web`) and `T11.26` fresh-client HTTPS trust. Formal `Done` acceptance for `T13.84`–`T13.86` also tracks `D08`/`D23` confirmation and Sprint Review (`T14.01`, `T14.03`).
+- **Carry-over to Sprint 02:** Browser-side `T13.79`, `T13.81`, `T13.82`, plus shared `T11.38`, `T13.90`, `T14.01`, `T14.04`. See full team breakdown in [Sprint 01 review summary](../sprint-01-review-summary.md).
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

@@ -140,6 +140,59 @@ describe('LiveKitRoomService', () => {
     });
   });
 
+  describe('verifyParticipantAbsent', () => {
+    it('returns absent when LiveKit reports participant or room not found (404)', async () => {
+      mockClient.getParticipant.mockRejectedValue(
+        Object.assign(new Error('participant not found'), { status: 404 }),
+      );
+
+      await expect(
+        service.verifyParticipantAbsent({
+          roomName: 'classroom-abc',
+          participantIdentity: 'student:p-1',
+        }),
+      ).resolves.toEqual({ status: 'absent' });
+      expect(mockClient.getParticipant).toHaveBeenCalledWith(
+        'classroom-abc',
+        'student:p-1',
+      );
+    });
+
+    it('returns still_present when LiveKit still returns the participant', async () => {
+      mockClient.getParticipant.mockResolvedValue({
+        identity: 'student:p-1',
+        tracks: [],
+      });
+
+      await expect(
+        service.verifyParticipantAbsent({
+          roomName: 'classroom-abc',
+          participantIdentity: 'student:p-1',
+        }),
+      ).resolves.toEqual({
+        status: 'still_present',
+        reason:
+          'Participant student:p-1 is still present in room classroom-abc',
+      });
+    });
+
+    it('returns unreachable when LiveKit fails with a transport error', async () => {
+      mockClient.getParticipant.mockRejectedValue(
+        new Error('connect ECONNREFUSED 127.0.0.1:7880'),
+      );
+
+      await expect(
+        service.verifyParticipantAbsent({
+          roomName: 'classroom-abc',
+          participantIdentity: 'student:p-1',
+        }),
+      ).resolves.toEqual({
+        status: 'unreachable',
+        reason: 'connect ECONNREFUSED 127.0.0.1:7880',
+      });
+    });
+  });
+
   describe('terminateRoom', () => {
     it('deletes the room and verifies via listRooms that it is gone', async () => {
       mockClient.deleteRoom.mockResolvedValue(undefined);

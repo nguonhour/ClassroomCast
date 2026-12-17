@@ -39,6 +39,7 @@ Prerequisite from the roadmap — Repository bootstrap.
 
 ## Review and carry-over
 
-Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+- **Tested locally:** `T11.33` (`policy-baseline-snapshot.e2e-spec.ts`, `3/3` passed against local Docker PostgreSQL) and `T11.34` (`policy-isolated-restore.e2e-spec.ts`, `3/3` passed against local Docker PostgreSQL).
+- **Carry-over:** Browser media feasibility checks (`T11.29`–`T11.31`) carry over to Sprint 02 alongside `T11.26` HTTPS trust and `T13.90` two-viewer testing; `T11.32` (AdGuard Home installation) and design updates (`T9.09`, `T9.11`) remain `Planned` for Sprint 02/03 policy enforcement work.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

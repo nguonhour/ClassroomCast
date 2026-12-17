@@ -22,6 +22,7 @@ const PUBLISHABLE_CLASSROOM_STATES = ['CREATED', 'OPEN'];
 // Classroom state in which admitted students may obtain a subscribe token.
 // TODO(D27): classroom state vocabulary is not finalized.
 const SUBSCRIBABLE_CLASSROOM_STATE = 'OPEN';
+const ADMITTED_STATE = 'ADMITTED';
 
 /**
  * Coordinates authorization and room binding before minting short-lived
@@ -156,16 +157,51 @@ export class MediaTokenService {
 
         const activeBroadcast = classroom.broadcasts[0];
         const roomName = activeBroadcast?.sfuRoomReference.trim();
-        if (!roomName) {
+        if (!activeBroadcast || !roomName) {
           throw new ConflictException('No active broadcast in this classroom');
         }
 
+        // Atomic admission re-check under the classroom lock so a concurrently
+        // removed or blocked participant can never mint a fresh subscribe token.
+        const currentParticipant = await tx.participant.findFirst({
+          where: {
+            id: params.participant.participantId,
+            classroomSessionId: classroom.id,
+          },
+          select: { admissionState: true },
+        });
+        if (
+          !currentParticipant ||
+          currentParticipant.admissionState !== ADMITTED_STATE
+        ) {
+          throw new ForbiddenException(
+            'Participant is not admitted to this classroom',
+          );
+        }
+
+        const now = params.now ?? new Date();
         const participantIdentity = `student:${params.participant.participantId}`;
         const issued = await this.livekitTokens.issueStudentSubscribeToken({
           roomName,
           participantIdentity,
           participantName: params.participant.displayName ?? undefined,
-          now: params.now,
+          now,
+        });
+
+        // TODO(CR-02): media_grants persistence is provisional pending CR-02
+        // approval; Participant.admissionState remains authoritative and the
+        // raw signed LiveKit JWT is never stored.
+        await tx.mediaGrant.create({
+          data: {
+            classroomSessionId: classroom.id,
+            broadcastSessionId: activeBroadcast.id,
+            participantId: params.participant.participantId,
+            teacherId: null,
+            permission: 'SUBSCRIBE',
+            sfuIdentity: issued.participantIdentity,
+            issuedAt: now,
+            expiresAt: issued.expiresAt,
+          },
         });
 
         return {
