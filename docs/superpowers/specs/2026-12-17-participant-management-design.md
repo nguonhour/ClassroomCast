@@ -112,8 +112,9 @@ refuses a `BLOCKED` (and, where relevant, `REMOVED`) participant of the same cla
   so). Recorded in the sprint review section.
 - **TODO(D27):** action names `REMOVE_PARTICIPANT`/`BLOCK_PARTICIPANT` and progress/result
   values follow the existing candidate vocabulary.
-- An already-open guest socket is not closed by this work; reconnect is refused. Closing
-  live sockets belongs with T16.16.
+- An already-open guest socket is closed by the existing realtime recheck within about
+  30 seconds, and reconnecting is refused. Closing it immediately belongs with T16.16.
+  (Corrected 18 December 2026; the first version said it stayed open until reconnect.)
 
 ## Left to the builder
 

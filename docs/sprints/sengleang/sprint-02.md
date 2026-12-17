@@ -96,7 +96,11 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
 - **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are built on `feat/participant-management`. Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
   - **D03 still pending.** A block covers one browser in one class. Clearing browser data or using another device makes a new request the teacher can decline, as the UI08 copy says. Marked `TODO(D03)`.
   - **Media revocation.** Remove and block already ask LiveKit to disconnect the student and record the result as a class operation. Dyhengmesa's T16.06–T16.08 should add retries and stream verification on top of this, not a second revoke path.
-  - **Open sockets.** A guest socket that is already open stays open until it reconnects; reconnecting is refused. Closing live sockets belongs with Nguonhour's T16.16.
+  - **Open sockets.** The existing realtime recheck closes a removed or blocked student's open socket within about 30 seconds, and reconnecting is refused. Closing it immediately belongs with Nguonhour's T16.16.
+  - **What `ENDED` means.** LiveKit confirmed the student was disconnected (or was not in the room). It does not invalidate a subscribe token already issued, so a modified client could rejoin until that token expires (300 seconds by default). Detecting such a rejoin belongs with T16.06–T16.08; short-lived tokens are the backstop D23 describes.
+  - **Unresolved operations.** Nothing retries an `UNRESOLVED` remove or block yet, or one left in progress if the API stopped mid-way. Both show as `UNRESOLVED` in the participant list. Retry and recovery belong with T16.06–T16.08.
+  - **Vocabulary (D27).** `REMOVE_PARTICIPANT`/`BLOCK_PARTICIPANT`, the audit outcome `REQUESTED`, and the `NO_MEDIA` marker (stored in `externalOperationReference` because no field says "nothing to revoke") are provisional until D27 is settled.
+  - **Auto-admit classes.** A removed student who asks again is let straight back in when the class admits automatically, so Block is the teacher's real tool there. This follows the existing join rules (D02); UI08 copy may want to say so.
   - **Not in scope.** Unblock (shown on UI08) is not a Sprint 02 task.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
