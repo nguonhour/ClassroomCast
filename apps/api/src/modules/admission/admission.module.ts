@@ -7,6 +7,8 @@ import { DatabaseModule } from '../../common/database/database.module';
 import { ParticipantsModule } from '../participants/participants.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { ParticipantActionController } from './participant-action.controller';
+import { ParticipantDirectoryController } from './participant-directory.controller';
+import { ParticipantDirectoryService } from './participant-directory.service';
 import { StudentAdmissionController } from './student-admission.controller';
 
 @Module({
@@ -19,6 +21,11 @@ import { StudentAdmissionController } from './student-admission.controller';
     ParticipantsModule,
     RealtimeModule,
   ],
-  controllers: [ParticipantActionController, StudentAdmissionController],
+  controllers: [
+    ParticipantActionController,
+    ParticipantDirectoryController,
+    StudentAdmissionController,
+  ],
+  providers: [ParticipantDirectoryService],
 })
 export class AdmissionModule {}

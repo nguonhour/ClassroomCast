@@ -35,6 +35,38 @@ export type ParticipantActionErrorCode =
 export type AdmissionState =
   'PENDING' | 'ADMITTED' | 'REJECTED' | 'REMOVED' | 'BLOCKED';
 
+/** Whether a student's browser is connected; independent of admission. */
+export type ConnectionState = 'CONNECTED' | 'DISCONNECTED';
+
+/**
+ * One participant as the owning teacher sees it (T16.01, T16.02). Times are
+ * ISO 8601, or `null` when the event has not happened.
+ */
+export interface ParticipantSummary {
+  participantId: string;
+  displayName: string | null;
+  admissionState: AdmissionState;
+  connectionState: ConnectionState;
+  requestedAt: string;
+  admittedAt: string | null;
+  rejectedAt: string | null;
+  removedAt: string | null;
+  blockedAt: string | null;
+  lastSeenAt: string | null;
+}
+
+/** `200` result of `GET /api/sessions/:id/participants`, oldest request first. */
+export interface ParticipantListResponse {
+  participants: ParticipantSummary[];
+}
+
+/**
+ * `code` of a participant list or detail error body: `400 INVALID_REQUEST`,
+ * `403 ACCESS_DENIED` (another teacher's class) and `404 NOT_FOUND`.
+ */
+export type ParticipantReadErrorCode =
+  'INVALID_REQUEST' | 'ACCESS_DENIED' | 'NOT_FOUND';
+
 /** Where the class is, as a student needs to know it. */
 export type ClassState = 'NOT_STARTED' | 'OPEN' | 'ENDED';
 
