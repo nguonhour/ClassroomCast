@@ -93,7 +93,7 @@ Prerequisite from the roadmap — Integrated core features.
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
-- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) (`feat/participant-management`), open for review against `develop`. Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
+- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) (`feat/participant-management`), open for review against `develop`. To demonstrate them, run `pnpm --filter @classroomcast/api demo:participants` with the API running ([script](../../../apps/api/scripts/participant-management-demo.ts)). Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
   - **D03 still pending.** A block covers one browser in one class. Clearing browser data or using another device makes a new request the teacher can decline, as the UI08 copy says. Marked `TODO(D03)`.
   - **Media revocation.** Remove and block already ask LiveKit to disconnect the student and record the result as a class operation. Dyhengmesa's T16.06–T16.08 should add retries and stream verification on top of this, not a second revoke path.
   - **Open sockets.** The existing realtime recheck closes a removed or blocked student's open socket within about 30 seconds, and reconnecting is refused. Closing it immediately belongs with Nguonhour's T16.16.
