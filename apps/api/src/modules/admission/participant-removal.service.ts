@@ -48,6 +48,21 @@ const ACTIVE_CLASS_STATES = ['CREATED', 'OPEN'];
 /** Marks an operation that had no media access to end. */
 const NO_MEDIA = 'NO_MEDIA';
 
+/** The class operations that end a participant's media access. */
+export const REMOVAL_OPERATIONS = [
+  RULES.REMOVE.operation,
+  RULES.BLOCK.operation,
+] as const;
+
+/** What a remove/block operation says about the student's media access. */
+export function mediaAccessOf(operation: {
+  resultState: string;
+  externalOperationReference: string | null;
+}): MediaAccessResult {
+  if (operation.externalOperationReference === NO_MEDIA) return 'NONE';
+  return operation.resultState === 'CONFIRMED' ? 'ENDED' : 'UNRESOLVED';
+}
+
 type Params = {
   teacherId: string;
   classroomSessionId: string;
@@ -195,12 +210,7 @@ export class ParticipantRemovalService {
         status: 'done',
         admissionState: rule.to,
         at: at ?? now,
-        mediaAccess:
-          existing.externalOperationReference === NO_MEDIA
-            ? 'NONE'
-            : existing.resultState === 'CONFIRMED'
-              ? 'ENDED'
-              : 'UNRESOLVED',
+        mediaAccess: mediaAccessOf(existing),
         operationId: params.operationId,
       });
     }
@@ -223,7 +233,19 @@ export class ParticipantRemovalService {
           : { admissionState: 'BLOCKED', blockedAt: now },
     });
 
-    const hadMedia = participant.admissionState === 'ADMITTED';
+    // An admitted student holds media access. So may one whose earlier
+    // remove or block was never confirmed by the media server (D23).
+    const hadMedia =
+      participant.admissionState === 'ADMITTED' ||
+      (await tx.classOperation.findFirst({
+        where: {
+          classroomSessionId: params.classroomSessionId,
+          participantId: params.participantId,
+          action: { in: [...REMOVAL_OPERATIONS] },
+          resultState: { not: 'CONFIRMED' },
+        },
+        select: { id: true },
+      })) !== null;
     const operation = await tx.classOperation.create({
       data: {
         classroomSessionId: params.classroomSessionId,

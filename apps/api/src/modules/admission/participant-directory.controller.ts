@@ -49,6 +49,7 @@ const SUMMARY_SCHEMA = {
     'removedAt',
     'blockedAt',
     'lastSeenAt',
+    'mediaAccess',
   ],
   properties: {
     participantId: { type: 'string', format: 'uuid' },
@@ -64,6 +65,13 @@ const SUMMARY_SCHEMA = {
     removedAt: nullableTime,
     blockedAt: nullableTime,
     lastSeenAt: nullableTime,
+    mediaAccess: {
+      type: 'string',
+      enum: ['ENDED', 'UNRESOLVED', 'NONE'],
+      nullable: true,
+      description:
+        'Outcome of the latest REMOVE or BLOCK; null if never removed or blocked.',
+    },
   },
 };
 

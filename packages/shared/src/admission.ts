@@ -86,6 +86,12 @@ export interface ParticipantSummary {
   removedAt: string | null;
   blockedAt: string | null;
   lastSeenAt: string | null;
+  /**
+   * Outcome of the latest REMOVE or BLOCK of this participant, so a teacher
+   * still sees an unresolved removal after a reload (UI08 "Video access").
+   * `null` when the participant was never removed or blocked.
+   */
+  mediaAccess: MediaAccessResult | null;
 }
 
 /** `200` result of `GET /api/sessions/:id/participants`, oldest request first. */

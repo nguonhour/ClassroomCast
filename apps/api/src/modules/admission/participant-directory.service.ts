@@ -6,6 +6,10 @@ import type {
 } from '@classroomcast/shared';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
+import {
+  mediaAccessOf,
+  REMOVAL_OPERATIONS,
+} from './participant-removal.service';
 
 type Access = { status: 'not_found' } | { status: 'not_owner' };
 
@@ -27,7 +31,12 @@ type SummaryRow = Prisma.ParticipantGetPayload<{ select: typeof SUMMARY }>;
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
 
-function toSummary(row: SummaryRow): ParticipantSummary {
+type MediaAccessById = Map<string, ParticipantSummary['mediaAccess']>;
+
+function toSummary(
+  row: SummaryRow,
+  mediaAccess: MediaAccessById,
+): ParticipantSummary {
   return {
     participantId: row.id,
     displayName: row.displayName,
@@ -39,6 +48,7 @@ function toSummary(row: SummaryRow): ParticipantSummary {
     removedAt: iso(row.removedAt),
     blockedAt: iso(row.blockedAt),
     lastSeenAt: iso(row.lastSeenAt),
+    mediaAccess: mediaAccess.get(row.id) ?? null,
   };
 }
 
@@ -62,7 +72,11 @@ export class ParticipantDirectoryService {
       orderBy: { requestedAt: 'asc' },
       select: SUMMARY,
     });
-    return { status: 'ok', participants: rows.map(toSummary) };
+    const media = await this.latestMediaAccess(params.classroomSessionId);
+    return {
+      status: 'ok',
+      participants: rows.map((row) => toSummary(row, media)),
+    };
   }
 
   async get(params: {
@@ -81,7 +95,40 @@ export class ParticipantDirectoryService {
       select: SUMMARY,
     });
     if (!row) return { status: 'not_found' };
-    return { status: 'ok', participant: toSummary(row) };
+    const media = await this.latestMediaAccess(
+      params.classroomSessionId,
+      row.id,
+    );
+    return { status: 'ok', participant: toSummary(row, media) };
+  }
+
+  /** Latest remove/block outcome per participant (D23: keep it visible). */
+  private async latestMediaAccess(
+    classroomSessionId: string,
+    participantId?: string,
+  ): Promise<MediaAccessById> {
+    const operations = await this.prisma.classOperation.findMany({
+      where: {
+        classroomSessionId,
+        action: { in: [...REMOVAL_OPERATIONS] },
+        ...(participantId
+          ? { participantId }
+          : { participantId: { not: null } }),
+      },
+      orderBy: { startedAt: 'desc' },
+      distinct: ['participantId'],
+      select: {
+        participantId: true,
+        resultState: true,
+        externalOperationReference: true,
+      },
+    });
+    return new Map(
+      operations.map((operation) => [
+        operation.participantId!,
+        mediaAccessOf(operation),
+      ]),
+    );
   }
 
   private async checkOwner(params: {

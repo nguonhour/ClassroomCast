@@ -105,6 +105,9 @@ describe('GET /api/sessions/:id/participants (HTTP and PostgreSQL, T16.01, T16.0
   afterAll(async () => {
     try {
       const teacherId = { in: staffIds };
+      await db.classOperation.deleteMany({
+        where: { classroomSession: { teacherId } },
+      });
       await db.participant.deleteMany({
         where: { classroomSession: { teacherId } },
       });
@@ -148,6 +151,7 @@ describe('GET /api/sessions/:id/participants (HTTP and PostgreSQL, T16.01, T16.0
     'connectionState',
     'displayName',
     'lastSeenAt',
+    'mediaAccess',
     'participantId',
     'rejectedAt',
     'removedAt',
@@ -229,6 +233,30 @@ describe('GET /api/sessions/:id/participants (HTTP and PostgreSQL, T16.01, T16.0
       participantId,
       admissionState: 'ADMITTED',
     });
+  });
+
+  it('shows an unresolved removal as mediaAccess UNRESOLVED', async () => {
+    const classroom = await createClassroom();
+    const participantId = await createParticipant(classroom.id, 'REMOVED');
+    await db.classOperation.create({
+      data: {
+        classroomSessionId: classroom.id,
+        participantId,
+        operationId: `op-${randomUUID()}`,
+        action: 'REMOVE_PARTICIPANT',
+        progressState: 'FAILED',
+        resultState: 'UNRESOLVED',
+        startedAt: new Date(),
+      },
+    });
+
+    const response = await detail(
+      classroom.id,
+      participantId,
+      teacher.cookie,
+    ).expect(200);
+
+    expect(response.body).toMatchObject({ mediaAccess: 'UNRESOLVED' });
   });
 
   it('detail returns 404 for a participant of another class', async () => {

@@ -16,6 +16,7 @@ describe('ParticipantRemovalService', () => {
     participant: { findFirst: jest.Mock; update: jest.Mock };
     classOperation: {
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
     };
@@ -71,6 +72,7 @@ describe('ParticipantRemovalService', () => {
       participant: { findFirst: jest.fn(), update: jest.fn() },
       classOperation: {
         findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: OPERATION_ROW_ID }),
         update: jest.fn(),
       },
@@ -205,6 +207,30 @@ describe('ParticipantRemovalService', () => {
         externalOperationReference: 'NO_MEDIA',
       }),
     ]);
+  });
+
+  it('blocks a removed student whose removal was not confirmed and asks LiveKit again', async () => {
+    withState('REMOVED');
+    tx.classOperation.findFirst.mockResolvedValue({ id: 'earlier-remove' });
+
+    const result = await apply('BLOCK');
+
+    expect(firstArg(tx.classOperation.findFirst)).toMatchObject({
+      where: {
+        classroomSessionId: CLASSROOM_ID,
+        participantId: PARTICIPANT_ID,
+        resultState: { not: 'CONFIRMED' },
+      },
+    });
+    expect(livekit.revokeParticipant).toHaveBeenCalledWith({
+      roomName: 'room-x',
+      participantIdentity: `student:${PARTICIPANT_ID}`,
+    });
+    expect(result).toMatchObject({
+      status: 'done',
+      admissionState: 'BLOCKED',
+      mediaAccess: 'ENDED',
+    });
   });
 
   it('blocks a declined (REJECTED) student', async () => {

@@ -23,6 +23,7 @@ describe('ParticipantDirectoryService', () => {
   let prisma: {
     classroomSession: { findUnique: jest.Mock };
     participant: { findMany: jest.Mock; findFirst: jest.Mock };
+    classOperation: { findMany: jest.Mock };
   };
   let service: ParticipantDirectoryService;
 
@@ -35,6 +36,7 @@ describe('ParticipantDirectoryService', () => {
         findMany: jest.fn().mockResolvedValue([ROW]),
         findFirst: jest.fn().mockResolvedValue(ROW),
       },
+      classOperation: { findMany: jest.fn().mockResolvedValue([]) },
     };
     service = new ParticipantDirectoryService(
       prisma as unknown as PrismaService,
@@ -91,10 +93,58 @@ describe('ParticipantDirectoryService', () => {
           removedAt: '2026-12-17T08:40:00.000Z',
           blockedAt: null,
           lastSeenAt: null,
+          mediaAccess: null,
         },
       ],
     });
   });
+
+  it.each([
+    [{ resultState: 'CONFIRMED', externalOperationReference: null }, 'ENDED'],
+    [
+      { resultState: 'UNRESOLVED', externalOperationReference: null },
+      'UNRESOLVED',
+    ],
+    [
+      { resultState: 'PENDING', externalOperationReference: null },
+      'UNRESOLVED',
+    ],
+    [
+      { resultState: 'CONFIRMED', externalOperationReference: 'NO_MEDIA' },
+      'NONE',
+    ],
+  ])(
+    'reports the latest remove/block outcome as mediaAccess (%o -> %s)',
+    async (operation, expected) => {
+      prisma.classOperation.findMany.mockResolvedValue([
+        { participantId: PARTICIPANT_ID, ...operation },
+      ]);
+
+      const result = await service.list({
+        teacherId: TEACHER_ID,
+        classroomSessionId: CLASSROOM_ID,
+      });
+
+      expect(result).toMatchObject({
+        participants: [{ mediaAccess: expected }],
+      });
+      const [[query]] = prisma.classOperation.findMany.mock.calls as [
+        [
+          {
+            where: Record<string, unknown>;
+            orderBy: unknown;
+            distinct: unknown;
+          },
+        ],
+      ];
+      expect(query.where).toMatchObject({
+        classroomSessionId: CLASSROOM_ID,
+        action: { in: ['REMOVE_PARTICIPANT', 'BLOCK_PARTICIPANT'] },
+      });
+      expect(query.orderBy).toEqual({ startedAt: 'desc' });
+      expect(query.distinct).toEqual(['participantId']);
+    },
+  );
 
   it('get returns not_found for a participant of another class', async () => {
     prisma.participant.findFirst.mockResolvedValue(null);
@@ -124,7 +174,11 @@ describe('ParticipantDirectoryService', () => {
 
     expect(result).toMatchObject({
       status: 'ok',
-      participant: { participantId: PARTICIPANT_ID, admissionState: 'REMOVED' },
+      participant: {
+        participantId: PARTICIPANT_ID,
+        admissionState: 'REMOVED',
+        mediaAccess: null,
+      },
     });
   });
 });
