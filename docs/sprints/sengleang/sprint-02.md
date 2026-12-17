@@ -14,13 +14,13 @@ Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
 
 Prerequisite from the roadmap — Admission and media grants.
 
-| Task   | Deliverable                    | What you do                                                                               | Size / priority | Status    | Evidence                             |
-| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------- | --------- | ------------------------------------ |
-| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must        | In review | Branch `feat/participant-management` |
-| T16.02 | Implement detail API           | Return one participant’s identity and current classroom status to an authorized caller.   | M / Must        | In review | Branch `feat/participant-management` |
-| T16.03 | Implement remove API           | Let the teacher remove a participant and end their current classroom access.              | M / Must        | In review | Branch `feat/participant-management` |
-| T16.04 | Implement block API            | Let the teacher block a participant from joining this classroom again.                    | M / Must        | In review | Branch `feat/participant-management` |
-| T16.05 | Enforce class-scoped block     | Apply the block to the affected class whenever that guest tries to join or reconnect.     | M / Must        | In review | Branch `feat/participant-management` |
+| Task   | Deliverable                    | What you do                                                                               | Size / priority | Status    | Evidence                                                     |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------- | --------- | ------------------------------------------------------------ |
+| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.02 | Implement detail API           | Return one participant’s identity and current classroom status to an authorized caller.   | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.03 | Implement remove API           | Let the teacher remove a participant and end their current classroom access.              | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.04 | Implement block API            | Let the teacher block a participant from joining this classroom again.                    | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.05 | Enforce class-scoped block     | Apply the block to the affected class whenever that guest tries to join or reconnect.     | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
 
 ## Attendance
 
@@ -93,7 +93,7 @@ Prerequisite from the roadmap — Integrated core features.
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
-- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are built on `feat/participant-management`. Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
+- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) (`feat/participant-management`), open for review against `develop`. Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
   - **D03 still pending.** A block covers one browser in one class. Clearing browser data or using another device makes a new request the teacher can decline, as the UI08 copy says. Marked `TODO(D03)`.
   - **Media revocation.** Remove and block already ask LiveKit to disconnect the student and record the result as a class operation. Dyhengmesa's T16.06–T16.08 should add retries and stream verification on top of this, not a second revoke path.
   - **Open sockets.** The existing realtime recheck closes a removed or blocked student's open socket within about 30 seconds, and reconnecting is refused. Closing it immediately belongs with Nguonhour's T16.16.
