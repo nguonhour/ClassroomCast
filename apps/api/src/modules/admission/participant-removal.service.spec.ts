@@ -13,7 +13,11 @@ const NOW = new Date('2026-12-17T09:00:00.000Z');
 describe('ParticipantRemovalService', () => {
   let tx: {
     $queryRaw: jest.Mock;
-    participant: { findFirst: jest.Mock; update: jest.Mock };
+    participant: {
+      findFirst: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+    };
     classOperation: {
       findUnique: jest.Mock;
       findFirst: jest.Mock;
@@ -69,7 +73,11 @@ describe('ParticipantRemovalService', () => {
         .mockResolvedValue([
           { teacher_id: TEACHER_ID, classroom_state: 'OPEN' },
         ]),
-      participant: { findFirst: jest.fn(), update: jest.fn() },
+      participant: {
+        findFirst: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+      },
       classOperation: {
         findUnique: jest.fn().mockResolvedValue(null),
         findFirst: jest.fn().mockResolvedValue(null),
@@ -131,8 +139,8 @@ describe('ParticipantRemovalService', () => {
         verifiedAt: NOW,
       },
     });
-    expect(tx.participant.update).toHaveBeenCalledWith({
-      where: { id: PARTICIPANT_ID },
+    expect(tx.participant.updateMany).toHaveBeenCalledWith({
+      where: { id: PARTICIPANT_ID, admissionState: 'REMOVED' },
       data: { connectionState: 'DISCONNECTED', lastSeenAt: NOW },
     });
     expect(
@@ -325,6 +333,7 @@ describe('ParticipantRemovalService', () => {
       participantId: PARTICIPANT_ID,
       resultState: 'CONFIRMED',
       externalOperationReference: null,
+      startedAt: NOW,
     });
     tx.participant.findFirst.mockResolvedValue({
       admissionState: 'REMOVED',
@@ -341,6 +350,44 @@ describe('ParticipantRemovalService', () => {
     });
     expect(livekit.revokeParticipant).not.toHaveBeenCalled();
     expect(tx.participant.update).not.toHaveBeenCalled();
+  });
+
+  it('replays the original operation time after the student re-joined', async () => {
+    const removedAt = new Date('2026-12-17T08:40:00.000Z');
+    tx.classOperation.findUnique.mockResolvedValue({
+      action: 'REMOVE_PARTICIPANT',
+      participantId: PARTICIPANT_ID,
+      resultState: 'CONFIRMED',
+      externalOperationReference: null,
+      startedAt: removedAt,
+    });
+    // The student asked again since: the row is PENDING, removedAt kept.
+    tx.participant.findFirst.mockResolvedValue({
+      admissionState: 'PENDING',
+      removedAt: null,
+      blockedAt: null,
+    });
+
+    await expect(apply('REMOVE')).resolves.toEqual({
+      status: 'done',
+      admissionState: 'REMOVED',
+      at: removedAt,
+      mediaAccess: 'ENDED',
+      operationId: 'op-1',
+    });
+  });
+
+  it('does not mark a student disconnected who was let back in meanwhile', async () => {
+    tx.participant.updateMany.mockResolvedValue({ count: 0 });
+
+    await apply('REMOVE');
+
+    expect(tx.participant.update).toHaveBeenCalledTimes(1);
+    expect(tx.participant.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: PARTICIPANT_ID, admissionState: 'REMOVED' },
+      }),
+    );
   });
 
   it('replays an unfinished operation as UNRESOLVED', async () => {

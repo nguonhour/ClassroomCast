@@ -8,7 +8,9 @@ import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service'
 // classroom-scoped reference. Clearing browser data or using another device
 // makes a new request the teacher sees and can decline.
 // TODO(D27): REMOVE_PARTICIPANT / BLOCK_PARTICIPANT, REQUESTED and the
-// progress/result values are candidate vocabulary.
+// progress/result values are candidate vocabulary. Class closure records its
+// start as a separate action (BEGIN_CLASSROOM_CLOSURE); here one action is
+// audited as REQUESTED, then CONFIRMED or UNRESOLVED. Align when D27 settles.
 
 export type RemovalAction = 'REMOVE' | 'BLOCK';
 
@@ -45,7 +47,12 @@ const RULES = {
 /** Removal and blocking apply while the class is created or open. */
 const ACTIVE_CLASS_STATES = ['CREATED', 'OPEN'];
 
-/** Marks an operation that had no media access to end. */
+/**
+ * Marks an operation that had no media access to end.
+ * TODO(D27): stored in `externalOperationReference`, which the database
+ * design reserves for an SFU/provider operation ID. No field or result state
+ * says "nothing to revoke" yet; replace this marker once D27 settles one.
+ */
 const NO_MEDIA = 'NO_MEDIA';
 
 /** The class operations that end a participant's media access. */
@@ -85,6 +92,11 @@ type Locked =
  * LiveKit outside the transaction (D23, BR08); the operation records
  * whether that was confirmed. A failure stays UNRESOLVED and the new state
  * stands: the student never gets new media credentials either way.
+ *
+ * TODO(T16.06–T16.08): nothing retries an UNRESOLVED operation, or one left
+ * IN_PROGRESS/PENDING when the process stopped between the two
+ * transactions. Such operations read as UNRESOLVED (see `mediaAccessOf`);
+ * recovery and stream verification belong to those tasks.
  */
 @Injectable()
 export class ParticipantRemovalService {
@@ -132,8 +144,10 @@ export class ParticipantRemovalService {
             },
       });
       if (confirmed) {
-        await tx.participant.update({
-          where: { id: params.participantId },
+        // Outside the first lock: skip a student who asked again and was
+        // let back in while the media server answered.
+        await tx.participant.updateMany({
+          where: { id: params.participantId, admissionState: rule.to },
           data: { connectionState: 'DISCONNECTED', lastSeenAt: now },
         });
       }
@@ -177,7 +191,7 @@ export class ParticipantRemovalService {
         id: params.participantId,
         classroomSessionId: params.classroomSessionId,
       },
-      select: { admissionState: true, removedAt: true, blockedAt: true },
+      select: { admissionState: true },
     });
 
     // Checked under the lock, so a retry that raced its own first request
@@ -194,6 +208,7 @@ export class ParticipantRemovalService {
         participantId: true,
         resultState: true,
         externalOperationReference: true,
+        startedAt: true,
       },
     });
     if (existing) {
@@ -204,12 +219,12 @@ export class ParticipantRemovalService {
       ) {
         return result({ status: 'operation_id_reused' });
       }
-      const at =
-        rule.to === 'REMOVED' ? participant.removedAt : participant.blockedAt;
+      // A replay describes the original operation, not the student's
+      // current state: they may have asked to join again since.
       return result({
         status: 'done',
         admissionState: rule.to,
-        at: at ?? now,
+        at: existing.startedAt,
         mediaAccess: mediaAccessOf(existing),
         operationId: params.operationId,
       });

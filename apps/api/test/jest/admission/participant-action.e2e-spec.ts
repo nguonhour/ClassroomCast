@@ -459,6 +459,66 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
       expect(livekit.revokeParticipant).toHaveBeenCalledTimes(1);
     });
 
+    it('lets only one of two simultaneous REMOVE clicks through', async () => {
+      // A slow media server widens the window for a race.
+      livekit.revokeParticipant.mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ status: 'revoked' }), 100),
+          ),
+      );
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+
+      const responses = await Promise.all(
+        [1, 2].map(() =>
+          act(
+            classroom.id,
+            participantId,
+            { action: 'REMOVE' },
+            teacher.cookie,
+          ),
+        ),
+      );
+
+      expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(responses.find((r) => r.status === 409)?.body).toEqual({
+        code: 'NOT_ALLOWED',
+      });
+      expect(livekit.revokeParticipant).toHaveBeenCalledTimes(1);
+      expect(await db.classOperation.count({ where: { participantId } })).toBe(
+        1,
+      );
+    });
+
+    it('answers two simultaneous requests with one operationId the same way', async () => {
+      livekit.revokeParticipant.mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ status: 'revoked' }), 100),
+          ),
+      );
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+      const body = { action: 'BLOCK', operationId: 'block-twice' };
+
+      const responses = await Promise.all(
+        [1, 2].map(() =>
+          act(classroom.id, participantId, body, teacher.cookie),
+        ),
+      );
+
+      expect(responses.map((r) => r.status)).toEqual([200, 200]);
+      expect(responses[0].body).toMatchObject({
+        admissionState: 'BLOCKED',
+        operationId: 'block-twice',
+      });
+      expect((responses[1].body as { blockedAt: string }).blockedAt).toBe(
+        (responses[0].body as { blockedAt: string }).blockedAt,
+      );
+      expect(livekit.revokeParticipant).toHaveBeenCalledTimes(1);
+    });
+
     it('replays a repeated operationId and refuses it for another action', async () => {
       const classroom = await createClassroom();
       const participantId = await createParticipant(classroom.id, 'ADMITTED');

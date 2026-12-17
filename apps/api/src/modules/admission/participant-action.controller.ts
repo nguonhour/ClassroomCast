@@ -61,6 +61,42 @@ const CONFLICT_CODES: readonly ParticipantActionErrorCode[] = [
 
 const fail = (code: ParticipantActionErrorCode) => ({ code });
 
+const time = { type: 'string', format: 'date-time' };
+
+/** 200 body after APPROVE or REJECT. */
+function decisionResult(state: string, timeField: string) {
+  return {
+    type: 'object',
+    required: ['participantId', 'admissionState', timeField],
+    properties: {
+      participantId: { type: 'string', format: 'uuid' },
+      admissionState: { type: 'string', enum: [state] },
+      [timeField]: time,
+    },
+  };
+}
+
+/** 200 body after REMOVE or BLOCK. */
+function removalResult(state: string, timeField: string) {
+  return {
+    type: 'object',
+    required: [
+      'participantId',
+      'admissionState',
+      timeField,
+      'mediaAccess',
+      'operationId',
+    ],
+    properties: {
+      participantId: { type: 'string', format: 'uuid' },
+      admissionState: { type: 'string', enum: [state] },
+      [timeField]: time,
+      mediaAccess: { type: 'string', enum: ['ENDED', 'UNRESOLVED', 'NONE'] },
+      operationId: { type: 'string' },
+    },
+  };
+}
+
 const uuid = new ParseUUIDPipe({
   exceptionFactory: () => new BadRequestException(fail('INVALID_REQUEST')),
 });
@@ -134,21 +170,12 @@ export class ParticipantActionController {
     description:
       'The new admission state: `admittedAt` after APPROVE, `rejectedAt` after REJECT, `removedAt` or `blockedAt` with `mediaAccess` and `operationId` after REMOVE or BLOCK.',
     schema: {
-      type: 'object',
-      required: ['participantId', 'admissionState'],
-      properties: {
-        participantId: { type: 'string', format: 'uuid' },
-        admissionState: {
-          type: 'string',
-          enum: ['ADMITTED', 'REJECTED', 'REMOVED', 'BLOCKED'],
-        },
-        admittedAt: { type: 'string', format: 'date-time' },
-        rejectedAt: { type: 'string', format: 'date-time' },
-        removedAt: { type: 'string', format: 'date-time' },
-        blockedAt: { type: 'string', format: 'date-time' },
-        mediaAccess: { type: 'string', enum: ['ENDED', 'UNRESOLVED', 'NONE'] },
-        operationId: { type: 'string' },
-      },
+      oneOf: [
+        decisionResult('ADMITTED', 'admittedAt'),
+        decisionResult('REJECTED', 'rejectedAt'),
+        removalResult('REMOVED', 'removedAt'),
+        removalResult('BLOCKED', 'blockedAt'),
+      ],
     },
   })
   @ApiBadRequestResponse({ schema: errorBody('INVALID_REQUEST') })
