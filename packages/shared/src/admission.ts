@@ -1,15 +1,44 @@
-/** A teacher's decision on a waiting student. */
-export type ParticipantAction = 'APPROVE' | 'REJECT';
+/**
+ * A teacher's action on a participant: decide on a waiting student, or
+ * remove or block one (T16.03, T16.04).
+ */
+export type ParticipantAction = 'APPROVE' | 'REJECT' | 'REMOVE' | 'BLOCK';
 
 /** Body of `POST /api/sessions/:id/participants/:pid/actions`. */
 export interface ParticipantActionRequest {
   action: ParticipantAction;
+  /**
+   * REMOVE and BLOCK only: 1–128 characters. Sending the same value again
+   * returns the earlier result. The server makes one when it is absent.
+   */
+  operationId?: string;
 }
+
+/**
+ * Whether a removed or blocked student's video access ended: `ENDED` once
+ * the media server confirmed it, `UNRESOLVED` when it did not (yet), and
+ * `NONE` when the student held no access (removed or declined before).
+ */
+export type MediaAccessResult = 'ENDED' | 'UNRESOLVED' | 'NONE';
 
 /** `200` result: the student's new admission state. Times are ISO 8601. */
 export type ParticipantActionResponse =
   | { participantId: string; admissionState: 'ADMITTED'; admittedAt: string }
-  | { participantId: string; admissionState: 'REJECTED'; rejectedAt: string };
+  | { participantId: string; admissionState: 'REJECTED'; rejectedAt: string }
+  | {
+      participantId: string;
+      admissionState: 'REMOVED';
+      removedAt: string;
+      mediaAccess: MediaAccessResult;
+      operationId: string;
+    }
+  | {
+      participantId: string;
+      admissionState: 'BLOCKED';
+      blockedAt: string;
+      mediaAccess: MediaAccessResult;
+      operationId: string;
+    };
 
 /**
  * `code` of an error body. `400 INVALID_REQUEST`, `403 ACCESS_DENIED` (the
@@ -29,11 +58,53 @@ export type ParticipantActionErrorCode =
   /** The class join code has expired; the student keeps waiting. */
   | 'CODE_EXPIRED'
   /** This browser is blocked in this class; the student keeps waiting. */
-  | 'BLOCKED';
+  | 'BLOCKED'
+  /** REMOVE or BLOCK does not apply to the participant's current state. */
+  | 'NOT_ALLOWED'
+  /** The operationId was already used for another action or participant. */
+  | 'OPERATION_ID_REUSED';
 
 /** A student's admission state in one class. */
 export type AdmissionState =
   'PENDING' | 'ADMITTED' | 'REJECTED' | 'REMOVED' | 'BLOCKED';
+
+/** Whether a student's browser is connected; independent of admission. */
+export type ConnectionState = 'CONNECTED' | 'DISCONNECTED';
+
+/**
+ * One participant as the owning teacher sees it (T16.01, T16.02). Times are
+ * ISO 8601, or `null` when the event has not happened.
+ */
+export interface ParticipantSummary {
+  participantId: string;
+  displayName: string | null;
+  admissionState: AdmissionState;
+  connectionState: ConnectionState;
+  requestedAt: string;
+  admittedAt: string | null;
+  rejectedAt: string | null;
+  removedAt: string | null;
+  blockedAt: string | null;
+  lastSeenAt: string | null;
+  /**
+   * Outcome of the latest REMOVE or BLOCK of this participant, so a teacher
+   * still sees an unresolved removal after a reload (UI08 "Video access").
+   * `null` when the participant was never removed or blocked.
+   */
+  mediaAccess: MediaAccessResult | null;
+}
+
+/** `200` result of `GET /api/sessions/:id/participants`, oldest request first. */
+export interface ParticipantListResponse {
+  participants: ParticipantSummary[];
+}
+
+/**
+ * `code` of a participant list or detail error body: `400 INVALID_REQUEST`,
+ * `403 ACCESS_DENIED` (another teacher's class) and `404 NOT_FOUND`.
+ */
+export type ParticipantReadErrorCode =
+  'INVALID_REQUEST' | 'ACCESS_DENIED' | 'NOT_FOUND';
 
 /** Where the class is, as a student needs to know it. */
 export type ClassState = 'NOT_STARTED' | 'OPEN' | 'ENDED';

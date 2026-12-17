@@ -411,12 +411,15 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
                     admittedAt: result.response.admittedAt,
                   };
                 }
-                return {
-                  ...p,
-                  admissionState: 'REJECTED',
-                  connectionState: 'DISCONNECTED',
-                  rejectedAt: result.response.rejectedAt,
-                };
+                if (result.response.admissionState === 'REJECTED') {
+                  return {
+                    ...p,
+                    admissionState: 'REJECTED',
+                    connectionState: 'DISCONNECTED',
+                    rejectedAt: result.response.rejectedAt,
+                  };
+                }
+                return p;
               }),
             };
           }),
