@@ -92,9 +92,10 @@ export function WaitingRoomPanel({
     }
 
     if (result.status === 'conflict') {
+      const messages: Partial<Record<string, string>> =
+        en.classroom.live.conflictMessages;
       const copy =
-        en.classroom.live.conflictMessages[result.code] ??
-        en.classroom.live.conflictMessages.GENERIC;
+        messages[result.code] ?? en.classroom.live.conflictMessages.GENERIC;
       setErrorMessage(copy);
       if (result.code === 'NOT_PENDING') {
         void onRefresh?.();
