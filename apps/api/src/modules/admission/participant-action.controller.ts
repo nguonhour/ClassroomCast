@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { RealtimeServer } from '../realtime/realtime.server';
 import {
   BadRequestException,
@@ -31,11 +32,22 @@ import type {
   ParticipantActionResponse,
 } from '@classroomcast/shared';
 import { AdmissionApprovalService } from './admission-approval.service';
+import {
+  ParticipantRemovalService,
+  type RemovalAction,
+} from './participant-removal.service';
 import type { StaffRequest } from '../auth/staff-auth.guard';
 import { RequireStaffRole } from '../auth/staff-role.guard';
 import { errorBody } from '../../common/openapi/error-body';
 
-const ACTIONS: readonly ParticipantAction[] = ['APPROVE', 'REJECT'];
+const ACTIONS: readonly ParticipantAction[] = [
+  'APPROVE',
+  'REJECT',
+  'REMOVE',
+  'BLOCK',
+];
+
+const MAX_OPERATION_ID_LENGTH = 128;
 
 const CONFLICT_CODES: readonly ParticipantActionErrorCode[] = [
   'NOT_PENDING',
@@ -43,6 +55,8 @@ const CONFLICT_CODES: readonly ParticipantActionErrorCode[] = [
   'CLASS_FULL',
   'CODE_EXPIRED',
   'BLOCKED',
+  'NOT_ALLOWED',
+  'OPERATION_ID_REUSED',
 ];
 
 const fail = (code: ParticipantActionErrorCode) => ({ code });
@@ -62,14 +76,28 @@ function parseAction(body: unknown): ParticipantAction {
   return action as ParticipantAction;
 }
 
+/** REMOVE/BLOCK idempotency key: 1–128 characters, generated when absent. */
+function parseOperationId(body: unknown): string {
+  const value =
+    body && typeof body === 'object'
+      ? (body as Record<string, unknown>).operationId
+      : undefined;
+  if (value === undefined) return randomUUID();
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  if (!trimmed || trimmed.length > MAX_OPERATION_ID_LENGTH) {
+    throw new BadRequestException(fail('INVALID_REQUEST'));
+  }
+  return trimmed;
+}
+
 /**
  * The owning teacher approves (T13.44) or rejects (T13.45) a waiting
- * student. Route from docs/architecture/05-api-design.md ("Admit/remove
- * participant"); remove and block will be further actions.
+ * student, or removes (T16.03) or blocks (T16.04) a participant. Route from
+ * docs/architecture/05-api-design.md ("Admit/remove participant").
  *
  * RequireStaffRole checks the request origin, authenticates the staff session,
- * and checks the active role. AdmissionApprovalService enforces classroom
- * ownership and admission rules.
+ * and checks the active role. AdmissionApprovalService and
+ * ParticipantRemovalService enforce classroom ownership and state rules.
  */
 @ApiTags('Admission')
 @Controller('sessions')
@@ -77,28 +105,49 @@ export class ParticipantActionController {
   constructor(
     private readonly realtime: RealtimeServer,
     private readonly decisions: AdmissionApprovalService,
+    private readonly removals: ParticipantRemovalService,
   ) {}
 
-  @ApiOperation({ summary: 'Approve or reject a waiting student' })
+  @ApiOperation({
+    summary: 'Approve, reject, remove or block a participant',
+    description:
+      'REMOVE applies to an admitted student; BLOCK to an admitted, removed or declined one. Both then ask the media server to disconnect the student and report the outcome in `mediaAccess`.',
+  })
   @ApiCookieAuth('staff_access')
   @ApiBody({
     schema: {
       type: 'object',
       required: ['action'],
-      properties: { action: { type: 'string', enum: [...ACTIONS] } },
+      properties: {
+        action: { type: 'string', enum: [...ACTIONS] },
+        operationId: {
+          type: 'string',
+          minLength: 1,
+          maxLength: MAX_OPERATION_ID_LENGTH,
+          description:
+            'REMOVE and BLOCK only. Repeat it to get the same result.',
+        },
+      },
     },
   })
   @ApiOkResponse({
     description:
-      'The new admission state: `admittedAt` after APPROVE, `rejectedAt` after REJECT.',
+      'The new admission state: `admittedAt` after APPROVE, `rejectedAt` after REJECT, `removedAt` or `blockedAt` with `mediaAccess` and `operationId` after REMOVE or BLOCK.',
     schema: {
       type: 'object',
       required: ['participantId', 'admissionState'],
       properties: {
         participantId: { type: 'string', format: 'uuid' },
-        admissionState: { type: 'string', enum: ['ADMITTED', 'REJECTED'] },
+        admissionState: {
+          type: 'string',
+          enum: ['ADMITTED', 'REJECTED', 'REMOVED', 'BLOCKED'],
+        },
         admittedAt: { type: 'string', format: 'date-time' },
         rejectedAt: { type: 'string', format: 'date-time' },
+        removedAt: { type: 'string', format: 'date-time' },
+        blockedAt: { type: 'string', format: 'date-time' },
+        mediaAccess: { type: 'string', enum: ['ENDED', 'UNRESOLVED', 'NONE'] },
+        operationId: { type: 'string' },
       },
     },
   })
@@ -131,7 +180,12 @@ export class ParticipantActionController {
       participantId,
     };
 
-    if (parseAction(body) === 'APPROVE') {
+    const action = parseAction(body);
+    if (action === 'REMOVE' || action === 'BLOCK') {
+      return this.removeOrBlock(decision, action, parseOperationId(body));
+    }
+
+    if (action === 'APPROVE') {
       const result = await this.decisions.approve(decision);
       if (result.status === 'admitted') {
         await this.realtime.notifyAdmission('admission:approved', decision);
@@ -155,6 +209,40 @@ export class ParticipantActionController {
     }
     throw toError(result.status);
   }
+
+  private async removeOrBlock(
+    decision: {
+      teacherId: string;
+      classroomSessionId: string;
+      participantId: string;
+    },
+    action: RemovalAction,
+    operationId: string,
+  ): Promise<ParticipantActionResponse> {
+    const result = await this.removals.apply({
+      ...decision,
+      action,
+      operationId,
+    });
+    if (result.status !== 'done') throw toError(result.status);
+
+    const common = {
+      participantId: decision.participantId,
+      mediaAccess: result.mediaAccess,
+      operationId: result.operationId,
+    };
+    return result.admissionState === 'REMOVED'
+      ? {
+          ...common,
+          admissionState: 'REMOVED',
+          removedAt: result.at.toISOString(),
+        }
+      : {
+          ...common,
+          admissionState: 'BLOCKED',
+          blockedAt: result.at.toISOString(),
+        };
+  }
 }
 
 function toError(
@@ -165,7 +253,9 @@ function toError(
     | 'class_not_open'
     | 'class_full'
     | 'code_expired'
-    | 'blocked',
+    | 'blocked'
+    | 'not_allowed'
+    | 'operation_id_reused',
 ) {
   switch (status) {
     case 'not_found':
@@ -182,5 +272,9 @@ function toError(
       return new ConflictException(fail('CODE_EXPIRED'));
     case 'blocked':
       return new ConflictException(fail('BLOCKED'));
+    case 'not_allowed':
+      return new ConflictException(fail('NOT_ALLOWED'));
+    case 'operation_id_reused':
+      return new ConflictException(fail('OPERATION_ID_REUSED'));
   }
 }

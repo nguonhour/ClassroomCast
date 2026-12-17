@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../../../src/app.module';
+import { LiveKitRoomService } from '../../../src/adapters/livekit/livekit-room.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
@@ -23,6 +24,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
   let staffWithoutRole: { id: string; cookie: string };
 
   let networkAdmin: { id: string; cookie: string };
+  const livekit = { revokeParticipant: jest.fn() };
 
   async function signIn(code?: 'TCH' | 'NET') {
     const username = `e2e-admission-${randomUUID()}`;
@@ -112,7 +114,10 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
   beforeAll(async () => {
     const mod = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(LiveKitRoomService)
+      .useValue(livekit)
+      .compile();
     app = mod.createNestApplication();
     app.setGlobalPrefix('api');
     await app.init();
@@ -128,6 +133,12 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
   afterAll(async () => {
     try {
       const teacherId = { in: staffIds };
+      await db.auditEvent.deleteMany({
+        where: { classroomSession: { teacherId } },
+      });
+      await db.classOperation.deleteMany({
+        where: { classroomSession: { teacherId } },
+      });
       await db.participant.deleteMany({
         where: { classroomSession: { teacherId } },
       });
@@ -349,7 +360,7 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
     it.each([
       ['no body', undefined],
       ['no action', {}],
-      ['an unknown action', { action: 'REMOVE' }],
+      ['an unknown action', { action: 'KICK' }],
       ['a lower-case action', { action: 'approve' }],
     ])('refuses %s and changes nothing', async (_, body) => {
       const classroom = await createClassroom();
@@ -368,6 +379,187 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
         { action: 'APPROVE' },
         teacher.cookie,
       ).expect(400, { code: 'INVALID_REQUEST' });
+    });
+  });
+
+  describe('REMOVE and BLOCK (T16.03, T16.04)', () => {
+    beforeEach(() => {
+      livekit.revokeParticipant.mockReset();
+      livekit.revokeParticipant.mockResolvedValue({ status: 'revoked' });
+    });
+
+    const rowOf = (participantId: string) =>
+      db.participant.findUniqueOrThrow({ where: { id: participantId } });
+
+    it('removes an admitted student and ends media access', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+
+      const response = await act(
+        classroom.id,
+        participantId,
+        { action: 'REMOVE' },
+        teacher.cookie,
+      ).expect(200);
+
+      expect(response.body).toEqual({
+        participantId,
+        admissionState: 'REMOVED',
+        removedAt: expect.any(String) as unknown,
+        mediaAccess: 'ENDED',
+        operationId: expect.any(String) as unknown,
+      });
+      const row = await rowOf(participantId);
+      expect(row.admissionState).toBe('REMOVED');
+      expect(row.removedAt?.toISOString()).toBe(
+        (response.body as { removedAt: string }).removedAt,
+      );
+      expect(livekit.revokeParticipant).toHaveBeenCalledWith({
+        roomName: `classroom-${classroom.id}`,
+        participantIdentity: `student:${participantId}`,
+      });
+    });
+
+    it('blocks a removed student without touching media', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'REMOVED');
+
+      const response = await act(
+        classroom.id,
+        participantId,
+        { action: 'BLOCK', operationId: 'block-1' },
+        teacher.cookie,
+      ).expect(200);
+
+      expect(response.body).toMatchObject({
+        admissionState: 'BLOCKED',
+        mediaAccess: 'NONE',
+        operationId: 'block-1',
+      });
+      expect(livekit.revokeParticipant).not.toHaveBeenCalled();
+      expect((await rowOf(participantId)).blockedAt).not.toBeNull();
+    });
+
+    it('answers a second REMOVE with 409 NOT_ALLOWED', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+
+      await act(
+        classroom.id,
+        participantId,
+        { action: 'REMOVE' },
+        teacher.cookie,
+      ).expect(200);
+      await act(
+        classroom.id,
+        participantId,
+        { action: 'REMOVE' },
+        teacher.cookie,
+      ).expect(409, { code: 'NOT_ALLOWED' });
+      expect(livekit.revokeParticipant).toHaveBeenCalledTimes(1);
+    });
+
+    it('replays a repeated operationId and refuses it for another action', async () => {
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+      const body = { action: 'REMOVE', operationId: 'remove-1' };
+
+      const first = await act(
+        classroom.id,
+        participantId,
+        body,
+        teacher.cookie,
+      ).expect(200);
+      const again = await act(
+        classroom.id,
+        participantId,
+        body,
+        teacher.cookie,
+      ).expect(200);
+      expect(again.body).toEqual(first.body);
+
+      await act(
+        classroom.id,
+        participantId,
+        { action: 'BLOCK', operationId: 'remove-1' },
+        teacher.cookie,
+      ).expect(409, { code: 'OPERATION_ID_REUSED' });
+      expect(livekit.revokeParticipant).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['too long', 'x'.repeat(129)],
+      ['blank', '   '],
+      ['not a string', 42],
+    ])(
+      'rejects an operationId that is %s with 400',
+      async (_label, operationId) => {
+        const classroom = await createClassroom();
+        const participantId = await createParticipant(classroom.id, 'ADMITTED');
+
+        await act(
+          classroom.id,
+          participantId,
+          { action: 'REMOVE', operationId },
+          teacher.cookie,
+        ).expect(400, { code: 'INVALID_REQUEST' });
+        expect(await stateOf(participantId)).toBe('ADMITTED');
+      },
+    );
+
+    it('refuses another teacher with 403 and a participant of another class with 404', async () => {
+      const classroom = await createClassroom();
+      const other = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+      const elsewhere = await createParticipant(other.id, 'ADMITTED');
+
+      await act(
+        classroom.id,
+        participantId,
+        { action: 'REMOVE' },
+        otherTeacher.cookie,
+      ).expect(403, { code: 'ACCESS_DENIED' });
+      await act(
+        classroom.id,
+        elsewhere,
+        { action: 'BLOCK' },
+        teacher.cookie,
+      ).expect(404, { code: 'NOT_FOUND' });
+      expect(await stateOf(participantId)).toBe('ADMITTED');
+      expect(await stateOf(elsewhere)).toBe('ADMITTED');
+    });
+
+    it('reports UNRESOLVED and keeps the student removed when LiveKit fails', async () => {
+      livekit.revokeParticipant.mockResolvedValue({
+        status: 'unresolved',
+        reason: 'connect ECONNREFUSED',
+      });
+      const classroom = await createClassroom();
+      const participantId = await createParticipant(classroom.id, 'ADMITTED');
+
+      const response = await act(
+        classroom.id,
+        participantId,
+        { action: 'REMOVE', operationId: 'remove-fail' },
+        teacher.cookie,
+      ).expect(200);
+
+      expect(response.body).toMatchObject({ mediaAccess: 'UNRESOLVED' });
+      expect(await stateOf(participantId)).toBe('REMOVED');
+      const operation = await db.classOperation.findUniqueOrThrow({
+        where: {
+          classroomSessionId_operationId: {
+            classroomSessionId: classroom.id,
+            operationId: 'remove-fail',
+          },
+        },
+      });
+      expect(operation).toMatchObject({
+        action: 'REMOVE_PARTICIPANT',
+        participantId,
+        progressState: 'FAILED',
+        resultState: 'UNRESOLVED',
+      });
     });
   });
 });
