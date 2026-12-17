@@ -65,11 +65,15 @@ describe('ParticipantDirectoryService', () => {
       classroomSessionId: CLASSROOM_ID,
     });
 
-    const query = prisma.participant.findMany.mock.calls[0][0] as {
-      where: unknown;
-      orderBy: unknown;
-      select: Record<string, boolean>;
-    };
+    const [[query]] = prisma.participant.findMany.mock.calls as [
+      [
+        {
+          where: unknown;
+          orderBy: unknown;
+          select: Record<string, boolean>;
+        },
+      ],
+    ];
     expect(query.where).toEqual({ classroomSessionId: CLASSROOM_ID });
     expect(query.orderBy).toEqual({ requestedAt: 'asc' });
     expect(query.select).not.toHaveProperty('identityReference');
@@ -102,7 +106,10 @@ describe('ParticipantDirectoryService', () => {
         participantId: PARTICIPANT_ID,
       }),
     ).resolves.toEqual({ status: 'not_found' });
-    expect(prisma.participant.findFirst.mock.calls[0][0].where).toEqual({
+    const [[query]] = prisma.participant.findFirst.mock.calls as [
+      [{ where: unknown }],
+    ];
+    expect(query.where).toEqual({
       id: PARTICIPANT_ID,
       classroomSessionId: CLASSROOM_ID,
     });
