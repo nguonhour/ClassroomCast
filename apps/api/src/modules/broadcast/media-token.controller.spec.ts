@@ -34,6 +34,8 @@ describe('MediaTokenController', () => {
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
     classroomSession: { findUnique: jest.Mock };
+    participant: { findFirst: jest.Mock };
+    mediaGrant: { create: jest.Mock };
   };
 
   beforeEach(async () => {
@@ -43,6 +45,8 @@ describe('MediaTokenController', () => {
         work(prisma),
       ),
       classroomSession: { findUnique: jest.fn() },
+      participant: { findFirst: jest.fn() },
+      mediaGrant: { create: jest.fn() },
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -149,6 +153,10 @@ describe('MediaTokenController', () => {
         },
       ],
     });
+    prisma.participant.findFirst.mockResolvedValue({
+      admissionState: 'ADMITTED',
+    });
+    prisma.mediaGrant.create.mockResolvedValue({});
 
     const result = await controller.issueStudentSubscribeToken(CLASSROOM_ID, {
       admittedParticipant: {

@@ -20,6 +20,7 @@ describe('MediaClosureService', () => {
   let tx: {
     broadcastSession: { updateMany: jest.Mock };
     participant: { updateMany: jest.Mock };
+    mediaGrant: { updateMany: jest.Mock };
     classroomSession: { updateMany: jest.Mock };
     classOperation: { create: jest.Mock };
     auditEvent: { create: jest.Mock };
@@ -37,6 +38,7 @@ describe('MediaClosureService', () => {
     tx = {
       broadcastSession: { updateMany: jest.fn() },
       participant: { updateMany: jest.fn() },
+      mediaGrant: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       classroomSession: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },

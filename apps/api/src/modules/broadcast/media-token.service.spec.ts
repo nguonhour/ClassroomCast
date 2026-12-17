@@ -24,6 +24,8 @@ describe('MediaTokenService', () => {
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
     classroomSession: { findUnique: jest.Mock };
+    participant: { findFirst: jest.Mock };
+    mediaGrant: { create: jest.Mock };
   };
   let livekitTokens: LiveKitTokenService;
   let service: MediaTokenService;
@@ -36,6 +38,12 @@ describe('MediaTokenService', () => {
       ),
       classroomSession: {
         findUnique: jest.fn(),
+      },
+      participant: {
+        findFirst: jest.fn(),
+      },
+      mediaGrant: {
+        create: jest.fn(),
       },
     };
     livekitTokens = new LiveKitTokenService(new ConfigService(LIVEKIT_ENV));
@@ -164,6 +172,10 @@ describe('MediaTokenService', () => {
           },
         ],
       });
+      prisma.participant.findFirst.mockResolvedValue({
+        admissionState: 'ADMITTED',
+      });
+      prisma.mediaGrant.create.mockResolvedValue({});
 
       const now = new Date('2026-12-08T08:00:00.000Z');
       const result = await service.issueStudentSubscribeToken({
@@ -182,6 +194,18 @@ describe('MediaTokenService', () => {
         participantIdentity: `student:${PARTICIPANT_ID}`,
         role: 'subscriber',
         expiresAt: '2026-12-08T08:05:00.000Z',
+      });
+      expect(prisma.mediaGrant.create).toHaveBeenCalledWith({
+        data: {
+          classroomSessionId: CLASSROOM_ID,
+          broadcastSessionId: '44444444-4444-4444-8444-444444444444',
+          participantId: PARTICIPANT_ID,
+          teacherId: null,
+          permission: 'SUBSCRIBE',
+          sfuIdentity: `student:${PARTICIPANT_ID}`,
+          issuedAt: now,
+          expiresAt: new Date('2026-12-08T08:05:00.000Z'),
+        },
       });
 
       const verifier = new TokenVerifier(
@@ -269,5 +293,34 @@ describe('MediaTokenService', () => {
         }),
       ).rejects.toThrow(ConflictException);
     });
+
+    it.each(['REMOVED', 'BLOCKED', 'REJECTED', 'PENDING'])(
+      'throws 403 when participant admissionState changed concurrently to %s',
+      async (admissionState) => {
+        prisma.classroomSession.findUnique.mockResolvedValue({
+          id: CLASSROOM_ID,
+          classroomState: 'OPEN',
+          broadcasts: [
+            {
+              id: '44444444-4444-4444-8444-444444444444',
+              sfuRoomReference: 'room-cs101-live',
+            },
+          ],
+        });
+        prisma.participant.findFirst.mockResolvedValue({ admissionState });
+
+        await expect(
+          service.issueStudentSubscribeToken({
+            classroomSessionId: CLASSROOM_ID,
+            participant: {
+              participantId: PARTICIPANT_ID,
+              classroomSessionId: CLASSROOM_ID,
+              displayName: 'Student A',
+            },
+          }),
+        ).rejects.toThrow(ForbiddenException);
+        expect(prisma.mediaGrant.create).not.toHaveBeenCalled();
+      },
+    );
   });
 });

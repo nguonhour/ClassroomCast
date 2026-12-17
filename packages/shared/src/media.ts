@@ -132,3 +132,26 @@ export interface CloseClassroomMediaResponse {
   operation: BroadcastOperationSummary;
   idempotentReplay: boolean;
 }
+
+export interface RevokeParticipantMediaRequest {
+  operationId: string;
+}
+
+export interface ParticipantRoomRevocationOutcome {
+  roomName: string;
+  participantIdentity: string;
+  status: 'terminated' | 'unresolved';
+  reason?: string;
+}
+
+export interface RevokeParticipantMediaResponse {
+  classroomSessionId: string;
+  participantId: string;
+  admissionState: string;
+  connectionState: string;
+  revokedGrantCount: number;
+  revocationStatus: 'CONFIRMED' | 'UNRESOLVED';
+  rooms: ParticipantRoomRevocationOutcome[];
+  operation: BroadcastOperationSummary;
+  idempotentReplay: boolean;
+}

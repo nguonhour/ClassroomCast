@@ -87,6 +87,12 @@ export class ClassroomFixtures {
     await this.prisma.auditEvent.deleteMany({
       where: { classroomSession: { teacherId } },
     });
+    await this.prisma.mediaGrant.deleteMany({
+      where: { classroomSession: { teacherId } },
+    });
+    await this.prisma.classOperation.deleteMany({
+      where: { classroomSession: { teacherId } },
+    });
     await this.prisma.participant.deleteMany({
       where: { classroomSession: { teacherId } },
     });
