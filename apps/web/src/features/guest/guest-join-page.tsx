@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import {
@@ -10,6 +10,9 @@ import {
   StatusChip,
 } from '@/shared/ui';
 import {
+  activeGuestClass,
+  getAdmissionStatusApi,
+  rememberGuestClass,
   createJoinRequestKey,
   exchangeParticipantSessionApi,
   joinClassroomApi,
@@ -246,6 +249,54 @@ export function GuestJoinPage() {
       activationError: true,
     });
   }
+
+  const [resume, setResume] = useState<'checking' | 'failed' | 'form'>(() =>
+    activeGuestClass() ? 'checking' : 'form',
+  );
+  useEffect(() => {
+    if (resume !== 'checking') return;
+    const id = activeGuestClass();
+    let cancelled = false;
+    async function check() {
+      if (!id) return setResume('form');
+      const status = await getAdmissionStatusApi(id);
+      if (cancelled) return;
+      if (status.status === 'unavailable') return setResume('failed');
+      if (
+        status.status === 'ok' &&
+        status.data.admissionState === 'ADMITTED' &&
+        status.data.classState === 'OPEN'
+      ) {
+        void navigate('/join/' + encodeURIComponent(id) + '/class', {
+          replace: true,
+        });
+        return;
+      }
+      if (status.status !== 'ok' || status.data.admissionState !== 'PENDING')
+        rememberGuestClass(null);
+      setResume('form');
+    }
+    void check();
+    return () => {
+      cancelled = true;
+    };
+  }, [resume, navigate]);
+
+  if (resume !== 'form')
+    return (
+      <GuestShell>
+        {resume === 'checking' ? (
+          <p role="status">{en.guestWaiting.checkingStatus}</p>
+        ) : (
+          <>
+            <p role="alert">{en.guestJoin.unavailableTitle}</p>
+            <Button onClick={() => setResume('checking')}>
+              {en.common.tryAgain}
+            </Button>
+          </>
+        )}
+      </GuestShell>
+    );
 
   return (
     <GuestShell>

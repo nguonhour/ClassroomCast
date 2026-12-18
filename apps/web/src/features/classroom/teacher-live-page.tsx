@@ -1,3 +1,4 @@
+import type { ClassroomSharingState } from '@classroomcast/shared';
 import { ArrowLeft, Presentation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -30,6 +31,19 @@ export function TeacherLivePage() {
     decideParticipant,
     endClassroom,
   } = useClassrooms();
+
+  const [localShare, setLocalShare] = useState<{
+    id: string;
+    state: ClassroomSharingState;
+  }>();
+  const handleSharing = useCallback(
+    (state: ClassroomSharingState) => {
+      if (!id) return;
+      setLocalShare({ id, state });
+      setSharingState(id, state);
+    },
+    [id, setSharingState],
+  );
 
   const [endOpen, setEndOpen] = useState(false);
   const [retryingEnd, setRetryingEnd] = useState(false);
@@ -93,7 +107,11 @@ export function TeacherLivePage() {
     classroom.classroomState,
     classroom.mediaClosureUnresolved,
   );
-  const sharingStatus = getSharingStatusDisplay(classroom.sharingState);
+  const sharingState =
+    classroom.classroomState === 'OPEN' && localShare?.id === classroom.id
+      ? localShare.state
+      : classroom.sharingState;
+  const sharingStatus = getSharingStatusDisplay(sharingState);
   const networkStatus = getNetworkStatusDisplay(classroom.networkState);
 
   const admitted = classroom.participants
@@ -224,9 +242,7 @@ export function TeacherLivePage() {
               key={classroom.id}
               classroomId={classroom.id}
               hasHeroCta
-              onSharingStateChange={(next) =>
-                setSharingState(classroom.id, next)
-              }
+              onSharingStateChange={handleSharing}
             />
           )}
 
@@ -276,6 +292,7 @@ export function TeacherLivePage() {
                         const statusChip = getParticipantStatusDisplay(
                           student.admissionState,
                           student.connectionState,
+                          sharingState,
                         );
                         return (
                           <tr

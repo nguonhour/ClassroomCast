@@ -32,7 +32,7 @@ Prerequisite from the roadmap — Design baseline for selected work.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T11.39 | Assign primary owners | Choose one person responsible for delivering each task so the team knows whom to ask about progress. | M / Must | Planned | — |
+| T11.39 | Assign primary owners | Choose one person responsible for delivering each task so the team knows whom to ask about progress. | M / Must | Done | Nguonhour confirmed the assignments on 29 Nov 2026. All 126 Sprint 1 IDs appear once across the [member plans](../README.md), including the ten guest UI tasks assigned to [Sengkea](../sengkea/sprint-01.md). |
 
 ## Authentication database and API
 

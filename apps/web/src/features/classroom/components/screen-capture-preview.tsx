@@ -8,6 +8,7 @@ import { getSharingStatusDisplay } from '../status-helpers';
 
 import {
   createPublication,
+  previousTrack,
   AlreadySharing,
   SharingDenied,
 } from '../teacher-publication';
@@ -114,7 +115,9 @@ export function ScreenCapturePreview({
 }: ScreenCapturePreviewProps) {
   const [source, setSource] = useState<CaptureSourceOption>('screen');
   const [shareAudio, setShareAudio] = useState(true);
-  const [status, setStatus] = useState<LocalCaptureStatus>('idle');
+  const [status, setStatus] = useState<LocalCaptureStatus>(() =>
+    classroomId && previousTrack(classroomId) ? 'stopping' : 'idle',
+  );
   const [hasAudioTrack, setHasAudioTrack] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -156,6 +159,31 @@ export function ScreenCapturePreview({
       void publication.current?.stop().catch(() => {});
     };
   }, []);
+
+  const recovery = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    if (!classroomId || !previousTrack(classroomId)) return;
+    let cancelled = false;
+    recovery.current ??= createPublication(classroomId, () => {}).prepare();
+    void recovery.current.then(
+      () => {
+        if (!cancelled) updateStatus('stopped');
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          updateStatus(
+            error instanceof AlreadySharing
+              ? 'alreadySharing'
+              : error instanceof SharingDenied
+                ? 'sharingDenied'
+                : 'sharingFailed',
+          );
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [classroomId, updateStatus]);
 
   async function finish(next: LocalCaptureStatus) {
     const attempt = ++generation.current;
@@ -210,7 +238,17 @@ export function ScreenCapturePreview({
       void finish('stopped');
     };
     track.addEventListener('ended', ended);
-    endedCleanupRef.current = () => track.removeEventListener('ended', ended);
+    const warnBeforeReload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warnBeforeReload);
+    window.addEventListener('pagehide', ended);
+    endedCleanupRef.current = () => {
+      track.removeEventListener('ended', ended);
+      window.removeEventListener('beforeunload', warnBeforeReload);
+      window.removeEventListener('pagehide', ended);
+    };
     if (videoRef.current) videoRef.current.srcObject = stream;
     if (classroomId) {
       const active = createPublication(classroomId, () => {
@@ -301,7 +339,9 @@ export function ScreenCapturePreview({
             <p className="max-w-md px-6 text-center text-[15px] leading-6 text-stage-ink">
               {isPicking || status === 'stopping'
                 ? sharingDisplay.label
-                : copy.stageIdle}
+                : status === 'stopped'
+                  ? copy.stageRestart
+                  : copy.stageIdle}
             </p>
           )}
         </div>

@@ -199,6 +199,25 @@ export interface GuestJoinMetadata {
   classState: ClassState;
 }
 
+const ACTIVE_CLASS = 'classroomcast.guest.active';
+
+export function activeGuestClass(): string | null {
+  try {
+    return window.sessionStorage.getItem(ACTIVE_CLASS);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberGuestClass(id: string | null) {
+  try {
+    if (id) window.sessionStorage.setItem(ACTIVE_CLASS, id);
+    else window.sessionStorage.removeItem(ACTIVE_CLASS);
+  } catch {
+    // The admission cookie still works on the direct class URL.
+  }
+}
+
 const META_PREFIX = 'classroomcast.guest.meta.';
 
 /**
@@ -210,6 +229,7 @@ export function saveGuestJoinMetadata(
   classroomSessionId: string,
   meta: GuestJoinMetadata,
 ): void {
+  rememberGuestClass(classroomSessionId);
   try {
     window.sessionStorage.setItem(
       `${META_PREFIX}${classroomSessionId}`,

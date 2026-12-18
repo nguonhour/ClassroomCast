@@ -4,6 +4,8 @@
 
 **Review finding.** The repository supports a local teacher-to-guest workflow. A second physical viewer, trusted LAN access, recovery after interrupted media cleanup and formal acceptance still need evidence. The archive does not establish the actual closing date.
 
+**18 December follow-up.** Nguonhour confirmed T11.39 as **Done**. Each of the 126 IDs appears in one member plan, including the ten guest UI tasks under Sengkea. The table and row below preserve the 17 December audit. See the [current assignment record](nguonhour/sprint-01.md#L35).
+
 ## Scope and method
 
 The [roadmap](../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf), pages 9–20, lists 126 distinct IDs. Each ID links to an individual or [shared tracker](README.md) row. The criteria use that row’s practical description as a review check. They remain subject to team confirmation. The ten transferred guest interface tasks appear under Sengkea. Four shared rows also listed under Nguonhour count once. Preparation task T11.26 is a dependency outside this total.

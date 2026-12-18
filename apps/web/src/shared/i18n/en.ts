@@ -744,6 +744,8 @@ export const en = {
       retryStop: 'Retry stop',
       shared:
         'Your screen is shared with the class. Stop sharing before choosing another screen.',
+      stageRestart:
+        'To share again, click Share screen and choose a screen, window or tab.',
       stageIdle:
         'Not sharing yet. Click Share screen and choose a display, window or tab in your browser.',
       stageCancelled:

@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/shared/ui';
+import { rememberGuestClass } from './guest-api';
 import { watchGuestStream, type StreamState } from './guest-stream';
 
 const text = en.guestClass;
@@ -33,6 +34,7 @@ export function GuestPlayer({
   const [blocked, setBlocked] = useState(false);
 
   useEffect(() => {
+    rememberGuestClass(classroomId);
     const container = audio.current!;
     const onFull = () => setFull(document.fullscreenElement === stage.current);
     const onBlocked = () => {
@@ -178,7 +180,9 @@ export function GuestPlayer({
                   <Button variant="secondary">{text.stay}</Button>
                 </DialogClose>
                 <Button asChild>
-                  <Link to="/">{text.leave}</Link>
+                  <Link to="/" onClick={() => rememberGuestClass(null)}>
+                    {text.leave}
+                  </Link>
                 </Button>
               </DialogFooter>
             </DialogContent>
