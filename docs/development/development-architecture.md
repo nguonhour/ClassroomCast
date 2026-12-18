@@ -12,7 +12,7 @@ See the [API module map](backend-modular-monolith.md) for NestJS ownership, appl
 | LiveKit      | Docker                        | `ws://localhost:7880`       |
 | Redis        | Docker                        | `localhost:6380`            |
 
-The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home has a separate, optional [standalone test deployment](../../infrastructure/adguard/README.md); it is not part of the main development stack. Nginx and the future enforcement adapter are also not part of this initial runtime.
+The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home has a separate, optional [standalone test deployment](../../infrastructure/adguard/README.md); it is not part of the main development stack. The future enforcement adapter is also not part of this runtime. Nginx is optional: it starts only with the Compose profile `https`, for trusted HTTPS from other devices. See the [development HTTPS guide](development-https.md).
 
 ## Workspace setup
 
@@ -43,7 +43,7 @@ The browser sends API requests to `VITE_API_URL`; the API enables CORS for the c
 
 Unsafe browser requests must include the exact configured `WEB_ORIGIN`. The API rejects missing or untrusted `Origin` values and unsafe `Sec-Fetch-Site` values for staff, student-admission, and participant operations that change state or set authentication cookies. SameSite cookies are an additional control, not a substitute for origin checks. Development Swagger is trusted only at the API's own `http://localhost:<PORT>` origin; that exception is disabled in production. No non-browser client workflow is currently documented; direct API clients must supply the configured trusted `Origin`.
 
-The API explicitly disables Express proxy trust by default, so `X-Forwarded-For` is not accepted as a client address. If deployment adds a reverse proxy, configure trust only for the specific proxy addresses after validating that it overwrites forwarded headers; do not trust arbitrary forwarded values. Login throttling uses the socket-derived client IP and a keyed hash of a normalized username, including unknown usernames. Redis failure denies login with a service-unavailable response; the API does not bypass throttling.
+The API disables Express proxy trust by default (`TRUST_PROXY=false`), so `X-Forwarded-For` is not accepted as a client address. `TRUST_PROXY=loopback` accepts it only from a proxy on the same machine, such as the development Nginx, which overwrites the header. The API accepts no other values. If a deployment puts the proxy on another host, add trust only for that proxy's address after validating that it overwrites forwarded headers. Login and student-admission throttling use the resulting client IP; login throttling combines it with a keyed hash of a normalized username, including unknown usernames. Redis failure denies login with a service-unavailable response; the API does not bypass throttling.
 
 Ubuntu processes connect through published host ports (`localhost:5432`, `localhost:6380`, and `localhost:7880`). Containers on the default Compose bridge network resolve the service names `postgres`, `redis`, and `livekit` through Docker's internal DNS and use container ports `5432`, `6379`, and `7880`. The Redis host mapping is configurable; it does not change the Redis container port.
 
@@ -51,7 +51,9 @@ Ubuntu processes connect through published host ports (`localhost:5432`, `localh
 
 LiveKit advertises `LIVEKIT_NODE_IP`, which must be the Docker host's IPv4 address reachable by classroom devices, not a Docker bridge address. `use_external_ip: false` avoids relying on public STUN discovery for this LAN development setup. LiveKit multiplexes media on UDP 7882 to avoid reserving a large range of host ports. TCP 7881 is the ICE fallback and TCP 7880 is signaling. The Compose health check only tests the local HTTP signaling endpoint; it does not prove that media can traverse ICE.
 
-For multi-device tests, set `LIVEKIT_NODE_IP` to the host's LAN address and point browser `VITE_LIVEKIT_URL` to `ws://<host-lan-ip>:7880`. Configure the web/API URLs and CORS origin for that same address as well. Allow TCP 7880/7881 and UDP 7882 through the host and network firewalls from the trusted classroom subnet. Docker-published ports may be reachable beyond UFW's normal filtering; verify exposure on the actual host. The TCP database and Redis ports are bound to loopback only.
+For multi-device tests, follow the [development HTTPS guide](development-https.md). Browsers on other devices need HTTPS to keep the Secure session cookies and to offer screen capture. The plain-HTTP configuration below is enough only for testing LiveKit connectivity.
+
+To reach LiveKit directly, set `LIVEKIT_NODE_IP` to the host's LAN address and point browser `VITE_LIVEKIT_URL` to `ws://<host-lan-ip>:7880`. Configure the web/API URLs and CORS origin for that same address as well. Allow TCP 7880/7881 and UDP 7882 through the host and network firewalls from the trusted classroom subnet. Docker-published ports may be reachable beyond UFW's normal filtering; verify exposure on the actual host. The TCP database and Redis ports are bound to loopback only.
 
 ## Staff sessions and classroom recovery
 
@@ -67,8 +69,8 @@ The browser sends teacher screen video through LiveKit. The API authorizes publi
 
 ## Environment responsibilities
 
-- `apps/web/.env`: public browser configuration only (`VITE_API_URL` and `VITE_LIVEKIT_URL`). Vite exposes `VITE_` variables to browser code, so never put credentials here.
-- `apps/api/.env`: server-only database, Redis, and LiveKit credentials and runtime configuration, plus `JOIN_CODE_SECRET` (at least 32 characters; generate with `openssl rand -hex 32`), the key for the classroom join-code verifier stored in `ClassroomSession.joinCodeHash`. The API refuses to start without it, and changing it invalidates every active join code. `JOIN_CODE_VALIDITY_MINUTES` (1–1440, default 120) is the default period a join code works after it is issued or replaced; a teacher can choose another period for their class.
+- `apps/web/.env`: public browser configuration (`VITE_API_URL` and `VITE_LIVEKIT_URL`), plus the optional `DEV_PUBLIC_HOST`, which only the Vite configuration reads. Vite exposes `VITE_` variables to browser code, so never put credentials here.
+- `apps/api/.env`: server-only database, Redis, and LiveKit credentials and runtime configuration, plus `JOIN_CODE_SECRET` (at least 32 characters; generate with `openssl rand -hex 32`), the key for the classroom join-code verifier stored in `ClassroomSession.joinCodeHash`. The API refuses to start without it, and changing it invalidates every active join code. `JOIN_CODE_VALIDITY_MINUTES` (1–1440, default 120) is the default period a join code works after it is issued or replaced; a teacher can choose another period for their class. The optional `LIVEKIT_PUBLIC_URL` is the LiveKit address given to browsers when it differs from the API's own `LIVEKIT_URL`, and `TRUST_PROXY` is described under [service communication](#service-communication).
 - `infrastructure/docker/.env`: credentials and settings used to configure infrastructure containers.
 
 Copy each `.env.example` to `.env`. Real `.env` files are ignored by Git. Checked-in values are local-only examples and must be replaced with managed secrets and environment-specific URLs for production.
@@ -95,6 +97,8 @@ docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/do
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml logs -f livekit
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml down
 ```
+
+These commands leave out the optional Nginx container. Add `--profile https` before the subcommand to include it.
 
 `down` preserves the external database volume, and even `down -v` does not remove an external volume. Removing `docker_postgres_data` directly is destructive. Recreate a service after changing its Compose configuration or mounted settings, for example `docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml up -d --force-recreate livekit`. Pull a changed image before recreating it using the same options and `pull <service>`. This project uses prebuilt images and has no Dockerfile, so `--build` is not applicable.
 

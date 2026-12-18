@@ -44,6 +44,8 @@ Open <http://localhost:5173>. To stop the infrastructure without removing its da
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml down
 ```
 
+To test from phones or other laptops, follow the [development HTTPS guide](docs/development/development-https.md).
+
 See [development architecture](docs/development/development-architecture.md) for environment responsibilities, service communication, logs, diagnostics, and operational details.
 
 ## Run the Playwright staff-session test

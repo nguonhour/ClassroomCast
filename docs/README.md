@@ -20,7 +20,7 @@ The repository currently implements the development foundation and health checks
 For a new developer or contributor:
 
 1. Read the root [development quickstart](../README.md).
-2. Read [development architecture](development/development-architecture.md) for runtime boundaries and service communication. See the [Ubuntu media deployment guide](development/production-media.md) for the separate production stack.
+2. Read [development architecture](development/development-architecture.md) for runtime boundaries and service communication. Use the [development HTTPS guide](development/development-https.md) to test from phones and other laptops. See the [Ubuntu media deployment guide](development/production-media.md) for the separate production stack.
 3. Read the [project overview and scope](project/overview-and-scope.md).
 4. Review the [SRS index](requirements/software-requirements-specification.md), then the relevant [functional requirements](requirements/functional-requirements.md), [business rules](requirements/business-rules.md), roles, and use cases.
 5. Read the relevant proposed [system architecture](architecture/01-system-architecture.md), [workflow](architecture/02-system-workflows.md), and [database design](database/README.md).
@@ -36,7 +36,7 @@ Before changing a feature, consult its canonical document in `docs/` and update 
 - [Requirements](requirements/README.md) — requirement registers, roles, business rules, and use cases.
 - [Architecture](architecture/README.md) — proposed product system, workflows, APIs, security, infrastructure, and UI/UX.
 - [Database](database/README.md) — canonical conceptual and logical model, ERDs, and historical database review.
-- [Development](development/development-architecture.md) — implemented local/Docker development topology and developer operations.
+- [Development](development/development-architecture.md) — implemented local/Docker development topology and developer operations, with a separate [HTTPS guide](development/development-https.md) for LAN devices.
 - [Testing](testing/README.md) — planned test approach, cases, evaluation, and traceability; execution status must be evidenced separately.
 - [Project management](project-management/README.md) — planning, team responsibilities, decisions, and unresolved questions.
 - [Sources](sources/README.md) — supplied-source provenance and conflict records.
