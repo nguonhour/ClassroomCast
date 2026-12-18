@@ -57,6 +57,33 @@ services:
       retries: 5
       start_period: 10s
 
+  # Development HTTPS entry point. Starts only with `--profile https`.
+  # Host networking lets it reach Vite, the API and LiveKit on 127.0.0.1 and
+  # pass the real client address to the API.
+  nginx:
+    profiles: ['https']
+    image: nginx:1.30-alpine
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx/dev/classroomcast.dev.conf:/etc/nginx/conf.d/classroomcast.conf:ro
+      - ../nginx/dev/certs:/etc/classroomcast/dev-tls:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '--no-check-certificate',
+          '-q',
+          '-O',
+          '/dev/null',
+          'https://127.0.0.1/__nginx_health',
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres_data:
     external: true
