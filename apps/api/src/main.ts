@@ -3,12 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { trustProxySetting } from './common/http/trust-proxy';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   app.setGlobalPrefix('api');
-  app.set('trust proxy', false);
+  app.set('trust proxy', trustProxySetting(config.get<string>('TRUST_PROXY')));
   app.enableCors({
     credentials: true,
     origin: config.getOrThrow<string>('WEB_ORIGIN'),

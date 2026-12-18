@@ -87,7 +87,9 @@ export class LiveKitTokenService {
       );
     }
 
-    this.livekitUrl = livekitUrl;
+    // Browsers get the public URL when one is set (for example through the
+    // development Nginx). Server-side LiveKit calls keep using LIVEKIT_URL.
+    this.livekitUrl = config.get<string>('LIVEKIT_PUBLIC_URL') || livekitUrl;
     this.apiKey = apiKey;
     this.apiSecret = apiSecret;
     this.defaultPublishTtlSeconds = publishTtlSeconds;
