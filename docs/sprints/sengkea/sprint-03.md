@@ -1,10 +1,10 @@
 # Sprint 03 — Sengkea
 
-Teacher and administrator interface and UX
+Teacher, administrator and guest UI, frontend integration and UX
 
 **Planned window** · 28 December 2026–13 January 2027  
 **Team goal** · Demonstrate recovery, diagnostics and reporting in the integrated MVP.  
-**Assignments** · 28 individual and 8 shared. [Shared checklist](../README.md#shared-sprint-03)
+**Assignments** · 34 individual and 8 shared. [Shared checklist](../README.md#shared-sprint-03)
 
 ## Current position
 
@@ -16,8 +16,12 @@ Prerequisite from the roadmap — Admission and media controls.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
+| T20.01 | Detect guest disconnect | Detect when a guest loses the live connection and mark their connection state so recovery can begin. | M / Must | Planned | — |
 | T20.02 | Detect teacher disconnect | Detect the teacher losing connection and alert the classroom without automatically ending the class. | M / Must | Planned | — |
+| T20.11 | Create reconnecting screen | Show that the app is trying to reconnect and keep the user informed while it retries. | S / Must | Planned | — |
+| T20.12 | Create connection failure screen | Explain when reconnection has failed and show the available retry or rejoin action. | S / Must | Planned | — |
 | T20.13 | Create teacher warning | Warn the teacher about the lost connection and show which controls or media need attention. | S / Must | Planned | — |
+| T20.14 | Resynchronize REST state | Fetch current classroom state from the API after reconnecting so missed live events do not leave stale information. | M / Must | Planned | — |
 
 ## Diagnostics and recovery
 
@@ -40,6 +44,7 @@ Prerequisite from the roadmap — Basic safe closure; recovery.
 | --- | --- | --- | --- | --- | --- |
 | T20.47 | Create closing progress UI | Show which closure steps are complete and which are still running, including media and restoration. | S / Must | Planned | — |
 | T20.48 | Create unresolved closure warning | Warn the operator when a class cannot finish closing and show which check needs attention. | S / Must | Planned | — |
+| T20.49 | Create ended notification | Tell connected participants the class has ended once the backend confirms the terminal state. | S / Must | Planned | — |
 
 ## Search and reports
 
@@ -63,6 +68,7 @@ Prerequisite from the roadmap — Integrated MVP.
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | T21.16 | Improve teacher responsive layout | Adapt teacher controls and lists so they remain usable at narrower screen widths. | M / Must | Planned | — |
+| T21.17 | Improve guest mobile layout | Make join, status and viewing controls readable and usable on a guest’s phone. | M / Must | Planned | — |
 | T21.18 | Improve admin layout | Arrange administrator navigation, forms and lists so common tasks remain easy to reach. | M / Must | Planned | — |
 | T21.19 | Standardize loading states | Show a consistent waiting indicator while data or an action is pending. | M / Must | Planned | — |
 | T21.20 | Standardize empty states | Explain when a list has no entries and offer the relevant next action if one exists. | M / Must | Planned | — |
