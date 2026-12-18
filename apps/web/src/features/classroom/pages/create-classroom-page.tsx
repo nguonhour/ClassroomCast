@@ -12,7 +12,7 @@ import {
   Label,
   StatusChip,
 } from '@/shared/ui';
-import { useClassrooms } from './classroom-context';
+import { useClassrooms } from '../classroom-context';
 
 /**
  * UI04 · New class (TeacherCreate.dc.html) — T13.24, T13.25, T13.26, T13.27.

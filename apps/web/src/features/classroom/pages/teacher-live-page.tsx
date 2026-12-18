@@ -4,17 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
-import { useClassrooms } from './classroom-context';
-import { EndClassDialog } from './components/end-class-dialog';
-import { ScreenCapturePreview } from './components/screen-capture-preview';
-import { WaitingRoomPanel } from './components/waiting-room-panel';
+import { useClassrooms } from '../classroom-context';
+import { EndClassDialog } from '../components/end-class-dialog';
+import { ScreenCapturePreview } from '../components/screen-capture-preview';
+import { WaitingRoomPanel } from '../components/waiting-room-panel';
 import {
   formatTime24,
   getClassStatusDisplay,
   getNetworkStatusDisplay,
   getParticipantStatusDisplay,
   getSharingStatusDisplay,
-} from './status-helpers';
+} from '../status-helpers';
 
 /**
  * UI06 · Live classroom (TeacherLive.dc.html) — T13.63–T13.65, T13.72, T13.80, T13.87.

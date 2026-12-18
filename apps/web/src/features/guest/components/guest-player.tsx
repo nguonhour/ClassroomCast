@@ -11,8 +11,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/shared/ui';
-import { rememberGuestClass } from './guest-api';
-import { watchGuestStream, type StreamState } from './guest-stream';
+import { rememberGuestClass } from '../guest-api';
+import { watchGuestStream, type StreamState } from '../guest-stream';
 
 const text = en.guestClass;
 

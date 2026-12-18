@@ -3,16 +3,16 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
-import { useClassrooms } from './classroom-context';
-import { CancelClassroomDialog } from './components/cancel-classroom-dialog';
-import { EditClassroomDialog } from './components/edit-classroom-dialog';
-import { EndClassDialog } from './components/end-class-dialog';
-import { JoinCodePanel } from './components/join-code-panel';
+import { useClassrooms } from '../classroom-context';
+import { CancelClassroomDialog } from '../components/cancel-classroom-dialog';
+import { EditClassroomDialog } from '../components/edit-classroom-dialog';
+import { EndClassDialog } from '../components/end-class-dialog';
+import { JoinCodePanel } from '../components/join-code-panel';
 import {
   getClassStatusDisplay,
   getNetworkStatusDisplay,
   getSharingStatusDisplay,
-} from './status-helpers';
+} from '../status-helpers';
 
 /**
  * UI05 · Join info & start (TeacherReady.dc.html) + UI14 Closure summary

@@ -3,9 +3,12 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, StatusChip } from '@/shared/ui';
-import { useClassrooms } from './classroom-context';
-import { buildJoinUrl, buildShortJoinHost } from './components/join-code-panel';
-import { getClassStatusDisplay } from './status-helpers';
+import { useClassrooms } from '../classroom-context';
+import {
+  buildJoinUrl,
+  buildShortJoinHost,
+} from '../components/join-code-panel';
+import { getClassStatusDisplay } from '../status-helpers';
 
 /**
  * UI05b · Projector view (TeacherProjector.dc.html) — T13.31, T13.32.

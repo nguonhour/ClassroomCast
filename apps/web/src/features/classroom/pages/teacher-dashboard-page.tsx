@@ -12,9 +12,9 @@ import {
   StatusChip,
   type StatusTone,
 } from '@/shared/ui';
-import { useClassrooms } from './classroom-context';
-import { ClassroomCard } from './components/classroom-card';
-import { ClassroomList } from './components/classroom-list';
+import { useClassrooms } from '../classroom-context';
+import { ClassroomCard } from '../components/classroom-card';
+import { ClassroomList } from '../components/classroom-list';
 
 type ServiceKey = keyof HealthResponse['checks'];
 const SERVICE_KEYS: readonly ServiceKey[] = ['database', 'redis', 'livekit'];

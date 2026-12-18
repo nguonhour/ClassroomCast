@@ -163,108 +163,112 @@ export function AppShell({
         {en.common.skipToContent}
       </a>
 
-      <SilkBand />
+      <div className="sticky top-0 z-30">
+        <SilkBand />
 
-      {/* Responsive mobile top bar under 768px (Components.dc.html) */}
-      <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5 md:hidden">
-        <Link
-          className="flex min-h-[44px] items-center gap-2.5 text-ink no-underline"
-          onClick={closeMobileMenu}
-          to={homeTo}
-        >
-          <span
-            aria-hidden="true"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-indigo text-white"
+        {/* Responsive mobile top bar under 768px (Components.dc.html) */}
+        <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5 md:hidden">
+          <Link
+            className="flex min-h-[44px] items-center gap-2.5 text-ink no-underline"
+            onClick={closeMobileMenu}
+            to={homeTo}
           >
-            <Radio className="size-[18px]" strokeWidth={2} />
-          </span>
-          <span className="text-base font-bold text-ink">{en.brand.name}</span>
-        </Link>
+            <span
+              aria-hidden="true"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-indigo text-white"
+            >
+              <Radio className="size-[18px]" strokeWidth={2} />
+            </span>
+            <span className="text-base font-bold text-ink">
+              {en.brand.name}
+            </span>
+          </Link>
 
-        <Button
-          aria-controls="mobile-nav-drawer"
-          aria-expanded={mobileMenuOpen}
-          onClick={() => setMobileMenuOpen((open) => !open)}
-          size="sm"
-          variant="secondary"
-        >
-          {mobileMenuOpen ? (
-            <>
-              <X aria-hidden="true" className="size-4" strokeWidth={2} />
-              {en.common.closeMenu}
-            </>
-          ) : (
-            <>
-              <Menu aria-hidden="true" className="size-4" strokeWidth={2} />
-              {en.common.menu}
-            </>
-          )}
-        </Button>
-      </header>
+          <Button
+            aria-controls="mobile-nav-drawer"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            size="sm"
+            variant="secondary"
+          >
+            {mobileMenuOpen ? (
+              <>
+                <X aria-hidden="true" className="size-4" strokeWidth={2} />
+                {en.common.closeMenu}
+              </>
+            ) : (
+              <>
+                <Menu aria-hidden="true" className="size-4" strokeWidth={2} />
+                {en.common.menu}
+              </>
+            )}
+          </Button>
+        </header>
 
-      {mobileMenuOpen && (
-        <nav
-          aria-label={navLabel}
-          className="border-b border-line bg-surface px-4 py-3 md:hidden"
-          id="mobile-nav-drawer"
-        >
-          {renderNavLinks(closeMobileMenu)}
+        {mobileMenuOpen && (
+          <nav
+            aria-label={navLabel}
+            className="max-h-[calc(100dvh-70px)] overflow-y-auto border-b border-line bg-surface px-4 py-3 md:hidden"
+            id="mobile-nav-drawer"
+          >
+            {renderNavLinks(closeMobileMenu)}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sand pt-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-soft text-[13px] font-bold text-indigo"
-              >
-                {getInitials(displayUser.name)}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-ink">
-                  {displayUser.name}
-                </p>
-                <p className="truncate text-xs text-ink-3">
-                  {displayUser.roleLabel}
-                </p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sand pt-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-soft text-[13px] font-bold text-indigo"
+                >
+                  {getInitials(displayUser.name)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-ink">
+                    {displayUser.name}
+                  </p>
+                  <p className="truncate text-xs text-ink-3">
+                    {displayUser.roleLabel}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {switchPortalTo && (
+                  <Button asChild size="sm" variant="secondary">
+                    <Link onClick={closeMobileMenu} to={switchPortalTo}>
+                      {en.nav.switchPortal}
+                    </Link>
+                  </Button>
+                )}
+
+                {onSignOut && (
+                  <Button
+                    loading={signingOut}
+                    onClick={() => {
+                      closeMobileMenu();
+                      onSignOut();
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    {!signingOut && (
+                      <LogOut
+                        aria-hidden="true"
+                        className="size-4"
+                        strokeWidth={2}
+                      />
+                    )}
+                    {signingOut ? en.nav.signingOut : en.nav.signOut}
+                  </Button>
+                )}
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {switchPortalTo && (
-                <Button asChild size="sm" variant="secondary">
-                  <Link onClick={closeMobileMenu} to={switchPortalTo}>
-                    {en.nav.switchPortal}
-                  </Link>
-                </Button>
-              )}
-
-              {onSignOut && (
-                <Button
-                  loading={signingOut}
-                  onClick={() => {
-                    closeMobileMenu();
-                    onSignOut();
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  {!signingOut && (
-                    <LogOut
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                  )}
-                  {signingOut ? en.nav.signingOut : en.nav.signOut}
-                </Button>
-              )}
-            </div>
-          </div>
-        </nav>
-      )}
+          </nav>
+        )}
+      </div>
 
       <div className="flex min-w-0 flex-1">
         {/* Desktop 248px sidebar */}
-        <aside className="hidden w-[248px] shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
+        <aside className="hidden w-[248px] shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:sticky md:top-[6px] md:flex md:h-[calc(100vh-6px)] md:overflow-y-auto">
           <div className="px-3 pb-4">
             <Link
               className="flex items-center gap-2.5 text-ink no-underline"

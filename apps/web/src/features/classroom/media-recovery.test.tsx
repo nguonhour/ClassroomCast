@@ -10,7 +10,7 @@ import { staffApiFetch, apiFetch } from '@/shared/lib/api-client';
 import { getParticipantStatusDisplay } from './status-helpers';
 import { ScreenCapturePreview } from './components/screen-capture-preview';
 import { watchGuestStream } from '../guest/guest-stream';
-import { GuestPlayer } from '../guest/guest-player';
+import { GuestPlayer } from '../guest/components/guest-player';
 
 vi.mock('@/shared/lib/api-client', () => ({
   staffApiFetch: vi.fn(),

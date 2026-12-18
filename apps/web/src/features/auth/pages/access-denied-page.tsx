@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, SilkBand } from '@/shared/ui';
-import { useAuth } from './auth-context';
-import { getDefaultPortalPath, getStaffRoles } from './roles';
+import { useAuth } from '../auth-context';
+import { getDefaultPortalPath, getStaffRoles } from '../roles';
 
 export function AccessDeniedPage() {
   const { user, logout } = useAuth();

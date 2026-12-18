@@ -3,8 +3,8 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, SilkBand } from '@/shared/ui';
 import { SessionExpirationNotice } from './session-expiration-notice';
-import { useAuth } from './auth-context';
-import { hasAnyRole } from './roles';
+import { useAuth } from '../auth-context';
+import { hasAnyRole } from '../roles';
 
 export interface ProtectedRouteProps {
   /** When set, the signed-in user must hold at least one of these roles. */
