@@ -24,6 +24,8 @@ const PARTICIPANT_ID = '55555555-5555-4555-8555-555555555555';
 
 const LIVEKIT_ENV = {
   LIVEKIT_URL: 'ws://localhost:7880',
+  // Set here so a value in the developer's .env cannot leak in.
+  LIVEKIT_PUBLIC_URL: '',
   LIVEKIT_API_KEY: 'devkey',
   LIVEKIT_API_SECRET: 'replace-with-a-local-development-secret-32chars',
 };

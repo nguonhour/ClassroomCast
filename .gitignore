@@ -14,6 +14,9 @@ coverage/
 !.env.example
 !/infrastructure/docker/.env.production.example
 
+# Development TLS certificate and key (mkcert output). Never commit.
+/infrastructure/nginx/dev/certs/
+
 # Zip bundles of files already in the repo
 *.zip
 

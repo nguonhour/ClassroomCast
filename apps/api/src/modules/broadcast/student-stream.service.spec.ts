@@ -16,6 +16,8 @@ const BROADCAST_ID = '44444444-4444-4444-8444-444444444444';
 
 const LIVEKIT_ENV = {
   LIVEKIT_URL: 'ws://localhost:7880',
+  // Set here so a value in the developer's .env cannot leak in.
+  LIVEKIT_PUBLIC_URL: '',
   LIVEKIT_API_KEY: 'devkey',
   LIVEKIT_API_SECRET: 'replace-with-a-local-development-secret-32chars',
 };

@@ -15,6 +15,8 @@ const OTHER_TEACHER_ID = '33333333-3333-4333-8333-333333333333';
 
 const LIVEKIT_ENV = {
   LIVEKIT_URL: 'ws://localhost:7880',
+  // Set here so a value in the developer's .env cannot leak in.
+  LIVEKIT_PUBLIC_URL: '',
   LIVEKIT_API_KEY: 'devkey',
   LIVEKIT_API_SECRET: 'replace-with-a-local-development-secret-32chars',
 };

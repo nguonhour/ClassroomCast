@@ -180,6 +180,45 @@ describe('LiveKitTokenService', () => {
     });
   });
 
+  describe('browser-facing LiveKit URL', () => {
+    it('returns LIVEKIT_PUBLIC_URL in teacher and student grants when it is set', async () => {
+      const service = createService({
+        ...BASE_ENV,
+        LIVEKIT_PUBLIC_URL: 'wss://192.0.2.10/livekit',
+      });
+      const now = new Date('2026-12-08T08:00:00.000Z');
+
+      const teacher = await service.issueTeacherPublishToken({
+        roomName: 'classroom-abc',
+        participantIdentity: 'teacher:user-1',
+        participantName: 'Dev Teacher',
+        now,
+      });
+      const student = await service.issueStudentSubscribeToken({
+        roomName: 'classroom-abc',
+        participantIdentity: 'student:participant-1',
+        participantName: 'Student A',
+        now,
+      });
+
+      expect(teacher.livekitUrl).toBe('wss://192.0.2.10/livekit');
+      expect(student.livekitUrl).toBe('wss://192.0.2.10/livekit');
+    });
+
+    it('falls back to LIVEKIT_URL when LIVEKIT_PUBLIC_URL is empty', async () => {
+      const service = createService({ ...BASE_ENV, LIVEKIT_PUBLIC_URL: '' });
+
+      const issued = await service.issueStudentSubscribeToken({
+        roomName: 'classroom-abc',
+        participantIdentity: 'student:participant-1',
+        participantName: 'Student A',
+        now: new Date('2026-12-08T08:00:00.000Z'),
+      });
+
+      expect(issued.livekitUrl).toBe('ws://localhost:7880');
+    });
+  });
+
   describe('configuration', () => {
     it('throws when required LiveKit env variables are missing', () => {
       expect(() => createService({})).toThrow(/LIVEKIT_URL/);
