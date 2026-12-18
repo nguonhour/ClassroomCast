@@ -2,7 +2,14 @@
 
 **Status:** Maintained. Implemented for development only. Live test results are recorded in [section 6](#6-testing-and-verification); some checks are still pending.
 
-This guide makes ClassroomCast reachable over trusted HTTPS from laptops and phones on the same LAN. Plain `http://localhost:5173` development still works without it. Use HTTPS when a second device must sign in, join a class or watch a broadcast.
+Use this guide to open ClassroomCast on a phone or another laptop.
+
+| You want to                               | Run            | Open                    | Setup needed                                   |
+| ----------------------------------------- | -------------- | ----------------------- | ---------------------------------------------- |
+| Work on this computer only                | `pnpm dev`     | `http://localhost:5173` | [Quickstart](../../README.md) only             |
+| Test from a phone or another computer too | `pnpm dev:lan` | The address it prints   | [One-time setup](#3-set-up-this-computer-once) |
+
+`pnpm dev:lan` finds this computer's current LAN address and uses it for that run only. It does not edit `.env` files, so nothing needs undoing when you change networks or go back to `pnpm dev`.
 
 HTTPS is needed because the staff and student cookies are always `Secure`, and browsers offer screen capture only in a secure context. Browsers make an exception for `localhost`, but not for a LAN address.
 
@@ -13,7 +20,7 @@ The production certificate and trust strategy is **not** decided here. See [sect
 ```mermaid
 flowchart LR
   DEVICES["Team laptops and phones"]
-  subgraph HOST["Development server, reserved LAN IPv4"]
+  subgraph HOST["Development server, current LAN IPv4"]
     NGINX["Nginx container<br/>host network, TCP 443<br/>TLS ends here"]
     VITE["Vite<br/>127.0.0.1:5173"]
     API["NestJS API<br/>127.0.0.1:4000"]
@@ -79,6 +86,7 @@ sequenceDiagram
 - **Separate development and production site files.** Production sends `/` to LiveKit and reads its certificate from `/etc/classroomcast/tls`. Development sends `/` to Vite. Both reuse `nginx.conf`, which holds the WebSocket upgrade map and turns access logs off because LiveKit URLs can contain tokens.
 - **A Compose profile named `https`.** Nginx cannot start without a certificate, and most development does not need it. Without `--profile https`, Compose starts the same services as before.
 - **Host networking.** Nginx can reach Vite and the API on `127.0.0.1`, and it sees each client's real address. This setup is for a Linux server; Docker Desktop on macOS and Windows handles host networking differently and has not been tested.
+- **One command instead of edited files.** The LAN address appears in several settings. [dev-lan.mjs](../../scripts/dev-lan.mjs) derives them all from one detected address and passes them as environment variables, which take priority over `.env` files.
 - **No redirect from HTTP.** Nginx does not listen on port 80, so always type `https://`.
 - **Signaling through Nginx, media direct.** Signaling is a WebSocket, which Nginx can proxy. Media is WebRTC traffic sent to the address in `LIVEKIT_NODE_IP`. A working signaling connection therefore does not prove that media works.
 
@@ -99,33 +107,32 @@ Nginx overwrites `X-Forwarded-For` with the address it sees. With `TRUST_PROXY=l
 
 The default is `false`, which ignores the header. The API accepts no other values.
 
-## 3. Set up the server
+## 3. Set up this computer (once)
 
-Complete the [development quickstart](../../README.md#development-quickstart) first. You also need a Linux server with TCP 443 free, and a LAN address reserved for it in the router.
+Complete the [development quickstart](../../README.md#development-quickstart) first. LAN mode needs Linux and a free TCP port 443. It has not been tested on macOS or Windows.
 
-In this guide, `<LAN_IP>` is that reserved address. Find the current one with `ip -4 addr`, and choose the Wi-Fi or Ethernet interface, not a Docker one. Run all commands from the repository root.
+1. **Install mkcert.** On Ubuntu or Debian:
 
-### Install mkcert and create the CA
+   ```sh
+   sudo apt install mkcert libnss3-tools
+   ```
 
-On Ubuntu or Debian:
+2. **Create a development certificate authority (CA).** This changes what this computer trusts, so `pnpm dev:lan` never does it for you. Restart open browsers afterwards.
 
-```sh
-sudo apt install mkcert libnss3-tools
-mkcert -install
-```
+   ```sh
+   mkcert -install
+   ```
 
-`mkcert -install` creates a development certificate authority (CA) and trusts it on this machine. Restart open browsers afterwards.
+3. **Allow three ports in the firewall**, if one is active: TCP 443, TCP 7881 and UDP 7882. With UFW, limit them to your Wi-Fi interface (find its name with `ip -br addr`):
 
-### Generate the certificate
+   ```sh
+   sudo ufw allow in on <interface> to any port 443,7881 proto tcp
+   sudo ufw allow in on <interface> to any port 7882 proto udp
+   ```
 
-```sh
-mkdir -p infrastructure/nginx/dev/certs
-mkcert -cert-file infrastructure/nginx/dev/certs/dev-cert.pem \
-  -key-file infrastructure/nginx/dev/certs/dev-key.pem \
-  <LAN_IP> localhost 127.0.0.1 ::1
-```
+   A rule for an interface keeps working when the address changes. A rule for one subnet, such as `192.168.1.0/24`, does not. Read [section 7](#7-security-limitations-and-future-hardening) before using a public network.
 
-Keep these file names: the Nginx configuration expects them.
+4. **Trust the CA on each phone or laptop** you test with. See [section 4](#4-trust-the-development-ca-on-each-device).
 
 ### Protect the private keys
 
@@ -133,52 +140,9 @@ Keep these file names: the Nginx configuration expects them.
 | ------------------------------------------- | -------------------------------- | ------------------------------------------ |
 | `rootCA.pem` in the `mkcert -CAROOT` folder | The public CA certificate        | Copy it to test devices                    |
 | `rootCA-key.pem` in the same folder         | The CA private key               | **Never copy, share, upload or commit it** |
-| `infrastructure/nginx/dev/certs/`           | The server's certificate and key | Ignored by Git; keep it on the server      |
+| `infrastructure/nginx/dev/certs/`           | The server's certificate and key | Ignored by Git; keep it on this computer   |
 
 Anyone with `rootCA-key.pem` can impersonate any website to every device that trusts this CA. Do not start a file server in the `mkcert -CAROOT` folder, because it would offer the key as well.
-
-### Set the environment variables
-
-Change only these variables, and keep everything else in each file.
-
-| File                         | Variable             | Value                    |
-| ---------------------------- | -------------------- | ------------------------ |
-| `apps/web/.env`              | `VITE_API_URL`       | `/api`                   |
-| `apps/web/.env`              | `VITE_LIVEKIT_URL`   | `wss://<LAN_IP>/livekit` |
-| `apps/web/.env`              | `DEV_PUBLIC_HOST`    | `<LAN_IP>`               |
-| `apps/api/.env`              | `WEB_ORIGIN`         | `https://<LAN_IP>`       |
-| `apps/api/.env`              | `LIVEKIT_URL`        | `ws://localhost:7880`    |
-| `apps/api/.env`              | `LIVEKIT_PUBLIC_URL` | `wss://<LAN_IP>/livekit` |
-| `apps/api/.env`              | `TRUST_PROXY`        | `loopback`               |
-| `infrastructure/docker/.env` | `LIVEKIT_NODE_IP`    | `<LAN_IP>`               |
-
-- `VITE_API_URL` needs its leading slash.
-- `VITE_LIVEKIT_URL` is only shown on the status page. Broadcasts use `LIVEKIT_PUBLIC_URL`.
-- `WEB_ORIGIN` has no port, path or trailing slash. The API compares it exactly with the browser's origin.
-- `DEV_PUBLIC_HOST` is read by the Vite configuration only and is not sent to the browser.
-
-### Start the services
-
-```sh
-docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml --profile https up -d
-pnpm dev
-```
-
-Restart `pnpm dev` after any change to `apps/web/.env` or `apps/api/.env`.
-
-Other devices must be able to reach TCP 443, TCP 7881 and UDP 7882 on the server. If a host firewall is active, allow them from the LAN only. Read [section 7](#7-security-limitations-and-future-hardening) before relying on firewall rules.
-
-Open **`https://<LAN_IP>`** on every device, including the server. It is the only address that works in this mode: at any other address, sign-in and Socket.IO are refused because the origin does not match `WEB_ORIGIN`.
-
-### If the server's address changes
-
-Update every `<LAN_IP>` value in the table above and generate the certificate again. Then recreate the affected containers and restart `pnpm dev`:
-
-```sh
-docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml --profile https up -d --force-recreate nginx livekit
-```
-
-Devices that already trust the CA do not need to install it again.
 
 ## 4. Trust the development CA on each device
 
@@ -235,34 +199,49 @@ sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keyc
 
 Remove it from personal devices when testing ends. On the server, `mkcert -uninstall` removes it from the local trust stores but does not delete the key files.
 
-## 5. Return to plain HTTP development
+## 5. Run in LAN mode
 
-1. Stop `pnpm dev`, then stop Nginx:
+Stop `pnpm dev` if it is running, then:
 
-   ```sh
-   docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml --profile https stop nginx
-   ```
+```sh
+pnpm dev:lan
+```
 
-2. Restore these values:
+Open the printed address on every device, including this computer. Other addresses, such as `localhost`, cannot sign in while LAN mode is running.
 
-   | File            | Variable             | Value                       |
-   | --------------- | -------------------- | --------------------------- |
-   | `apps/web/.env` | `VITE_API_URL`       | `http://localhost:4000/api` |
-   | `apps/web/.env` | `VITE_LIVEKIT_URL`   | `ws://localhost:7880`       |
-   | `apps/web/.env` | `DEV_PUBLIC_HOST`    | Remove the line             |
-   | `apps/api/.env` | `WEB_ORIGIN`         | `http://localhost:5173`     |
-   | `apps/api/.env` | `LIVEKIT_PUBLIC_URL` | Remove the line             |
-   | `apps/api/.env` | `TRUST_PROXY`        | `false`                     |
+| Option           | Use it when                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `--renew-cert`   | The command says the certificate does not cover this address                               |
+| `--ip <address>` | Several networks are connected, such as Wi-Fi and Ethernet. Choose the one your phone uses |
 
-3. Run `pnpm dev` and open `http://localhost:5173` on the server.
+The command:
 
-A plain `docker compose … down` does not stop Nginx. Add `--profile https` to include it.
+1. Finds the LAN address, ignoring Docker, virtual machines and VPNs. If it finds several, it stops and lists them.
+2. Checks Docker, the `.env` files, the ports and the certificate.
+3. Starts the Docker services and recreates LiveKit if its address changed.
+4. Starts the web app and API with the values for this address.
+5. Waits until every part answers over HTTPS, then prints the address.
+
+Press Ctrl+C to stop. It then returns LiveKit to the address in `infrastructure/docker/.env`, so that `pnpm dev` works, and stops Nginx. If the terminal was closed abruptly, do this yourself:
+
+```sh
+docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml --profile https stop nginx
+docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml up -d
+```
+
+### When the laptop changes networks
+
+1. Press Ctrl+C, connect to the new network and run `pnpm dev:lan` again. This ends any live broadcast.
+2. The first time on a network, it asks you to add `--renew-cert`. The new certificate keeps the old addresses, so returning to an earlier network needs nothing.
+3. Open the new address on each device. Devices that already trust the CA do not need it again.
+
+Some public networks stop devices from reaching each other. No setting on this computer fixes that. Use a phone hotspot or your own router instead.
 
 ## 6. Testing and verification
 
 ### Results
 
-Manual test by the team on one LAN, December 2026. Device models, operating systems and browser versions were not recorded.
+Manual test by the team on one LAN, December 2026. Device models, operating systems and browser versions were not recorded. These results came before `pnpm dev:lan`, with the same Nginx, API and LiveKit setup.
 
 | Check                                                         | Status      |
 | ------------------------------------------------------------- | ----------- |
@@ -281,6 +260,16 @@ Manual test by the team on one LAN, December 2026. Device models, operating syst
 | Media is confirmed to use the LiveKit media port, not Nginx   | **Pending** |
 | Two phones at the same time                                   | **Pending** |
 | Rate limits record each phone's own address in the live setup | **Pending** |
+
+Tests of the two commands on one Linux laptop, 18 December 2026. They used a copy of the project on other ports, with headless Chromium on the same laptop, not a phone.
+
+| Check                                                                               | Status      |
+| ----------------------------------------------------------------------------------- | ----------- |
+| `pnpm dev` plays a shared screen with LiveKit at `127.0.0.1`                        | Verified    |
+| `pnpm dev:lan` passes sign-in, Secure cookies, HMR, Socket.IO and LiveKit signaling | Verified    |
+| `pnpm dev:lan` plays a shared screen; LiveKit logged UDP on its own media port      | Verified    |
+| The same checks pass after moving to a second address, with no `.env` change        | Verified    |
+| `pnpm dev:lan` with a phone, and on a second real network                           | **Pending** |
 
 Automated tests cover `TRUST_PROXY`, the separate allowance for each forwarded address, and the `LIVEKIT_PUBLIC_URL` fallback. They do not replace the pending live checks.
 
@@ -335,18 +324,17 @@ Record the date, devices and browser versions, then update the results table.
 
 ### Troubleshooting
 
-| Symptom                                            | Likely cause and fix                                                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The address times out                              | The server's address changed, TCP 443 is blocked, or the Wi-Fi isolates clients. Compare `ip -4 addr` with `<LAN_IP>`.                            |
-| A certificate warning                              | The device does not trust the CA, or the certificate does not list this address. On iOS, check the full-trust switch.                             |
-| 502 Bad Gateway on `/` or `/api/`                  | Vite or the API is not running. Start `pnpm dev`.                                                                                                 |
-| The Nginx container keeps restarting               | The certificate files are missing, or another program uses TCP 443. Check the `nginx` logs and `sudo ss -ltnp 'sport = :443'`.                    |
-| "Blocked request. This host is not allowed"        | `DEV_PUBLIC_HOST` does not match a host name used in the address. Restart `pnpm dev` after changing it.                                           |
-| Sign-in returns 403, or Socket.IO is refused       | `WEB_ORIGIN` differs from the address in the browser, or the API was not restarted.                                                               |
-| "Cookie has been rejected" in the Console          | The page or API was opened over `http://`.                                                                                                        |
-| API requests go to a path such as `/teacher/api/…` | `VITE_API_URL` is missing its leading slash.                                                                                                      |
-| Signaling returns 101 but there is no video        | Media is blocked. Check that `LIVEKIT_NODE_IP` is the current address, that UDP 7882 and TCP 7881 are reachable, and that Wi-Fi isolation is off. |
-| The page loads but hot reload does not work        | `DEV_PUBLIC_HOST` is not set, or Vite was not restarted.                                                                                          |
+`pnpm dev:lan` explains the problems it can detect on this computer. For the rest:
+
+| Symptom                                       | Likely cause and fix                                                                                                                                                                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The phone times out                           | It is on another network, the firewall blocks TCP 443, or the Wi-Fi isolates devices. Check the firewall rules, then try a hotspot.                                                                                                         |
+| A certificate warning on the phone            | The phone does not trust the CA. On iOS, check the full-trust switch in [section 4](#ios-and-ipados).                                                                                                                                       |
+| The page loads but there is no video          | Media is blocked. Allow UDP 7882 and TCP 7881. If the address changed while LAN mode was running, restart it.                                                                                                                               |
+| Sign-in returns 403, or Socket.IO is refused  | The address in the browser is not the one that was printed.                                                                                                                                                                                 |
+| 502 Bad Gateway                               | The web app or API stopped. Look for an error in the terminal.                                                                                                                                                                              |
+| "Cookie has been rejected" in the Console     | The page was opened over `http://` from another device. Use `pnpm dev:lan`.                                                                                                                                                                 |
+| `pnpm dev` signs in with 403, or has no video | `.env` still holds LAN values from an older setup. Set `WEB_ORIGIN`, `TRUST_PROXY`, `VITE_LIVEKIT_URL` and `LIVEKIT_NODE_IP` as in each `.env.example`, remove `LIVEKIT_PUBLIC_URL`, run `docker compose … up -d`, then restart `pnpm dev`. |
 
 ## 7. Security limitations and future hardening
 
@@ -366,7 +354,7 @@ Record the date, devices and browser versions, then update the results table.
 - **Restricting direct access is a separate hardening task.** It could bind Vite, the API and LiveKit signaling to loopback. This setup leaves them open so that existing development workflows keep working.
 - **The LiveKit media ports must stay reachable.** Closing them stops video and audio.
 - **The development CA is not for production.** Installing a private CA on students' own devices is not practical, and it gives whoever holds the CA key power over those devices.
-- **Address changes break this setup.** A new DHCP address no longer matches the certificate, `WEB_ORIGIN` or `LIVEKIT_NODE_IP`. Reserve the address in the router.
+- **A network change interrupts LAN mode.** A running session keeps the old address. Follow [the steps for changing networks](#when-the-laptop-changes-networks).
 - **The Vite development server exposes source code** to anyone who can reach it. Use a trusted LAN only.
 
 ### Still undecided

@@ -9,4 +9,4 @@ Nginx is the project's reverse proxy (decision [D31](../../docs/project-manageme
 | `dev/classroomcast.dev.conf` | Development, Compose profile `https` | HTTPS for the web app, API and LiveKit signaling on one address. See the [development HTTPS guide](../../docs/development/development-https.md).      |
 | `dev/certs/`                 | Development                          | Locally generated certificate and key. Ignored by Git; never commit them.                                                                             |
 
-Development runs without Nginx unless the `https` profile is used.
+`pnpm dev` runs without Nginx. `pnpm dev:lan` starts it.
