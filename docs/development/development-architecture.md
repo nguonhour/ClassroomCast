@@ -12,7 +12,7 @@ See the [API module map](backend-modular-monolith.md) for NestJS ownership, appl
 | LiveKit      | Docker                        | `ws://localhost:7880`       |
 | Redis        | Docker                        | `localhost:6380`            |
 
-The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home has a separate, optional [standalone test deployment](../../infrastructure/adguard/README.md); it is not part of the main development stack. The future enforcement adapter is also not part of this runtime. Nginx is optional: `pnpm dev:lan` starts it for trusted HTTPS from other devices. See the [development HTTPS guide](development-https.md).
+The web and API are not containerized. This keeps edit/reload cycles local while the stateful and supporting infrastructure runs in Docker. AdGuard Home has a separate, optional [standalone test deployment](../../infrastructure/adguard/README.md); it is not part of the main development stack. The future enforcement adapter is also not part of this runtime. For trusted, portless HTTPS from other devices, `pnpm dev:lan` starts the bridge-network Nginx profile on host port 443; Nginx forwards to Vite on port 5173, and Vite proxies API and LiveKit signaling requests. See the [development HTTPS guide](development-https.md).
 
 ## Workspace setup
 
@@ -26,12 +26,14 @@ The [MVP API design](../plan-in-decade/ClassroomCast_API_Design_and_Contracts.pd
 
 ```mermaid
 flowchart LR
-  WEB["React/Vite on Ubuntu"] -->|"/api to localhost:4000"| API["NestJS on Ubuntu"]
+  CLIENT["Classroom devices on LAN"] -->|"HTTPS 443"| NGINX["Nginx bridge container"]
+  NGINX -->|"HTTP 5173 via host.docker.internal"| WEB["React/Vite on developer machine"]
+  WEB -->|"/api"| API["NestJS on developer machine:4000"]
+  WEB -->|"/livekit"| LK
   API -->|"published host port 5432"| PG
   API -->|"published host port 6380"| REDIS
-  API -->|"published host port 7880"| LK
-  CLIENT["Classroom devices on LAN"] -->|"TCP 7880 signaling; TCP 7881 fallback"| LK
-  CLIENT -->|"UDP 7882 media"| LK
+  API -->|"localhost:7880"| LK
+  CLIENT <-->|"TCP 7881 fallback; UDP 7882 media"| LK
   subgraph DOCKER["Default Compose bridge; DNS names"]
     PG["PostgreSQL: postgres:5432"]
     REDIS["Redis: redis:6379"]
@@ -39,13 +41,13 @@ flowchart LR
   end
 ```
 
-The browser sends API requests to `VITE_API_URL`, which is `/api` on the same address as the web app. In local mode, Vite passes `/api` to the API on port 4000, including the Socket.IO WebSocket. In LAN mode, Nginx does. The API also enables CORS for the configured web origin. The API connects to PostgreSQL using `DATABASE_URL`, to Redis using `REDIS_HOST` and `REDIS_PORT`, and checks the LiveKit HTTP endpoint derived from `LIVEKIT_URL`.
+The browser sends API requests to `VITE_API_URL`, which is `/api` on the same address as the web app. Vite passes `/api` to the API on port 4000, including the Socket.IO WebSocket. In LAN mode, Nginx terminates HTTPS and forwards requests to Vite; Vite proxies `/livekit` signaling to LiveKit. A per-run token authenticates Nginx's forwarded-client headers at Vite, which strips the token before proxying to the API or LiveKit. The API enables CORS for the configured web origin. It connects to PostgreSQL using `DATABASE_URL`, to Redis using `REDIS_HOST` and `REDIS_PORT`, and checks the LiveKit HTTP endpoint derived from `LIVEKIT_URL`.
 
 Unsafe browser requests must include the exact configured `WEB_ORIGIN`. The API rejects missing or untrusted `Origin` values and unsafe `Sec-Fetch-Site` values for staff, student-admission, and participant operations that change state or set authentication cookies. SameSite cookies are an additional control, not a substitute for origin checks. Development Swagger is trusted only at the API's own `http://localhost:<PORT>` origin; that exception is disabled in production. No non-browser client workflow is currently documented; direct API clients must supply the configured trusted `Origin`.
 
-The API disables Express proxy trust by default (`TRUST_PROXY=false`), so `X-Forwarded-For` is not accepted as a client address. `TRUST_PROXY=loopback` accepts it only from a proxy on the same machine, such as the development Nginx, which overwrites the header. The API accepts no other values. If a deployment puts the proxy on another host, add trust only for that proxy's address after validating that it overwrites forwarded headers. Login and student-admission throttling use the resulting client IP; login throttling combines it with a keyed hash of a normalized username, including unknown usernames. Redis failure denies login with a service-unavailable response; the API does not bypass throttling.
+The API disables Express proxy trust by default (`TRUST_PROXY=false`), so `X-Forwarded-For` is not accepted as a client address. `TRUST_PROXY=loopback` accepts it only from a proxy on the same machine, such as Vite in LAN mode, which overwrites the header. The API accepts no other values. In LAN mode Vite accepts the Nginx-supplied address only when the per-run proxy token matches, then overwrites forwarded headers before proxying to the API. If Docker Desktop rewrites the original device address, rate limits may see the Docker gateway instead; verify from a phone before relying on per-client throttling. If a deployment puts the proxy on another host, add trust only for that proxy's address after validating that it overwrites forwarded headers. Login and student-admission throttling use the resulting client IP; login throttling combines it with a keyed hash of a normalized username, including unknown usernames. Redis failure denies login with a service-unavailable response; the API does not bypass throttling.
 
-Ubuntu processes connect through published host ports (`localhost:5432`, `localhost:6380`, and `localhost:7880`). Containers on the default Compose bridge network resolve the service names `postgres`, `redis`, and `livekit` through Docker's internal DNS and use container ports `5432`, `6379`, and `7880`. The Redis host mapping is configurable; it does not change the Redis container port.
+Host processes connect through published host ports (`localhost:5432`, `localhost:6380`, and `localhost:7880`). Containers on the default Compose bridge network resolve the service names `postgres`, `redis`, and `livekit` through Docker's internal DNS and use container ports `5432`, `6379`, and `7880`. The Redis host mapping is configurable; it does not change the Redis container port.
 
 ## LiveKit LAN media
 
@@ -67,7 +69,7 @@ The browser sends teacher screen video through LiveKit. The API authorizes publi
 
 ## Environment responsibilities
 
-- `apps/web/.env`: public browser configuration (`VITE_API_URL` and `VITE_LIVEKIT_URL`), which apply to every run. `pnpm dev:lan` also passes `DEV_PUBLIC_HOST` to the Vite configuration. Vite ignores that variable in `.env`, so LAN settings cannot affect `pnpm dev`. Vite exposes `VITE_` variables to browser code, so never put credentials here.
+- `apps/web/.env`: public browser configuration (`VITE_API_URL` and `VITE_LIVEKIT_URL`), which apply to every run. `pnpm dev:lan` passes `DEV_PUBLIC_HOST` and a per-run proxy token to Vite; Nginx mounts the generated TLS certificate. Vite ignores those LAN settings in `.env`, so they cannot affect `pnpm dev`. Vite exposes `VITE_` variables to browser code, so never put credentials here.
 - `apps/api/.env`: server-only database, Redis, and LiveKit credentials and runtime configuration, plus `JOIN_CODE_SECRET` (at least 32 characters; generate with `openssl rand -hex 32`), the key for the classroom join-code verifier stored in `ClassroomSession.joinCodeHash`. The API refuses to start without it, and changing it invalidates every active join code. `JOIN_CODE_VALIDITY_MINUTES` (1–1440, default 120) is the default period a join code works after it is issued or replaced; a teacher can choose another period for their class. The optional `LIVEKIT_PUBLIC_URL` is the LiveKit address given to browsers when it differs from the API's own `LIVEKIT_URL`, and `TRUST_PROXY` is described under [service communication](#service-communication).
 - `infrastructure/docker/.env`: credentials and settings used to configure infrastructure containers.
 
@@ -96,7 +98,7 @@ docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/do
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml down
 ```
 
-These commands leave out the optional Nginx container. Add `--profile https` before the subcommand to include it.
+These commands leave the LAN Nginx profile stopped. `pnpm dev:lan` starts the `nginx` service itself with per-run proxy settings; do not start it separately.
 
 `down` preserves the external database volume, and even `down -v` does not remove an external volume. Removing `docker_postgres_data` directly is destructive. Recreate a service after changing its Compose configuration or mounted settings, for example `docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml up -d --force-recreate livekit`. Pull a changed image before recreating it using the same options and `pull <service>`. This project uses prebuilt images and has no Dockerfile, so `--build` is not applicable.
 

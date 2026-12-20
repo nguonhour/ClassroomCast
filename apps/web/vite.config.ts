@@ -1,26 +1,68 @@
+import type { ClientRequest, IncomingMessage } from 'node:http';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type ServerOptions } from 'vite';
+import { defineConfig, type ProxyOptions, type ServerOptions } from 'vite';
 
 // Only `pnpm dev:lan` sets DEV_PUBLIC_HOST, for that run. It is read from the
 // process and not from .env files, so LAN settings cannot leak into `pnpm dev`.
 const publicHost = process.env.DEV_PUBLIC_HOST?.trim();
+const proxyToken = process.env.DEV_PROXY_TOKEN;
 
-// LAN mode: browsers reach Vite through the development Nginx
-// (https://<host>, port 443). Nginx routes /api/ to the API.
-const lanServer: ServerOptions = {
-  // Vite accepts IP addresses already; a host name must be listed.
-  allowedHosts: publicHost ? [publicHost] : [],
-  // The HMR WebSocket goes through Nginx on 443, not straight to 5173.
-  hmr: { clientPort: 443 },
+if (publicHost && !proxyToken) {
+  throw new Error('LAN mode requires DEV_PROXY_TOKEN from pnpm dev:lan.');
+}
+
+const configureLanProxy: NonNullable<ProxyOptions['configure']> = (proxy) => {
+  const forwardClientAddress = (
+    proxyReq: ClientRequest,
+    request: IncomingMessage,
+  ) => {
+    const forwardedAddress = request.headers['x-forwarded-for'];
+    const trustedProxyRequest =
+      proxyToken !== undefined &&
+      request.headers['x-classroomcast-dev-proxy'] === proxyToken &&
+      typeof forwardedAddress === 'string';
+    proxyReq.removeHeader('X-ClassroomCast-Dev-Proxy');
+    const clientAddress = trustedProxyRequest
+      ? forwardedAddress
+      : request.socket.remoteAddress;
+    if (!clientAddress) return;
+    proxyReq.setHeader('X-Forwarded-For', clientAddress);
+    proxyReq.setHeader(
+      'X-Forwarded-Proto',
+      trustedProxyRequest ? 'https' : 'http',
+    );
+  };
+  proxy.on('proxyReq', forwardClientAddress);
+  proxy.on('proxyReqWs', forwardClientAddress);
 };
 
-// Local mode: Vite passes /api to the API, including the Socket.IO WebSocket.
-// Not used in LAN mode, where the API trusts X-Forwarded-For from loopback and
-// Vite would pass on a value that the client made up.
 const localServer: ServerOptions = {
   proxy: { '/api': { target: 'http://127.0.0.1:4000', ws: true } },
+};
+
+// LAN TLS terminates at the bridge-network Nginx container. Vite accepts
+// forwarded client addresses only from that per-run authenticated proxy.
+const lanServer: ServerOptions = {
+  host: '0.0.0.0',
+  allowedHosts: publicHost ? [publicHost] : [],
+  hmr: publicHost
+    ? { host: publicHost, protocol: 'wss', clientPort: 443 }
+    : undefined,
+  proxy: {
+    '/api': {
+      target: 'http://127.0.0.1:4000',
+      ws: true,
+      configure: configureLanProxy,
+    },
+    '/livekit': {
+      target: 'http://127.0.0.1:7880',
+      ws: true,
+      rewrite: (path) => path.replace(/^\/livekit/, '') || '/',
+      configure: configureLanProxy,
+    },
+  },
 };
 
 export default defineConfig({

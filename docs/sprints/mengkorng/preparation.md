@@ -39,7 +39,7 @@ Prerequisite from the roadmap — Repository bootstrap.
 | T11.23 | Configure database container with Sengleang | Agree on PostgreSQL settings with Sengleang and confirm the API can reach the container. | S / Must | Implemented | [ccf391d](https://github.com/nguonhour/ClassroomCast/commit/ccf391d) |
 | T11.24 | Configure Caddy | Configure the local HTTPS entry point to forward requests to the right application or service. | S / Must | Planned | — |
 | T11.25 | Configure local DNS | Make classroom hostnames resolve to the portable host on the classroom LAN. | S / Must | Planned | — |
-| T11.26 | Verify trusted HTTPS on fresh clients | Open the local HTTPS site on a freshly configured client and confirm the browser trusts it. | M / Must | Planned | — |
+| T11.26 | Verify trusted HTTPS on fresh clients | Open the local HTTPS site on a freshly configured client and confirm the browser trusts it. | M / Must | Done | [I1 · Trusted HTTPS on two fresh clients](../ClassroomCast_Sprint_1_Report.md#10-improvement-action-plan) |
 | T11.27 | Host LiveKit | Start the local media server and confirm classroom clients can reach its signaling and media services. | M / Must | Planned | — |
 | T11.35 | Verify local paths with WAN disconnected | Disconnect the internet uplink and verify joining, classroom controls and local media still work. | M / Must | Planned | — |
 
