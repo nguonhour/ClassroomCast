@@ -11,7 +11,7 @@ flowchart TD
   App --> Health & Auth & Classroom & Admission & Broadcast & Realtime & Participants
   Health --> LiveKit
   Classroom --> ClassroomCode & Auth & Broadcast & Realtime & NetworkScopes & RestrictionProfiles
-  Admission --> AdmissionCore & Auth & Participants & Realtime
+  Admission --> AdmissionCore & Auth & Participants & Realtime & LiveKit
   AdmissionCore --> ClassroomCode & Participants
   Realtime --> Auth & Participants & AdmissionCore
   Broadcast --> Auth & Participants & LiveKit
@@ -22,7 +22,7 @@ flowchart TD
 - DatabaseModule owns Prisma and Redis. Each application has one of each, one RealtimeServer and one StaffSessionCleanupService. The [lifecycle test](../../apps/api/test/jest/architecture/module-lifecycle.e2e-spec.ts) checks startup, initial cleanup and shutdown.
 - ParticipantsModule registers the participant cookie middleware on all routes and owns the admitted guest guard. Controllers retain their guard order.
 - AdmissionCoreModule exposes admission services to HTTP and realtime. The HTTP controllers can publish events without making realtime depend on the controllers. ClassroomCodeModule similarly isolates code checks from classroom orchestration.
-- Classroom owns the existing HTTP routes, transactions and capacity rules. NetworkScopes supplies the teacher grant filter. RestrictionProfiles validates selections on the caller's transaction. Admission owns seat allocation.
+- Classroom owns the existing HTTP routes, transactions and capacity rules. NetworkScopes supplies the teacher grant filter. RestrictionProfiles validates selections on the caller's transaction. Admission owns seat allocation and the teacher's participant reads, removal and blocking; removal asks LiveKit to disconnect the student.
 - Broadcast owns media authorization, locking, streaming and closure. The audit helper uses the caller's transaction. LiveKit room operations, token issuance and health probes live under adapters. Health aggregates dependency status.
 - Future feature directories are omitted until they own code. AdGuard remains outside this API.
 

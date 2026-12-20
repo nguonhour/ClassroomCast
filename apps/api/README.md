@@ -57,6 +57,19 @@ $ pnpm --filter @classroomcast/api test:e2e
 $ pnpm --filter @classroomcast/api test:cov
 ```
 
+## Participant management demo
+
+Walks through T16.01–T16.05 over HTTP, the way a teacher's and four students' browsers would: list and read participants, remove, block, and the block holding on join, session and video token. It prints each request and response, then the class operations and audit events the API recorded.
+
+```bash
+# Services and API running first (see the root README)
+$ pnpm --filter @classroomcast/api dev
+# In another terminal
+$ pnpm --filter @classroomcast/api demo:participants
+```
+
+The script creates a throwaway teacher with a random password, two test network scopes and their grants, and deletes them and the classes it created when it finishes. Pass `-- --keep` to leave the data in place. It refuses to run when `NODE_ENV=production`.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
