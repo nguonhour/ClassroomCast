@@ -5,7 +5,7 @@
 // firewall rule or trust store is changed. Guide:
 // docs/development/development-https.md
 import { spawn } from 'node:child_process';
-import { X509Certificate } from 'node:crypto';
+import { randomBytes, X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { get } from 'node:https';
 import { connect, isIPv4 } from 'node:net';
@@ -26,6 +26,8 @@ import {
 const CERT_DIR = join(ROOT, 'infrastructure/nginx/dev/certs');
 const CERT_PATH = join(CERT_DIR, 'dev-cert.pem');
 const KEY_PATH = join(CERT_DIR, 'dev-key.pem');
+const WEB_PORT = 5173;
+const HTTPS_PORT = 443;
 const READY_TIMEOUT_MS = 90_000;
 
 const HELP = `Usage: pnpm dev:lan [options]
@@ -85,16 +87,19 @@ export function chooseAddress(interfaces, requested) {
 }
 
 /** Everything that depends on the address, in one place. */
-export function lanEnvironment(address) {
+export function lanEnvironment(address, proxyToken) {
+  const origin = `https://${address}`;
+  const liveKitUrl = `wss://${address}/livekit`;
   return {
-    WEB_ORIGIN: `https://${address}`,
+    WEB_ORIGIN: origin,
     LIVEKIT_URL: 'ws://localhost:7880',
-    LIVEKIT_PUBLIC_URL: `wss://${address}/livekit`,
+    LIVEKIT_PUBLIC_URL: liveKitUrl,
     TRUST_PROXY: 'loopback',
     PORT: '4000',
     VITE_API_URL: '/api',
-    VITE_LIVEKIT_URL: `wss://${address}/livekit`,
+    VITE_LIVEKIT_URL: liveKitUrl,
     DEV_PUBLIC_HOST: address,
+    DEV_PROXY_TOKEN: proxyToken,
   };
 }
 
@@ -226,7 +231,7 @@ async function checkComputer() {
     );
   }
   for (const [port, app] of [
-    [5173, 'web app'],
+    [WEB_PORT, 'web app'],
     [4000, 'API'],
   ]) {
     if (await isPortOpen(port)) {
@@ -236,15 +241,24 @@ async function checkComputer() {
     }
   }
   const nginx = compose(['ps', '--status', 'running', '-q', 'nginx']);
-  if (!nginx.stdout.trim() && (await isPortOpen(443))) {
+  if (!nginx.ok) {
     throw new SetupError(
-      'Port 443 is used by another program. Find it with:\n  sudo ss -ltnp "sport = :443"',
+      `Could not check the development proxy:\n${nginx.stderr.trim()}`,
+    );
+  }
+  if (!nginx.stdout.trim() && (await isPortOpen(HTTPS_PORT))) {
+    throw new SetupError(
+      `Port ${HTTPS_PORT} is in use. Stop the program using it before starting LAN mode.`,
     );
   }
 }
 
-function startServices(address) {
-  const env = { ...process.env, LIVEKIT_NODE_IP: address };
+function startServices(address, proxyToken) {
+  const env = {
+    ...process.env,
+    LIVEKIT_NODE_IP: address,
+    DEV_PROXY_TOKEN: proxyToken,
+  };
   const up = (...args) => {
     const result = compose(
       ['up', '-d', '--wait', '--wait-timeout', '90', ...args],
@@ -258,7 +272,6 @@ function startServices(address) {
   };
   // Compose recreates LiveKit only when its address changed.
   up('postgres', 'redis', 'livekit');
-  // Always recreated, because Nginx reads the certificate only at startup.
   up('--force-recreate', '--no-deps', 'nginx');
 
   const advertised = compose(['logs', '--no-log-prefix', 'livekit'])
@@ -272,9 +285,9 @@ function startServices(address) {
 }
 
 /** Puts LiveKit back on its .env address, so `pnpm dev` works afterwards. */
-function restoreLocalServices() {
-  console.log('\nReturning LiveKit to local mode and stopping Nginx…');
-  const env = { ...process.env };
+function restoreLocalServices(proxyToken) {
+  console.log('\nReturning LiveKit to local mode…');
+  const env = { ...process.env, DEV_PROXY_TOKEN: proxyToken };
   delete env.LIVEKIT_NODE_IP;
   const stopped = compose(['stop', 'nginx'], env);
   const restored = compose(['up', '-d', 'livekit'], env);
@@ -289,10 +302,10 @@ function restoreLocalServices() {
 
 // ----------------------------------------------------------------- Checks
 
-function requestStatus(address, path, ca) {
+function requestStatus(address, port, path, ca) {
   return new Promise((resolve) => {
     const request = get(
-      { host: address, path, ca, timeout: 5000, agent: false },
+      { host: address, port, path, ca, timeout: 5000, agent: false },
       (response) => {
         response.resume();
         resolve(String(response.statusCode));
@@ -305,15 +318,25 @@ function requestStatus(address, path, ca) {
 
 async function waitUntilReady(address, ca, stopped) {
   const deadline = Date.now() + READY_TIMEOUT_MS;
+  while (!(await isPortOpen(4000))) {
+    if (stopped()) return false;
+    if (Date.now() > deadline) {
+      throw new SetupError(
+        'The API did not start listening on TCP 4000 in time.',
+      );
+    }
+    await sleep(250);
+  }
+
   let pending = [
     ['Nginx and certificate', '/__nginx_health'],
-    ['LiveKit signaling', '/livekit/'],
     ['Web app', '/'],
+    ['LiveKit signaling', '/livekit/'],
     ['API, database, Redis and LiveKit', '/api/health'],
   ];
   while (pending.length > 0) {
     const results = await Promise.all(
-      pending.map(([, path]) => requestStatus(address, path, ca)),
+      pending.map(([, path]) => requestStatus(address, HTTPS_PORT, path, ca)),
     );
     if (stopped()) return false;
     pending = pending.filter((_, index) => results[index] !== '200');
@@ -345,7 +368,7 @@ function printReady(address, name, caPath) {
      Never share rootCA-key.pem from that folder.
   3. Open the address above.
 
-  If a phone cannot connect, allow TCP 443, TCP 7881 and UDP 7882
+  If a phone cannot connect, allow TCP ${HTTPS_PORT}, TCP 7881 and UDP 7882
   in this computer's firewall. Some public networks also stop
   devices from reaching each other; use a hotspot there.
   These checks ran on this computer, not from a phone.
@@ -358,14 +381,14 @@ function printReady(address, name, caPath) {
 
 // ------------------------------------------------------------------- Main
 
-function startApps(address) {
+function startApps(address, proxyToken) {
   // Turborepo hides undeclared variables from tasks unless env mode is loose.
   const child = spawn(
     'pnpm',
     ['exec', 'turbo', 'run', 'dev', '--env-mode=loose', '--ui=stream'],
     {
       cwd: ROOT,
-      env: { ...process.env, ...lanEnvironment(address) },
+      env: { ...process.env, ...lanEnvironment(address, proxyToken) },
       stdio: ['ignore', 'inherit', 'inherit'],
       shell: process.platform === 'win32',
       // Own process group, so that stop() can signal pnpm and Turborepo
@@ -414,16 +437,11 @@ async function main() {
     console.log(HELP);
     return 0;
   }
-  if (process.platform !== 'linux') {
-    console.warn(
-      '! LAN mode has only been tested on Linux. Docker host networking works differently here.',
-    );
-  }
-
   const { address, name } = chooseAddress(networkInterfaces(), values.ip);
   console.log(`✓ LAN address ${address} (${name})`);
   await checkComputer();
   const { ca, caPath } = prepareCertificate(address, values);
+  const proxyToken = randomBytes(32).toString('hex');
   console.log(`✓ Certificate covers ${address}`);
 
   let apps;
@@ -437,13 +455,13 @@ async function main() {
 
   try {
     console.log('… Starting Docker services');
-    startServices(address);
+    startServices(address, proxyToken);
     console.log(`✓ LiveKit advertises ${address}`);
     // Let a Ctrl+C received during the Docker step run its handler.
     await sleep(0);
     if (interrupted) return 0;
 
-    apps = startApps(address);
+    apps = startApps(address, proxyToken);
     const ready = await waitUntilReady(address, ca, () => apps.exited);
     if (ready && !interrupted) printReady(address, name, caPath);
     const code = await apps.done;
@@ -453,7 +471,7 @@ async function main() {
       apps.stop();
       await apps.done;
     }
-    restoreLocalServices();
+    restoreLocalServices(proxyToken);
   }
 }
 

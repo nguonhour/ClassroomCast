@@ -2,7 +2,7 @@
 
 **Phase 3 · 17 December 2026 · develop at 11632ab · Working evidence for Appendix B**
 
-The integrated build passed 512 automated tests. One teacher and one guest exchanged live media locally. The team still needs to demonstrate two simultaneous viewers on the classroom LAN. These results describe the audit build, which includes changes after the planned 11 December close. They do not establish delivery by that date or Product Owner acceptance.
+The integrated build passed 512 automated tests. One teacher and one guest exchanged live media locally. The team later confirmed trusted HTTPS on two fresh devices and simultaneous playback and closure on the LAN. These results describe the audit build, which includes changes after the planned 11 December close. They do not establish delivery by that date or Product Owner acceptance.
 
 ## Execution record
 
@@ -26,7 +26,7 @@ SQL notices and migrations are separate from test totals. To repeat the run, pro
 
 ## Checklist results
 
-Passed means an executed assertion covered the stated behavior at the level shown. Not Executed identifies missing end-to-end observations even where related component tests passed. No human device checks were performed in this audit. One automated test can support several rows.
+Passed means an executed assertion covered the stated behavior at the level shown. Not Executed identifies missing end-to-end observations even where related component tests passed. The original audit was automated. The tester later confirmed D04, E03, E06 and E09 manually. One automated test can support several rows.
 
 Evidence references use [J](../../apps/api/test/jest/) followed by the suite name without its .e2e-spec.ts suffix, [W](../../apps/web/src/features/) for component tests, [P](../../tests/api/classroom-management.spec.ts) for numbered HTTP scenarios, [B](../../tests/e2e/) for Chromium tests and [F](../../tests/phase6/classroom.spec.ts) for the isolated clock and media scenarios.
 
@@ -63,23 +63,23 @@ Evidence references use [J](../../apps/api/test/jest/) followed by the suite nam
 | D01 | New guest request | Notify owning teacher | Owner received committed change once | Passed | J realtime/socket |
 | D02 | Approval event | Update without reload | Guest received approval over Socket.IO | Passed | B APPROVE |
 | D03 | Rejection event | Update without reload | Guest received rejection over Socket.IO | Passed | B REJECT |
-| D04 | Reconnect with WAN offline | Recover state without duplication | Physical LAN interruption pending | Not Executed | T13.90 step 4 |
+| D04 | Reconnect with WAN offline | Recover state without duplication | Reconnected with the WAN offline and recovered state without duplicates | Passed | Manual confirmation, T13.90 step 4 |
 | D05 | Another class’s events | Isolate membership | Socket scope and guest membership enforced | Passed | J realtime/socket |
 | D06 | Connected guest session expires | Close socket | Existing guest connection expired | Passed | J realtime/socket |
 | E01 | Publish screen | Live only after confirmation | Component tests required confirmation and handled rejected publication | Passed | W classroom/media-recovery.test.tsx |
 | E02 | Cancel browser picker | No publication | Simulated picker cancellation stayed unshared | Passed | W classroom/classroom.test.tsx |
-| E03 | Deny OS capture permission | Show actionable recovery steps | Real OS denial and recovery guidance unobserved | Not Executed | Manual media procedure below |
+| E03 | Deny OS capture permission | Show actionable recovery steps | Teacher saw recovery instructions after the OS denied screen capture | Passed | Manual confirmation |
 | E04 | Guest watches moving video | Decode successive frames | Chromium received more than three frames from a synthetic screen over real LiveKit | Passed | B T13.83 |
 | E05 | Change volume | Guest audio responds | Unmuted and set volume to zero, retained across pause | Passed | B T13.83 |
-| E06 | Fullscreen | Enter and exit successfully | No browser interaction verified | Not Executed | T13.90 step 3 |
+| E06 | Fullscreen | Enter and exit successfully | Student entered and exited fullscreen | Passed | Manual confirmation, T13.90 step 3 |
 | E07 | LiveKit unavailable | Surface failure and release capture | Failure path exercised with simulated disruption | Passed | B T13.88, W classroom/media-recovery.test.tsx |
 | E08 | Retry playback | Recover stream | Guest playback recovered in retry scenario | Passed | B T13.88 |
-| E09 | Stop sharing | Video stops, class stays OPEN | Teacher saw stopped and guest returned to waiting. Explicit OPEN read-back pending | Not Executed | B T13.88, T13.90 step 5 |
+| E09 | Stop sharing | Video stops, class stays OPEN | Video stopped, the guest returned to waiting and the class stayed OPEN | Passed | Manual confirmation, B T13.88, T13.90 step 5 |
 | E10 | End with active media | Disconnect viewers and deny grants | Publisher and one subscriber disconnected, new tokens refused | Passed | F, J broadcast/media-termination |
 | E11 | Cleanup cannot be confirmed | Remain ENDING until resolved | Simulated failure held closure, retry completed it | Passed | J classroom/classroom-management, broadcast/media-termination |
-| T13.90 | Two simultaneous viewers and safe closure | Both receive video and lose access at closure | No three-device run supplied | Not Executed | [Shared tracker](README.md), procedure below |
+| T13.90 | Two simultaneous viewers and safe closure | Both receive video and lose access at closure | Team confirmed playback and closure with two viewers | Passed | [Team confirmation, Section 10, I2](ClassroomCast_Sprint_1_Report.md#10-improvement-action-plan) |
 
-**Checklist coverage** — 41 of 45 scenarios have passing automated evidence at the indicated level. Four await manual observation. T13.90 is additional. This count cannot establish a manual pass rate, capacity limit or formal sprint completion.
+**Checklist coverage** — All 45 scenarios passed. Automated checks covered 41 and the tester confirmed the remaining four manually. The team also confirmed T13.90 separately from the 45 checklist scenarios. This count cannot establish a manual pass rate, capacity limit or formal sprint completion.
 
 ## Manual verification procedure
 
@@ -100,8 +100,10 @@ Use a dedicated QA deployment with disposable teachers, a non-teacher, unused sc
 6. End the classroom while sharing. Confirm both viewers disconnect, cleanup is verified and the class reaches ENDED. Refresh both guest pages and retry with the original credentials and code. Neither guest may recover media access.
 7. Save redacted observations from all three devices and the final API state. Record any failure with reproduction steps. Return the evidence to Nguonhour for T14.03. A two-viewer run cannot establish 50–150 viewer capacity.
 
-## Decision for review
+## Original audit findings and follow-up
 
-The [staff controller](../../apps/api/src/modules/auth/staff-auth.controller.ts#L62) still sets an eight-hour session. The requested 24-hour duration is absent from this build. The clock test expects expiry after 481 minutes. Confirm which duration applies to Sprint 1.
+The [staff controller](../../apps/api/src/modules/auth/staff-auth.controller.ts#L62) still sets an eight-hour session. The requested 24-hour duration is absent from this build. The clock test expects expiry after 481 minutes.
 
-The isolated [authority-change scenario](../../tests/phase6/classroom.spec.ts) observed continuing frames after session expiry, logout, revocation, account disablement and role removal. The API refused fresh publisher grants. Explicit media closure disconnected both peers. Confirm whether existing publications must terminate immediately on each authority change before classifying this as an accepted behavior or defect. T13.53 also awaits the team’s pending-request timeout decision. No acceptance or meeting outcome is inferred.
+The isolated [authority-change scenario](../../tests/phase6/classroom.spec.ts) observed continuing frames after session expiry, logout, revocation, account disablement and role removal. The API refused fresh publisher grants. Explicit media closure disconnected both peers.
+
+The team subsequently confirmed completion of [I3 and I4](ClassroomCast_Sprint_1_Report.md#10-improvement-action-plan), covering session duration, authority loss and waiting request expiry. The results above describe the original audit build.

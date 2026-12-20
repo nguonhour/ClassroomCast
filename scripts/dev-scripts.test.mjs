@@ -54,11 +54,14 @@ test('stops when there is no LAN', () => {
 });
 
 test('builds every address-dependent value from one address', () => {
-  const env = lanEnvironment('10.1.2.3');
+  const proxyToken = 'per-run-proxy-token';
+  const env = lanEnvironment('10.1.2.3', proxyToken);
   assert.equal(env.WEB_ORIGIN, 'https://10.1.2.3');
   assert.equal(env.LIVEKIT_PUBLIC_URL, 'wss://10.1.2.3/livekit');
   assert.equal(env.LIVEKIT_URL, 'ws://localhost:7880');
+  assert.equal(env.VITE_LIVEKIT_URL, 'wss://10.1.2.3/livekit');
   assert.equal(env.DEV_PUBLIC_HOST, '10.1.2.3');
+  assert.equal(env.DEV_PROXY_TOKEN, proxyToken);
 });
 
 test('setup fills empty secrets and shares the LiveKit secret', () => {
