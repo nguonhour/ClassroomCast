@@ -76,10 +76,10 @@ Prerequisite from the roadmap — Auth and audit schema.
 
 Prerequisite from the roadmap — Each feature ready before its tests.
 
-| Task   | Deliverable                | What you do                                                                                                         | Size / priority | Status  | Evidence |
-| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must        | Planned | —        |
-| T17.02 | Test admission regression  | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes.                    | M / Must        | Planned | —        |
+| Task   | Deliverable                | What you do                                                                                                         | Size / priority | Status      | Evidence                                                                                                   |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must        | Planned     | —                                                                                                          |
+| T17.02 | Test admission regression  | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes.                    | M / Must        | In progress | [admission-regression.e2e-spec.ts](../../../apps/api/test/jest/admission/admission-regression.e2e-spec.ts) |
 
 ## Midterm demo
 
@@ -102,5 +102,6 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
   - **Vocabulary (D27).** `REMOVE_PARTICIPANT`/`BLOCK_PARTICIPANT`, the audit outcome `REQUESTED`, and the `NO_MEDIA` marker (stored in `externalOperationReference` because no field says "nothing to revoke") are provisional until D27 is settled.
   - **Auto-admit classes.** A removed student who asks again is let straight back in when the class admits automatically, so Block is the teacher's real tool there. This follows the existing join rules (D02); UI08 copy may want to say so.
   - **Not in scope.** Unblock (shown on UI08) is not a Sprint 02 task.
+- **Admission regression (T17.02), 20 December 2026.** 7 new tests repeat the guest join, approval and rejection journeys over HTTP after participant management (#53) and media revocation (#54) were merged. LiveKit room control is replaced in these tests. Run them again once attendance is integrated; the task stays open until then.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
