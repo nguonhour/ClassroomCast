@@ -13,6 +13,11 @@ export const envValidationSchema = Joi.object({
   LIVEKIT_URL: Joi.string()
     .uri({ scheme: ['http', 'https', 'ws', 'wss'] })
     .required(),
+  // Browser-facing LiveKit URL returned in media grants. LIVEKIT_URL stays the
+  // API's own server-side URL. Unset: grants use LIVEKIT_URL.
+  LIVEKIT_PUBLIC_URL: Joi.string()
+    .uri({ scheme: ['http', 'https', 'ws', 'wss'] })
+    .optional(),
   LIVEKIT_API_KEY: Joi.string().required(),
   LIVEKIT_API_SECRET: Joi.string().min(32).required(),
   LIVEKIT_PUBLISH_TOKEN_TTL_SECONDS: Joi.number()
@@ -35,6 +40,9 @@ export const envValidationSchema = Joi.object({
     .integer()
     .positive()
     .default(300),
+  // Which reverse proxy may set X-Forwarded-For. Only `loopback` (development
+  // Nginx on host networking) or `false` (default: trust no proxy).
+  TRUST_PROXY: Joi.string().valid('false', 'loopback').default('false'),
   REDIS_HOST: Joi.string().default('localhost'),
   REDIS_PORT: Joi.number().port().default(6379),
   ADMISSION_MAX_ATTEMPTS: Joi.number().integer().positive().default(30),

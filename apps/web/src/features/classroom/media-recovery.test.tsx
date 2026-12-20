@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { staffApiFetch, apiFetch } from '@/shared/lib/api-client';
+import { getParticipantStatusDisplay } from './status-helpers';
 import { ScreenCapturePreview } from './components/screen-capture-preview';
 import { watchGuestStream } from '../guest/guest-stream';
 import { GuestPlayer } from '../guest/guest-player';
@@ -48,6 +49,7 @@ const share = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Share screen' }));
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.resetAllMocks();
   events.clear();
   const track = Object.assign(new EventTarget(), { stop });
@@ -228,4 +230,45 @@ it('lets the guest enable audio after playback is blocked', async () => {
   expect(screen.getByText(/sound was blocked/i)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
   expect(screen.queryByText(/sound was blocked/i)).not.toBeInTheDocument();
+});
+
+it('clears a missing broadcast on reload before asking for new capture', async () => {
+  sessionStorage.setItem('classroomcast.publication.one', 'screen-id');
+  client
+    .mockResolvedValueOnce(json({ broadcast }))
+    .mockResolvedValueOnce(json({ broadcastId: 'one', sfuStatus: 'not_found' }))
+    .mockResolvedValueOnce(
+      json({
+        broadcast: { broadcastState: 'STOPPED' },
+        operation: { resultState: 'CONFIRMED' },
+      }),
+    );
+  render(<ScreenCapturePreview classroomId="one" />);
+  await screen.findByText('Stopped');
+  expect(screen.getByText(/To share again/)).toBeInTheDocument();
+  expect(client.mock.calls.at(-1)?.[0]).toBe('/sessions/one/broadcast/stop');
+  expect(sessionStorage.getItem('classroomcast.publication.one')).toBeNull();
+  expect(capture).not.toHaveBeenCalled();
+});
+
+it('does not disconnect a still live track on reload', async () => {
+  sessionStorage.setItem('classroomcast.publication.one', 'screen-id');
+  client
+    .mockResolvedValueOnce(json({ broadcast }))
+    .mockResolvedValueOnce(
+      json({ broadcastId: 'one', sfuStatus: 'confirmed' }),
+    );
+  render(<ScreenCapturePreview classroomId="one" />);
+  await screen.findByRole('alert');
+  expect(client).toHaveBeenCalledTimes(2);
+  expect(capture).not.toHaveBeenCalled();
+});
+
+it('shows admission when sharing stops and still flags a lost live stream', () => {
+  expect(
+    getParticipantStatusDisplay('ADMITTED', 'DISCONNECTED', 'STOPPED').label,
+  ).toBe('In class');
+  expect(
+    getParticipantStatusDisplay('ADMITTED', 'DISCONNECTED', 'LIVE').label,
+  ).toBe('Reconnecting…');
 });

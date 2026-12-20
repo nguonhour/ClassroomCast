@@ -10,6 +10,14 @@ import { staffApiFetch } from '@/shared/lib/api-client';
 export class SharingDenied extends Error {}
 export class AlreadySharing extends Error {}
 
+export function previousTrack(id: string) {
+  try {
+    return sessionStorage.getItem('classroomcast.publication.' + id);
+  } catch {
+    return null;
+  }
+}
+
 export function createPublication(id: string, onLost: () => void) {
   const path = '/sessions/' + encodeURIComponent(id) + '/';
   let room: Room | undefined;
@@ -36,17 +44,63 @@ export function createPublication(id: string, onLost: () => void) {
     if (stopped) throw new Error('Sharing cancelled');
   }
 
+  const key = 'classroomcast.publication.' + id;
+  function remember(sid?: string) {
+    try {
+      if (sid) sessionStorage.setItem(key, sid);
+      else if (sessionStorage.getItem(key) === trackSid)
+        sessionStorage.removeItem(key);
+    } catch {
+      // Without storage, never automatically stop a previous publication.
+    }
+  }
+
+  async function prepare() {
+    const previous = previousTrack(id);
+    const { broadcast } = await request<BroadcastStatusResponse>('broadcast');
+    checkActive();
+    if (broadcast) {
+      // Only recover this tab's missing track. Never evict a live publisher.
+      if (!previous || previous !== broadcast.publicationReference)
+        throw new AlreadySharing();
+      const verification =
+        await request<BroadcastVerificationResponse>('broadcast/verify');
+      checkActive();
+      if (verification.sfuStatus === 'unreachable')
+        throw new Error('Cannot verify previous share');
+      if (
+        verification.broadcastId !== broadcast.id ||
+        verification.sfuStatus !== 'not_found'
+      )
+        throw new AlreadySharing();
+      try {
+        await stopBroadcast(broadcast.publicationVersion);
+      } catch (error) {
+        // The previous page may have completed its stop concurrently.
+        const latest = await request<BroadcastStatusResponse>('broadcast');
+        if (latest.broadcast) throw error;
+      }
+    }
+    if (previous && previousTrack(id) === previous) {
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        // Recheck server status on the next share.
+      }
+    }
+  }
+
   async function start(stream: MediaStream) {
     const { Room, RoomEvent, Track } = await import('livekit-client');
     checkActive();
-    // Joining twice with the teacher identity would disconnect the other device.
-    const status = await request<BroadcastStatusResponse>('broadcast');
-    if (status.broadcast) throw new AlreadySharing();
+    await prepare();
     checkActive();
     const grant = await request<PublishMediaTokenResponse>('media-token', {});
     checkActive();
     if (grant.role !== 'publisher') throw new SharingDenied();
-    const current = new Room();
+    // LiveKit's beforeunload handler would disconnect even on Cancel.
+    // ScreenCapturePreview releases capture and publication on pagehide.
+    const current = new Room({ disconnectOnPageLeave: false });
     room = current;
     current.on(RoomEvent.Disconnected, () => {
       if (!stopped) onLost();
@@ -71,6 +125,7 @@ export function createPublication(id: string, onLost: () => void) {
       checkActive();
     }
     trackSid = video.trackSid;
+    remember(trackSid);
     registration = request<BroadcastActionResponse>('actions', {
       action: 'START_BROADCAST',
       operationId: crypto.randomUUID(),
@@ -96,9 +151,14 @@ export function createPublication(id: string, onLost: () => void) {
     await registration.catch(() => undefined);
     const { broadcast } = await request<BroadcastStatusResponse>('broadcast');
     if (!broadcast || broadcast.publicationReference !== trackSid) return;
+    await stopBroadcast(broadcast.publicationVersion);
+    remember();
+  }
+
+  async function stopBroadcast(expectedVersion: number) {
     const result = await request<BroadcastActionResponse>('broadcast/stop', {
       operationId: crypto.randomUUID(),
-      expectedVersion: broadcast.publicationVersion,
+      expectedVersion,
     });
     if (
       result.broadcast.broadcastState !== 'STOPPED' ||
@@ -108,6 +168,7 @@ export function createPublication(id: string, onLost: () => void) {
   }
 
   return {
+    prepare,
     start,
     stop: () =>
       (closing ??= close().catch((error: unknown) => {

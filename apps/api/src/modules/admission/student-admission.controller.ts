@@ -202,7 +202,9 @@ export class StudentAdmissionController {
     @Headers('cookie') cookies: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<JoinResponse> {
-    const ip = res.req.socket.remoteAddress ?? 'unknown';
+    // req.ip is the socket address unless TRUST_PROXY trusts the proxy that
+    // sent the request; then it is the client address that proxy forwarded.
+    const ip = res.req.ip ?? res.req.socket.remoteAddress ?? 'unknown';
     const delay = await this.redis.admissionRetryAfter(
       ip.replace(/^::ffff:/i, '').toLowerCase(),
       this.config.getOrThrow<number>('ADMISSION_MAX_ATTEMPTS'),

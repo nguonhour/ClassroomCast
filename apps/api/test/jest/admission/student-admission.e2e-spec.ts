@@ -16,6 +16,7 @@ import { PrismaService } from '../../../src/common/database/prisma.service';
 import { RedisService } from '../../../src/common/database/redis.service';
 import { ParticipantSessionService } from '../../../src/modules/participants/participant-session.service';
 import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
+import { trustProxySetting } from '../../../src/common/http/trust-proxy';
 
 // Runs against the development database (docker compose up, migrations
 // applied). Rows are removed in afterAll.
@@ -183,6 +184,36 @@ describe('Student admission over HTTP (PostgreSQL and Redis, T13.46–T13.51)', 
       );
       expect(response.headers['set-cookie']).toBeUndefined();
       expect(await rowsIn(classroom.id)).toHaveLength(0);
+    });
+
+    it('limits each forwarded client separately only behind a trusted loopback proxy', async () => {
+      // TRUST_PROXY=loopback, as main.ts applies it. supertest connects from
+      // loopback, so it stands in for the development Nginx.
+      const express = app.getHttpAdapter().getInstance() as {
+        set(name: string, value: unknown): void;
+      };
+      const reserve = jest.spyOn(app.get(RedisService), 'admissionRetryAfter');
+      limit = 1;
+      express.set('trust proxy', trustProxySetting('loopback'));
+      try {
+        await join('bad', 'Guest')
+          .set('X-Forwarded-For', '192.0.2.10')
+          .expect(404);
+        await join('bad', 'Guest')
+          .set('X-Forwarded-For', '192.0.2.10')
+          .expect(429, { code: 'RATE_LIMITED' });
+        // Another device behind the same proxy keeps its own allowance.
+        await join('bad', 'Guest')
+          .set('X-Forwarded-For', '192.0.2.11')
+          .expect(404);
+        expect(reserve.mock.calls.map(([ip]) => ip)).toEqual([
+          '192.0.2.10',
+          '192.0.2.10',
+          '192.0.2.11',
+        ]);
+      } finally {
+        express.set('trust proxy', trustProxySetting(undefined));
+      }
     });
 
     it('keeps the allowance for another source address independent', async () => {

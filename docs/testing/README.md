@@ -50,7 +50,7 @@ Start with the strategy, then the relevant test/evaluation plan and catalogue. U
 
 ## Guest playback (T13.83)
 
-Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. For Docker on a LAN, check that `LIVEKIT_NODE_IP` in `infrastructure/docker/.env` matches the host’s current LAN IPv4 address. A passing HTTP health check alone does not verify WebRTC connectivity.
+Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. These tests use a browser on the same computer, so `LIVEKIT_NODE_IP=127.0.0.1` in `infrastructure/docker/.env` is enough. A passing HTTP health check alone does not verify WebRTC connectivity.
 
 Run from the repository root.
 

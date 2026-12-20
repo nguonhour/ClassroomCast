@@ -12,12 +12,10 @@ From the repository root:
 
 ```sh
 pnpm install
-cp apps/web/.env.example apps/web/.env
-cp apps/api/.env.example apps/api/.env
-cp infrastructure/docker/.env.example infrastructure/docker/.env
+pnpm dev:setup
 ```
 
-Set `LIVEKIT_NODE_IP` in `infrastructure/docker/.env` to the Docker host's LAN IPv4 address before starting LiveKit. Allow TCP 7880 and 7881 and UDP 7882 from the classroom LAN. Keep real credentials in ignored `.env` files; never put API, database, or LiveKit secrets in `apps/web/.env` or any `VITE_` variable.
+`pnpm dev:setup` creates the three `.env` files, generates the local secrets and creates the Docker volume for the database. You can run it again: it never replaces a value you have set. Keep real credentials in ignored `.env` files; never put API, database, or LiveKit secrets in `apps/web/.env` or any `VITE_` variable.
 
 Start the supporting services, apply the database migrations, generate Prisma Client and run the web and API applications:
 
@@ -43,6 +41,8 @@ Open <http://localhost:5173>. To stop the infrastructure without removing its da
 ```sh
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml down
 ```
+
+To test from phones or other laptops, use `pnpm dev:lan` instead of `pnpm dev`. It needs a short one-time setup: follow the [development HTTPS guide](docs/development/development-https.md).
 
 See [development architecture](docs/development/development-architecture.md) for environment responsibilities, service communication, logs, diagnostics, and operational details.
 

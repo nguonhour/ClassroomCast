@@ -84,10 +84,13 @@ export function getNetworkStatusDisplay(
 export function getParticipantStatusDisplay(
   admissionState: WaitingParticipantState,
   connectionState: StudentConnectionState,
+  sharingState: ClassroomSharingState,
 ): StatusDisplay {
   if (
     admissionState === 'ADMITTED' &&
-    (connectionState === 'RECONNECTING' || connectionState === 'DISCONNECTED')
+    // Stopping the broadcast disconnects every viewer without changing admission.
+    (connectionState === 'RECONNECTING' ||
+      (connectionState === 'DISCONNECTED' && sharingState !== 'STOPPED'))
   ) {
     return { label: en.status.student.reconnecting, tone: 'warning' };
   }

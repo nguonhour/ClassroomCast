@@ -1,10 +1,10 @@
 # Sprint 02 — Nguonhour
 
-Representative, backend, guest UI and integration
+Team representative, backend, authentication and classroom management
 
 **Planned window** · 14–25 December 2026  
 **Team goal** · Integrate attendance, participant controls, verified restrictions and restoration.  
-**Assignments** · 28 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
+**Assignments** · 22 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
 
 ## Current position
 
@@ -16,8 +16,6 @@ Prerequisite from the roadmap — Admission and media grants.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.14 | Create removed screen | Tell a removed guest that the teacher ended their current classroom access. | S / Must | Planned | — |
-| T16.15 | Create blocked screen | Tell a blocked guest that they cannot re-enter the affected classroom. | S / Must | Planned | — |
 | T16.16 | Emit participant events | Notify authorized clients when a participant joins, disconnects, is removed or becomes blocked. | M / Must | Planned | — |
 
 ## Attendance
@@ -35,10 +33,6 @@ Prerequisite from the roadmap — Basic broadcast verified.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.48 | Create fullscreen control | Let a guest expand the viewing area to fullscreen and return to the page. | S / Must | Planned | — |
-| T16.49 | Create volume control | Let each guest adjust their own playback volume. | S / Must | Planned | — |
-| T16.50 | Create paused state | Tell viewers that the teacher paused sharing while they remain connected to the classroom. | S / Must | Planned | — |
-| T16.51 | Create waiting state | Show a waiting message when an admitted guest has no active stream to watch yet. | S / Must | Planned | — |
 | T16.53 | Verify authorization during resume | Before restarting publication, check that the caller still has permission and the class is open. | M / Must | Planned | — |
 
 ## Restriction profiles

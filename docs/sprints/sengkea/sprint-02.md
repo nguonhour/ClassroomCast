@@ -1,10 +1,10 @@
 # Sprint 02 — Sengkea
 
-Teacher and administrator interface and UX
+Teacher, administrator and guest UI, frontend integration and UX
 
 **Planned window** · 14–25 December 2026  
 **Team goal** · Integrate attendance, participant controls, verified restrictions and restoration.  
-**Assignments** · 31 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
+**Assignments** · 37 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
 
 ## Current position
 
@@ -21,6 +21,8 @@ Prerequisite from the roadmap — Admission and media grants.
 | T16.11 | Create remove dialog | Ask the teacher to confirm the selected participant before ending that participant’s access. | S / Must | Planned | — |
 | T16.12 | Create block dialog | Explain the effect on future joins and ask the teacher to confirm the block. | S / Must | Planned | — |
 | T16.13 | Connect participant actions | Call the participant API from the teacher controls and display the confirmed outcome. | M / Must | Planned | — |
+| T16.14 | Create removed screen | Tell a removed guest that the teacher ended their current classroom access. | S / Must | Planned | — |
+| T16.15 | Create blocked screen | Tell a blocked guest that they cannot re-enter the affected classroom. | S / Must | Planned | — |
 
 ## Attendance
 
@@ -44,6 +46,10 @@ Prerequisite from the roadmap — Basic broadcast verified.
 | T16.45 | Create pause and resume buttons | Connect pause and resume controls to the broadcast and show the confirmed state. | S / Must | Planned | — |
 | T16.46 | Create stop dialog | Ask the teacher to confirm before stopping the shared stream. | S / Must | Planned | — |
 | T16.47 | Create broadcast status | Display whether media is starting, live, paused, stopped or experiencing a failure. | S / Must | Planned | — |
+| T16.48 | Create fullscreen control | Let a guest expand the viewing area to fullscreen and return to the page. | S / Must | Planned | — |
+| T16.49 | Create volume control | Let each guest adjust their own playback volume. | S / Must | Planned | — |
+| T16.50 | Create paused state | Tell viewers that the teacher paused sharing while they remain connected to the classroom. | S / Must | Planned | — |
+| T16.51 | Create waiting state | Show a waiting message when an admitted guest has no active stream to watch yet. | S / Must | Planned | — |
 
 ## Restriction profiles
 

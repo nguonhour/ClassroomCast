@@ -25,9 +25,10 @@ silently removing broader source obligations for both modes, including CC-017.
 ## 2. Component responsibilities
 
 The diagram is a target deployment view, not evidence that these services are currently
-deployed together. The main development Compose project still provides PostgreSQL,
-Redis, and LiveKit only; the web and API run on the developer host. AdGuard Home's
-separate test deployment is documented in the
+deployed together. The main development Compose project provides PostgreSQL, Redis, and
+LiveKit, plus an optional Nginx proxy for
+[development HTTPS](../development/development-https.md); the web and API run on the
+developer host. AdGuard Home's separate test deployment is documented in the
 [standalone setup guide](../../infrastructure/adguard/README.md).
 
 | Component               | Ownership                              | Responsibility and status                                                                                                                                  |
@@ -39,7 +40,7 @@ separate test deployment is documented in the
 | PostgreSQL              | Third-party service                    | Persistent application records; the current local development service is in the main Compose stack.                                                        |
 | Redis                   | Third-party service                    | The current API uses Redis for login throttling and dependency health checks. Production configuration and operational requirements remain subject to D19. |
 | SFU (LiveKit)           | Third-party service                    | WebRTC media forwarding; existing local development service is in the main Compose stack.                                                                  |
-| Reverse proxy           | Third-party service, selection pending | Proposed HTTPS termination and routing to the web/API. Exact software and deployment configuration remain subject to D19/D10.                              |
+| Reverse proxy           | Third-party service (Nginx, D31)       | Proposed HTTPS termination and routing to the web/API. A development configuration exists; the production configuration remains subject to D19/D10.        |
 | Wi-Fi router            | Physical network device, teacher-owned | Wi-Fi, DHCP, default gateway/routing, and advertising the selected DNS address to clients. No router configuration is included in this repository change.  |
 | Mini PC/server          | Physical host                          | Runs local services. Its exact model, IP, resource allocation, and operating system are not selected here.                                                 |
 | Teacher/student devices | Network clients                        | Use router DHCP and access the local application and permitted network paths.                                                                              |
@@ -54,7 +55,7 @@ subject to D19.
 flowchart LR
   TEACHER["Teacher browser"] -->|HTTPS controls and UI| PROXY
   STUDENTS["Student browsers"] -->|HTTPS app access| PROXY
-  PROXY["Reverse proxy<br/>selection pending"] --> WEB["Web frontend<br/>ClassroomCast"]
+  PROXY["Reverse proxy<br/>Nginx"] --> WEB["Web frontend<br/>ClassroomCast"]
   PROXY --> API["Backend API<br/>ClassroomCast"]
   API -->|persistent operations and policy records| DB[("PostgreSQL")]
   API -->|login throttling and health| REDIS[("Redis")]
@@ -95,7 +96,7 @@ flowchart TB
   ROUTER -->|DHCP lease: client IP, gateway, DNS = mini PC| STUDENT
   STUDENT -->|DNS UDP/TCP 53| AGH["AdGuard Home<br/>published on mini PC LAN IP"]
   AGH -->|public-name query; WAN required| ROUTER
-  STUDENT -->|local HTTPS hostname| PROXY["Reverse proxy on mini PC<br/>TLS trust unresolved"]
+  STUDENT -->|local HTTPS hostname| PROXY["Nginx on mini PC<br/>TLS trust unresolved"]
   PROXY --> WEB["Local ClassroomCast web/API"]
   STUDENT -->|media path| SFU["Local SFU"]
   subgraph HOSTED["Services on mini PC"]
@@ -182,7 +183,7 @@ availability.
 
 A local DNS rewrite may map an illustrative hostname such as
 `classroomcast.home.arpa` to the mini PC's stable address. The hostname is not approved.
-The reverse proxy would route HTTPS requests to the web frontend/API and terminate TLS.
+The reverse proxy (Nginx, D31) would route HTTPS requests to the web frontend/API and terminate TLS.
 DNS only maps the name to an address; it does not make the certificate trusted.
 
 Portable offline use needs a certificate trust plan that works on classroom devices and
@@ -256,8 +257,8 @@ Remaining decisions and facts to collect:
 - Approved upstream DNS behavior and local hostname.
 - HTTPS trust provisioning and offline renewal under D10.
 - Network scope, simultaneous-class semantics, and policy precedence under D06/D07.
-- Component compatibility, licensing, reverse proxy, and production operations under
-  D19.
+- Component compatibility, licensing, production reverse-proxy configuration, and
+  production operations under D19.
 - Acceptance profile and physical/simulated capacity evidence under D12.
 - Written campus IT authorization for any future campus deployment.
 

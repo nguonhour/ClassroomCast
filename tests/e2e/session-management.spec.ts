@@ -356,6 +356,7 @@ for (const scenario of ['APPROVE', 'REJECT', 'playback', 'failure'] as const) {
       playback && process.env.TEST_LIVEKIT !== '1',
       'Requires the local LiveKit service',
     );
+    if (failure) test.setTimeout(60000);
     const guest = await browser.newPage({
       baseURL,
       viewport: { width: 390, height: 844 },
@@ -514,7 +515,7 @@ for (const scenario of ['APPROVE', 'REJECT', 'playback', 'failure'] as const) {
           ).toBe(0);
           if (process.env.TEST_LIVEKIT === '1') {
             await page.unroute('**/media-token');
-            await page.evaluate(() => {
+            const installCapture = () => {
               navigator.mediaDevices.getDisplayMedia = async () => {
                 const canvas = document.createElement('canvas');
                 const ctx = canvas.getContext('2d')!;
@@ -525,7 +526,8 @@ for (const scenario of ['APPROVE', 'REJECT', 'playback', 'failure'] as const) {
                 }, 100);
                 return stream;
               };
-            });
+            };
+            await page.evaluate(installCapture);
             await share.click();
             await expect(page.getByText(/Your screen is shared/)).toBeVisible({
               timeout: 12000,
@@ -542,12 +544,76 @@ for (const scenario of ['APPROVE', 'REJECT', 'playback', 'failure'] as const) {
                 { timeout: 14000 },
               )
               .toBeGreaterThan(2);
+            const reloadBlocked = () =>
+              page.evaluate(
+                () =>
+                  !window.dispatchEvent(
+                    new Event('beforeunload', { cancelable: true }),
+                  ),
+              );
+
+            const firstTrack = await guest
+              .locator('video')
+              .evaluate(
+                (v: HTMLVideoElement) =>
+                  (v.srcObject as MediaStream).getVideoTracks()[0].id,
+              );
+            // Simulate beforeunload without a subsequent pagehide (Cancel).
+            expect(await reloadBlocked()).toBe(true);
+            const frames = () =>
+              guest
+                .locator('video')
+                .evaluate(
+                  (v: HTMLVideoElement) =>
+                    v.getVideoPlaybackQuality().totalVideoFrames,
+                );
+            const before = await frames();
+            await expect.poll(frames).toBeGreaterThan(before + 3);
+            await expect(page.getByText(/Your screen is shared/)).toBeVisible();
+            const warning = page.waitForEvent('dialog');
+            page.once('dialog', (dialog) => void dialog.accept());
+            await page.reload();
+            expect((await warning).type()).toBe('beforeunload');
+            await expect(
+              guest.getByText('Waiting for your teacher’s screen'),
+            ).toBeVisible({ timeout: 12000 });
+            await expect(page.getByText('Live', { exact: true })).toHaveCount(
+              0,
+            );
+            await expect(share).toBeEnabled();
+            await page.evaluate(installCapture);
+            await share.click();
+            await expect(page.getByText(/Your screen is shared/)).toBeVisible({
+              timeout: 12000,
+            });
+            // A live teacher preview alone cannot prove the guest resubscribed.
+            await expect
+              .poll(
+                () =>
+                  guest
+                    .locator('video')
+                    .evaluate((v: HTMLVideoElement, oldId) => {
+                      const track = (
+                        v.srcObject as MediaStream | null
+                      )?.getVideoTracks()[0];
+                      return (
+                        track &&
+                        track.id !== oldId &&
+                        track.readyState === 'live' &&
+                        !v.paused &&
+                        v.readyState >= 3
+                      );
+                    }, firstTrack),
+                { timeout: 14000 },
+              )
+              .toBe(true);
             await page
               .getByRole('button', { name: 'Stop sharing', exact: true })
               .click();
             await expect(
               page.getByText(/Screen sharing stopped/),
             ).toBeVisible();
+            expect(await reloadBlocked()).toBe(false);
             await expect(
               guest.getByText('Waiting for your teacher’s screen'),
             ).toBeVisible();
@@ -571,6 +637,11 @@ async function verifyGuestPlayback(
   id: string,
   participantId: string,
 ) {
+  await expect(
+    guest.getByText('Waiting for your teacher’s screen'),
+  ).toBeVisible();
+  await guest.goto('/join');
+  await expect(guest).toHaveURL('/join/' + id + '/class');
   await expect(
     guest.getByText('Waiting for your teacher’s screen'),
   ).toBeVisible();
@@ -613,6 +684,13 @@ async function verifyGuestPlayback(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  await guest.reload();
+  await expect
+    .poll(
+      () => screen.evaluate((video: HTMLVideoElement) => video.videoWidth),
+      { timeout: 14000 },
+    )
+    .toBe(320);
   const audio = guest.locator('audio');
   await expect(audio).toHaveJSProperty('muted', true);
   await guest.getByRole('button', { name: 'Unmute' }).click();
@@ -650,6 +728,8 @@ async function verifyGuestPlayback(
   await guest.getByRole('button', { name: 'Leave class' }).click();
   await guest.getByRole('link', { name: 'Leave', exact: true }).click();
   await expect(guest).toHaveURL('/');
+  await guest.goto('/join');
+  await expect(guest.getByRole('button', { name: 'Join class' })).toBeEnabled();
   await expect
     .poll(
       async () =>
