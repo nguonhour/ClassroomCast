@@ -87,8 +87,9 @@ export interface ParticipantSummary {
   blockedAt: string | null;
   lastSeenAt: string | null;
   /**
-   * Outcome of the latest REMOVE or BLOCK of this participant, so a teacher
-   * still sees an unresolved removal after a reload (UI08 "Video access").
+   * Outcome of the latest REMOVE, BLOCK or media revoke of this participant,
+   * so a teacher still sees an unresolved removal after a reload, and sees it
+   * end once a retry is confirmed (UI08 "Video access").
    * `null` when the participant was never removed or blocked.
    */
   mediaAccess: MediaAccessResult | null;

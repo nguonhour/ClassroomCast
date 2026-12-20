@@ -70,7 +70,7 @@ const SUMMARY_SCHEMA = {
       enum: ['ENDED', 'UNRESOLVED', 'NONE'],
       nullable: true,
       description:
-        'Outcome of the latest REMOVE or BLOCK; null if never removed or blocked.',
+        'Outcome of the latest REMOVE, BLOCK or media revoke; null if never removed or blocked.',
     },
   },
 };

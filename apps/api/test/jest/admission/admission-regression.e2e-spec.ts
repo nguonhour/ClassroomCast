@@ -441,5 +441,57 @@ describe('Admission regression over HTTP (T17.02)', () => {
       await act(classroom, newcomer.participantId, 'APPROVE').expect(200);
       await expectCanWatch(classroom, newcomer);
     });
+
+    describe('retrying to end video access (T16.06)', () => {
+      const unresolved = { status: 'unresolved', reason: 'LiveKit is down' };
+
+      /** `mediaAccess` in the list, checked against the detail route. */
+      async function mediaAccessShown(classroom: Classroom, guest: Guest) {
+        const [listed] = await teacherSees(classroom);
+        const detail = await get(
+          `/${classroom.id}/participants/${guest.participantId}`,
+          teacher.cookie,
+        ).expect(200);
+        expect(detail.body).toEqual(listed);
+        return listed.mediaAccess;
+      }
+
+      it('shows ENDED once a retry confirms what the removal could not', async () => {
+        const classroom = await openClass();
+        await shareScreen(classroom);
+        const guest = await admittedGuest(classroom, 'Mony Roth');
+        livekit.revokeParticipant.mockResolvedValue(unresolved);
+        await act(classroom, guest.participantId, 'REMOVE').expect(200);
+        expect(await mediaAccessShown(classroom, guest)).toBe('UNRESOLVED');
+
+        const failed = await retryRevoke(classroom, guest).expect(200);
+        expect(failed.body).toMatchObject({ revocationStatus: 'UNRESOLVED' });
+        expect(await mediaAccessShown(classroom, guest)).toBe('UNRESOLVED');
+
+        livekit.revokeParticipant.mockResolvedValue({ status: 'revoked' });
+        const retried = await retryRevoke(classroom, guest).expect(200);
+        expect(retried.body).toMatchObject({ revocationStatus: 'CONFIRMED' });
+        expect(await mediaAccessShown(classroom, guest)).toBe('ENDED');
+      });
+
+      it('asks LiveKit again when a block follows a retry that failed', async () => {
+        const classroom = await openClass();
+        await shareScreen(classroom);
+        const guest = await admittedGuest(classroom, 'Vuthy Seng');
+        await act(classroom, guest.participantId, 'REMOVE').expect(200);
+        livekit.revokeParticipant.mockResolvedValue(unresolved);
+        await retryRevoke(classroom, guest).expect(200);
+        expect(await mediaAccessShown(classroom, guest)).toBe('UNRESOLVED');
+
+        const blocked = await act(
+          classroom,
+          guest.participantId,
+          'BLOCK',
+        ).expect(200);
+
+        expect(blocked.body).toMatchObject({ mediaAccess: 'UNRESOLVED' });
+        expect(await mediaAccessShown(classroom, guest)).toBe('UNRESOLVED');
+      });
+    });
   });
 });
