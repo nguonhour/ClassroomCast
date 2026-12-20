@@ -135,6 +135,22 @@ export class StudentStreamService {
           now,
         });
 
+        // TODO(CR-02): media_grants persistence is provisional pending CR-02
+        // approval; Participant.admissionState remains authoritative and the
+        // raw signed LiveKit JWT is never stored.
+        await tx.mediaGrant.create({
+          data: {
+            classroomSessionId: classroom.id,
+            broadcastSessionId: activeBroadcast.id,
+            participantId: params.participant.participantId,
+            teacherId: null,
+            permission: 'SUBSCRIBE',
+            sfuIdentity: issued.participantIdentity,
+            issuedAt: now,
+            expiresAt: issued.expiresAt,
+          },
+        });
+
         return {
           classroomSessionId: classroom.id,
           participantId: params.participant.participantId,

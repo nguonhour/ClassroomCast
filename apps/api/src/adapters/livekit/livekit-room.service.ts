@@ -16,6 +16,11 @@ export type PublicationVerificationResult =
 export type SfuRevocationResult =
   { status: 'revoked' } | { status: 'unresolved'; reason: string };
 
+export type ParticipantAbsenceVerificationResult =
+  | { status: 'absent' }
+  | { status: 'still_present'; reason: string }
+  | { status: 'unreachable'; reason: string };
+
 export type SfuRoomTerminationResult =
   { status: 'terminated' } | { status: 'unresolved'; reason: string };
 
@@ -161,6 +166,40 @@ export class LiveKitRoomService {
         `LiveKit participant revocation failed for room ${params.roomName}: ${reason}`,
       );
       return { status: 'unresolved', reason };
+    }
+  }
+
+  /**
+   * Confirms with LiveKit that a removed or blocked participant is no longer
+   * present in the room (F08, D23, T16.08). Only a `not_found` error confirms
+   * absence; a returned participant or transport error is treated as unresolved.
+   */
+  async verifyParticipantAbsent(params: {
+    roomName: string;
+    participantIdentity: string;
+  }): Promise<ParticipantAbsenceVerificationResult> {
+    try {
+      await this.client.getParticipant(
+        params.roomName,
+        params.participantIdentity,
+      );
+      return {
+        status: 'still_present',
+        reason: `Participant ${params.participantIdentity} is still present in room ${params.roomName}`,
+      };
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        return { status: 'absent' };
+      }
+
+      const reason =
+        error instanceof Error
+          ? error.message
+          : 'LiveKit participant absence verification failed';
+      this.logger.warn(
+        `LiveKit participant absence verification failed for room ${params.roomName}: ${reason}`,
+      );
+      return { status: 'unreachable', reason };
     }
   }
 

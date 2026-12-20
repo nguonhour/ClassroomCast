@@ -104,6 +104,7 @@ describe('T13.78 media authorization (HTTP and PostgreSQL)', () => {
       if (db) {
         const whereClassroom = { classroomSessionId: { in: classroomIds } };
         await db.auditEvent.deleteMany({ where: whereClassroom });
+        await db.mediaGrant.deleteMany({ where: whereClassroom });
         await db.classOperation.deleteMany({ where: whereClassroom });
         await db.broadcastSession.deleteMany({ where: whereClassroom });
         await db.participant.deleteMany({ where: whereClassroom });

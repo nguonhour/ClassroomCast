@@ -36,6 +36,7 @@ describe('StudentStreamService', () => {
     $queryRaw: jest.Mock;
     classroomSession: { findUnique: jest.Mock };
     participant: { updateMany: jest.Mock; findFirst: jest.Mock };
+    mediaGrant: { create: jest.Mock };
   };
   let livekitTokens: LiveKitTokenService;
   let service: StudentStreamService;
@@ -48,6 +49,7 @@ describe('StudentStreamService', () => {
       ),
       classroomSession: { findUnique: jest.fn() },
       participant: { updateMany: jest.fn(), findFirst: jest.fn() },
+      mediaGrant: { create: jest.fn() },
     };
     livekitTokens = new LiveKitTokenService(new ConfigService(LIVEKIT_ENV));
     service = new StudentStreamService(
@@ -72,6 +74,7 @@ describe('StudentStreamService', () => {
         ],
       });
       prisma.participant.updateMany.mockResolvedValue({ count: 1 });
+      prisma.mediaGrant.create.mockResolvedValue({});
 
       const result = await service.connect({
         classroomSessionId: CLASSROOM_ID,
@@ -106,6 +109,18 @@ describe('StudentStreamService', () => {
         data: {
           connectionState: 'CONNECTED',
           lastSeenAt: NOW,
+        },
+      });
+      expect(prisma.mediaGrant.create).toHaveBeenCalledWith({
+        data: {
+          classroomSessionId: CLASSROOM_ID,
+          broadcastSessionId: BROADCAST_ID,
+          participantId: PARTICIPANT_ID,
+          teacherId: null,
+          permission: 'SUBSCRIBE',
+          sfuIdentity: `student:${PARTICIPANT_ID}`,
+          issuedAt: NOW,
+          expiresAt: new Date('2026-12-09T09:05:00.000Z'),
         },
       });
 

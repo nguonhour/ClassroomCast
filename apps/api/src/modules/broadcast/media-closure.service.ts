@@ -230,6 +230,17 @@ export class MediaClosureService {
       if (!transition.count)
         throw new ConflictException('Classroom closure already completed');
 
+      // TODO(CR-02): mark all active classroom viewing grants revoked on
+      // closure; ClassroomSession.classroomState remains authoritative.
+      await tx.mediaGrant.updateMany({
+        where: {
+          classroomSessionId: classroom.id,
+          revokedAt: null,
+          issuedAt: { lte: now },
+        },
+        data: { revokedAt: now },
+      });
+
       let terminatedBroadcastCount = 0;
       let disconnectedParticipantCount = 0;
       let finalClassroomState = 'ENDING';
