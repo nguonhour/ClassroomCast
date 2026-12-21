@@ -4,10 +4,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   BroadcastAction,
   BroadcastActionResponse,
+  BroadcastEventState,
   BroadcastOperationSummary,
   BroadcastStatusResponse,
   BroadcastSummary,
@@ -16,6 +18,7 @@ import type {
 import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
+import { RealtimeServer } from '../realtime/realtime.server';
 
 // Classroom states in which the owning teacher may control broadcasting.
 // TODO(D27): classroom state vocabulary (candidate CREATED/OPEN/ENDING/ENDED)
@@ -109,6 +112,7 @@ export class BroadcastService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly livekitRooms: LiveKitRoomService,
+    @Optional() private readonly realtime?: RealtimeServer,
   ) {}
 
   async verifyBroadcastPublication(params: {
@@ -358,14 +362,14 @@ export class BroadcastService {
       });
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      if (action === 'START_BROADCAST' || action === 'RESUME_BROADCAST') {
-        const [active] = await tx.$queryRaw<{ id: string }[]>`
-          SELECT id FROM classroom_sessions
-          WHERE id = ${classroom.id}::uuid AND classroom_state IN ('CREATED', 'OPEN') FOR UPDATE`;
-        if (!active)
-          throw new ConflictException('Classroom is closed to broadcasting');
-      }
+    const response = await this.prisma.$transaction(async (tx) => {
+      // Lock the classroom row on every broadcast transition so a concurrent
+      // classroom closure (ENDING) cannot race with start, pause, or resume.
+      const [active] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM classroom_sessions
+        WHERE id = ${classroom.id}::uuid AND classroom_state IN ('CREATED', 'OPEN') FOR UPDATE`;
+      if (!active)
+        throw new ConflictException('Classroom is closed to broadcasting');
       const activeBroadcast = await tx.broadcastSession.findFirst({
         where: {
           classroomSessionId: classroom.id,
@@ -510,6 +514,16 @@ export class BroadcastService {
         idempotentReplay: false,
       };
     });
+
+    await this.emitBroadcastEvent({
+      classroomSessionId: classroom.id,
+      broadcastId: response.broadcast.id,
+      state: this.toEventState(response.broadcast.broadcastState),
+      publicationVersion: response.broadcast.publicationVersion,
+      occurredAt: now,
+    });
+
+    return response;
   }
 
   /**
@@ -571,12 +585,11 @@ export class BroadcastService {
 
     let confirmedStopped = false;
     if (revocation.status === 'revoked') {
-      const verification = await this.livekitRooms.verifyTeacherPublication({
+      const verification = await this.livekitRooms.verifyTeacherStopped({
         roomName: activeBroadcast.sfuRoomReference,
         participantIdentity: teacherIdentity,
-        trackSid: activeBroadcast.publicationReference ?? undefined,
       });
-      confirmedStopped = verification.status === 'not_found';
+      confirmedStopped = verification.status === 'stopped';
     }
 
     const nextState = confirmedStopped
@@ -587,7 +600,7 @@ export class BroadcastService {
     const progressState = confirmedStopped ? 'COMPLETED' : 'FAILED';
     const resultState = confirmedStopped ? 'CONFIRMED' : 'UNRESOLVED';
 
-    return this.prisma.$transaction(async (tx) => {
+    const response = await this.prisma.$transaction(async (tx) => {
       // F07 step N5: recheck version on response so a stale stop cannot
       // overwrite a newer broadcast transition.
       const { count } = await tx.broadcastSession.updateMany({
@@ -659,6 +672,46 @@ export class BroadcastService {
         operation: toOperationSummary(operation),
         idempotentReplay: false,
       };
+    });
+
+    await this.emitBroadcastEvent({
+      classroomSessionId: params.classroomSessionId,
+      broadcastId: response.broadcast.id,
+      state: confirmedStopped ? 'STOPPED' : 'FAILED',
+      publicationVersion: response.broadcast.publicationVersion,
+      occurredAt: params.now,
+    });
+
+    return response;
+  }
+
+  private toEventState(broadcastState: string): BroadcastEventState {
+    switch (broadcastState) {
+      case BROADCAST_STATES.BROADCASTING:
+        return 'LIVE';
+      case BROADCAST_STATES.PAUSED:
+        return 'PAUSED';
+      case BROADCAST_STATES.STOPPED:
+        return 'STOPPED';
+      default:
+        return 'FAILED';
+    }
+  }
+
+  private async emitBroadcastEvent(params: {
+    classroomSessionId: string;
+    broadcastId: string | null;
+    state: BroadcastEventState;
+    publicationVersion: number | null;
+    occurredAt: Date;
+  }): Promise<void> {
+    if (!this.realtime) return;
+    await this.realtime.notifyBroadcastState({
+      classroomSessionId: params.classroomSessionId,
+      broadcastId: params.broadcastId,
+      state: params.state,
+      publicationVersion: params.publicationVersion,
+      occurredAt: params.occurredAt.toISOString(),
     });
   }
 

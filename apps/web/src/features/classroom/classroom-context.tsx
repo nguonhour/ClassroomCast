@@ -1,5 +1,6 @@
 import type {
   AdmissionNotice,
+  BroadcastStateNotice,
   ClassroomRecord,
   ClassroomSharingState,
   CreateClassroomRequest,
@@ -230,11 +231,27 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  // T13.72: Refetch authoritative classroom state on Socket.IO admission notices
-  // and on reconnect (`session:ready`) so waiting room lists and sidebar badges
-  // update immediately while keeping 5s polling as fallback.
+  // T13.72 & T16.52: Refetch authoritative classroom state on Socket.IO
+  // admission notices, broadcast state transitions, and reconnect (`session:ready`)
+  // so teacher controls and badges update immediately while keeping polling as fallback.
   useEffect(() => {
     const handleAdmissionNotice = ({ classroomSessionId }: AdmissionNotice) => {
+      if (classroomsRef.current.some((c) => c.id === classroomSessionId)) {
+        void loadClassroomById(classroomSessionId);
+      }
+    };
+
+    const handleBroadcastNotice = ({
+      classroomSessionId,
+      state,
+    }: BroadcastStateNotice) => {
+      const nextSharing: ClassroomSharingState =
+        state === 'FAILED' ? 'PROBLEM' : state;
+      setClassrooms((prev) =>
+        prev.map((c) =>
+          c.id === classroomSessionId ? { ...c, sharingState: nextSharing } : c,
+        ),
+      );
       if (classroomsRef.current.some((c) => c.id === classroomSessionId)) {
         void loadClassroomById(classroomSessionId);
       }
@@ -254,6 +271,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       'admission:requested': handleAdmissionNotice,
       'admission:approved': handleAdmissionNotice,
       'admission:rejected': handleAdmissionNotice,
+      'broadcast:state': handleBroadcastNotice,
     });
   }, [subscribeRealtime, loadClassroomById]);
 
