@@ -7,6 +7,7 @@ import { AdmissionModule } from './modules/admission/admission.module';
 import { BroadcastModule } from './modules/broadcast/broadcast.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
+import { RestrictionProfilesModule } from './modules/restriction-profiles/restriction-profiles.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ParticipantsModule } from './modules/participants/participants.module';
     BroadcastModule,
     RealtimeModule,
     ParticipantsModule,
+    RestrictionProfilesModule,
   ],
 })
 export class AppModule {}

@@ -1,4 +1,3 @@
-import { RestrictionProfilesService } from '../restriction-profiles/restriction-profiles.service';
 import { NetworkScopesService } from '../network-scopes/network-scopes.service';
 import {
   BadRequestException,
@@ -62,7 +61,6 @@ const properties = {
 @Controller()
 export class ClassroomManagementController {
   constructor(
-    private readonly restrictionProfiles: RestrictionProfilesService,
     private readonly networkScopes: NetworkScopesService,
     private readonly classrooms: ClassroomManagementService,
     private readonly realtime: RealtimeServer,
@@ -71,11 +69,6 @@ export class ClassroomManagementController {
   @Get('scopes')
   scopes(@Req() req: StaffRequest) {
     return this.networkScopes.scopes(req.user.id);
-  }
-
-  @Get('policy-profiles')
-  profiles() {
-    return this.restrictionProfiles.profiles();
   }
 
   @Post('sessions')
