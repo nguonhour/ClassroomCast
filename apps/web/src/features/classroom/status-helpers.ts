@@ -2,6 +2,7 @@ import type {
   ClassroomNetworkState,
   ClassroomSharingState,
   ClassroomState,
+  MediaAccessResult,
   StudentConnectionState,
   WaitingParticipantState,
 } from '@classroomcast/shared';
@@ -80,7 +81,149 @@ export function getNetworkStatusDisplay(
   }
 }
 
-/** Exact SKILL.md §4 Student admission & connection labels. */
+/** Exact SKILL.md §4 Student admission status label and tone (independent of connection). */
+export function getAdmissionStatusDisplay(
+  admissionState: WaitingParticipantState,
+): StatusDisplay {
+  switch (admissionState) {
+    case 'PENDING':
+      return { label: en.status.student.waiting, tone: 'warning' };
+    case 'ADMITTED':
+      return { label: en.status.student.inClass, tone: 'success' };
+    case 'REJECTED':
+      return { label: en.status.student.rejected, tone: 'neutral' };
+    case 'REMOVED':
+      return { label: en.status.student.removed, tone: 'danger' };
+    case 'BLOCKED':
+      return { label: en.status.student.blocked, tone: 'danger' };
+  }
+}
+
+export type DerivedConnectionCategory =
+  'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED' | 'NONE';
+
+/**
+ * Separate connection indicator (T16.10, SKILL.md §4):
+ * - A dropped connection for an admitted student is "Reconnecting…" (warning), never removal.
+ * - Pending/rejected participants do not have an active stream connection yet.
+ * - Removed/blocked participants with unresolved cleanup keep showing "Connected" if the
+ *   server still reports them connected (D23: never claim disconnection before confirmation).
+ */
+export function getConnectionCategory(
+  admissionState: WaitingParticipantState,
+  connectionState: StudentConnectionState,
+  sharingState: ClassroomSharingState,
+  mediaAccess: MediaAccessResult | null = null,
+): DerivedConnectionCategory {
+  if (admissionState === 'PENDING' || admissionState === 'REJECTED') {
+    return 'NONE';
+  }
+  if (admissionState === 'ADMITTED') {
+    if (connectionState === 'CONNECTED') return 'CONNECTED';
+    if (
+      connectionState === 'RECONNECTING' ||
+      (connectionState === 'DISCONNECTED' &&
+        sharingState !== 'STOPPED' &&
+        sharingState !== 'NOT_SHARING')
+    ) {
+      return 'RECONNECTING';
+    }
+    return 'DISCONNECTED';
+  }
+  if (connectionState === 'CONNECTED' && mediaAccess === 'UNRESOLVED') {
+    return 'CONNECTED';
+  }
+  return 'DISCONNECTED';
+}
+
+export function getConnectionStatusDisplay(
+  admissionState: WaitingParticipantState,
+  connectionState: StudentConnectionState,
+  sharingState: ClassroomSharingState,
+  mediaAccess: MediaAccessResult | null = null,
+): StatusDisplay | null {
+  const category = getConnectionCategory(
+    admissionState,
+    connectionState,
+    sharingState,
+    mediaAccess,
+  );
+  switch (category) {
+    case 'CONNECTED':
+      return {
+        label: en.classroom.participants.connectionConnected,
+        tone:
+          admissionState === 'REMOVED' || admissionState === 'BLOCKED'
+            ? 'warning'
+            : 'success',
+      };
+    case 'RECONNECTING':
+      return {
+        label: en.classroom.participants.connectionReconnecting,
+        tone: 'warning',
+      };
+    case 'DISCONNECTED':
+      return {
+        label: en.classroom.participants.connectionDisconnected,
+        tone: 'neutral',
+      };
+    case 'NONE':
+      return null;
+  }
+}
+
+/**
+ * Video-access indicator (UI08 "Video access", T16.10, D23).
+ * Never claims video access ended before the media server confirms it.
+ */
+export function getVideoAccessDisplay(params: {
+  admissionState: WaitingParticipantState;
+  sharingState: ClassroomSharingState;
+  mediaAccess: MediaAccessResult | null;
+  pendingRevocation?: boolean;
+}): StatusDisplay | null {
+  if (params.pendingRevocation) {
+    return {
+      label: en.classroom.participants.videoRemovalRequested,
+      tone: 'info',
+    };
+  }
+  if (
+    params.admissionState === 'REMOVED' ||
+    params.admissionState === 'BLOCKED'
+  ) {
+    if (params.mediaAccess === 'ENDED') {
+      return {
+        label: en.classroom.participants.videoEndedConfirmed,
+        tone: 'success',
+      };
+    }
+    if (params.mediaAccess === 'UNRESOLVED') {
+      return {
+        label: en.classroom.participants.videoUnresolved,
+        tone: 'danger',
+      };
+    }
+    return null;
+  }
+  if (params.admissionState === 'ADMITTED') {
+    if (params.sharingState === 'LIVE') {
+      return {
+        label: en.classroom.participants.videoReceiving,
+        tone: 'success',
+      };
+    }
+    if (params.sharingState === 'PAUSED') {
+      return {
+        label: en.classroom.participants.videoPaused,
+        tone: 'warning',
+      };
+    }
+  }
+  return null;
+}
+
+/** Exact SKILL.md §4 combined Student status chip (used in compact live table). */
 export function getParticipantStatusDisplay(
   admissionState: WaitingParticipantState,
   connectionState: StudentConnectionState,
@@ -94,18 +237,7 @@ export function getParticipantStatusDisplay(
   ) {
     return { label: en.status.student.reconnecting, tone: 'warning' };
   }
-  switch (admissionState) {
-    case 'PENDING':
-      return { label: en.status.student.waiting, tone: 'warning' };
-    case 'ADMITTED':
-      return { label: en.status.student.inClass, tone: 'success' };
-    case 'REJECTED':
-      return { label: en.status.student.rejected, tone: 'neutral' };
-    case 'REMOVED':
-      return { label: en.status.student.removed, tone: 'danger' };
-    case 'BLOCKED':
-      return { label: en.status.student.blocked, tone: 'danger' };
-  }
+  return getAdmissionStatusDisplay(admissionState);
 }
 
 export function formatTime24(iso: string): string {

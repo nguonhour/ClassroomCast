@@ -58,10 +58,11 @@ export function TeacherPortalLayout() {
         icon: MonitorUp,
       },
       {
-        to: '/teacher/participants',
+        to: activeOpenClass
+          ? `/teacher/classes/${activeOpenClass.id}/participants`
+          : '/teacher/participants',
         label: en.nav.participants,
         icon: Users,
-        disabled: true,
       },
       {
         to: '/teacher/restrictions',

@@ -7,6 +7,7 @@ import {
 } from './layouts/teacher-portal-layout';
 import { ClassroomDetailPage } from './pages/classroom-detail-page';
 import { CreateClassroomPage } from './pages/create-classroom-page';
+import { ParticipantsPage } from './pages/participants-page';
 import { ProjectorViewPage } from './pages/projector-view-page';
 import { ScreenSharePage } from './pages/screen-share-page';
 import { TeacherDashboardPage } from './pages/teacher-dashboard-page';
@@ -27,6 +28,8 @@ export const classroomRoutes = (
         <Route element={<CreateClassroomPage />} path="classes/new" />
         <Route element={<ClassroomDetailPage />} path="classes/:id" />
         <Route element={<TeacherLivePage />} path="classes/:id/live" />
+        <Route element={<ParticipantsPage />} path="classes/:id/participants" />
+        <Route element={<ParticipantsPage />} path="participants" />
         <Route element={<ScreenSharePage />} path="screen-share" />
         <Route element={<SystemStatusPage />} path="status" />
       </Route>

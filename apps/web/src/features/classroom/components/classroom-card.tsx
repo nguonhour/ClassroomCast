@@ -109,6 +109,11 @@ export function ClassroomCard({ classroom, eyebrow }: ClassroomCardProps) {
                   {en.classroom.dashboard.seeJoinInfoButton}
                 </Link>
               </Button>
+              <Button asChild variant="secondary">
+                <Link to={`/teacher/classes/${classroom.id}/participants`}>
+                  {en.classroom.participants.openFromCardButton}
+                </Link>
+              </Button>
             </>
           )}
 
