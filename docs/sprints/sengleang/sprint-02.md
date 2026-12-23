@@ -14,83 +14,93 @@ Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
 
 Prerequisite from the roadmap — Admission and media grants.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must | Planned | — |
-| T16.02 | Implement detail API | Return one participant’s identity and current classroom status to an authorized caller. | M / Must | Planned | — |
-| T16.03 | Implement remove API | Let the teacher remove a participant and end their current classroom access. | M / Must | Planned | — |
-| T16.04 | Implement block API | Let the teacher block a participant from joining this classroom again. | M / Must | Planned | — |
-| T16.05 | Enforce class-scoped block | Apply the block to the affected class whenever that guest tries to join or reconnect. | M / Must | Planned | — |
+| Task   | Deliverable                    | What you do                                                                               | Size / priority | Status    | Evidence                                                     |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------- | --------- | ------------------------------------------------------------ |
+| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.02 | Implement detail API           | Return one participant’s identity and current classroom status to an authorized caller.   | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.03 | Implement remove API           | Let the teacher remove a participant and end their current classroom access.              | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.04 | Implement block API            | Let the teacher block a participant from joining this classroom again.                    | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.05 | Enforce class-scoped block     | Apply the block to the affected class whenever that guest tries to join or reconnect.     | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
 
 ## Attendance
 
 Prerequisite from the roadmap — Confirmed attendance rules; admission.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T16.18 | Create expected_roster table | Store the students expected in a classroom and the references used to match them. | S / Must | Planned | — |
-| T16.19 | Create attendance_records table | Keep attendance outcomes and the timestamps or corrections that explain each result. | S / Must | Planned | — |
-| T16.20 | Implement roster list API | Return the expected roster for a classroom to its authorized teacher. | M / Must | Planned | — |
-| T16.21 | Implement add entry | Let the teacher add one expected student to a classroom roster. | M / Must | Planned | — |
-| T16.22 | Implement edit entry | Let the teacher correct an existing roster entry while retaining its identity. | M / Must | Planned | — |
-| T16.23 | Implement remove entry | Remove an eligible roster entry under the agreed rules for existing attendance records. | M / Must | Planned | — |
-| T16.24 | Implement CSV import | Read roster entries from a CSV file and report invalid rows to the importer. | M / Must | Planned | — |
-| T16.25 | Implement roster matching | Associate a joining guest with an expected student using the agreed matching and teacher-verification rules. | M / Must | Planned | — |
-| T16.26 | Implement present classification | Classify a matched student as present when the agreed qualifying time is within the on-time window. | M / Must | Planned | — |
-| T16.27 | Implement late classification | Classify a matched student as late when their qualifying time exceeds the agreed threshold. | M / Must | Planned | — |
-| T16.28 | Implement absent finalization | When attendance is finalized, mark eligible unmatched expected students absent. | M / Must | Planned | — |
-| T16.29 | Implement teacher correction | Let an authorized teacher correct an attendance result and supply the reason. | M / Must | Planned | — |
-| T16.37 | Test threshold and unmatched guests | Check the exact late boundary and verify an unmatched guest does not silently count for another student. | M / Must | Planned | — |
-| T16.38 | Test duplicate attendance and finalization | Repeat a join or finalization and verify each expected student retains a single consistent result. | M / Must | Planned | — |
+| Task   | Deliverable                                | What you do                                                                                                  | Size / priority | Status  | Evidence |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------- | ------- | -------- |
+| T16.18 | Create expected_roster table               | Store the students expected in a classroom and the references used to match them.                            | S / Must        | Planned | —        |
+| T16.19 | Create attendance_records table            | Keep attendance outcomes and the timestamps or corrections that explain each result.                         | S / Must        | Planned | —        |
+| T16.20 | Implement roster list API                  | Return the expected roster for a classroom to its authorized teacher.                                        | M / Must        | Planned | —        |
+| T16.21 | Implement add entry                        | Let the teacher add one expected student to a classroom roster.                                              | M / Must        | Planned | —        |
+| T16.22 | Implement edit entry                       | Let the teacher correct an existing roster entry while retaining its identity.                               | M / Must        | Planned | —        |
+| T16.23 | Implement remove entry                     | Remove an eligible roster entry under the agreed rules for existing attendance records.                      | M / Must        | Planned | —        |
+| T16.24 | Implement CSV import                       | Read roster entries from a CSV file and report invalid rows to the importer.                                 | M / Must        | Planned | —        |
+| T16.25 | Implement roster matching                  | Associate a joining guest with an expected student using the agreed matching and teacher-verification rules. | M / Must        | Planned | —        |
+| T16.26 | Implement present classification           | Classify a matched student as present when the agreed qualifying time is within the on-time window.          | M / Must        | Planned | —        |
+| T16.27 | Implement late classification              | Classify a matched student as late when their qualifying time exceeds the agreed threshold.                  | M / Must        | Planned | —        |
+| T16.28 | Implement absent finalization              | When attendance is finalized, mark eligible unmatched expected students absent.                              | M / Must        | Planned | —        |
+| T16.29 | Implement teacher correction               | Let an authorized teacher correct an attendance result and supply the reason.                                | M / Must        | Planned | —        |
+| T16.37 | Test threshold and unmatched guests        | Check the exact late boundary and verify an unmatched guest does not silently count for another student.     | M / Must        | Planned | —        |
+| T16.38 | Test duplicate attendance and finalization | Repeat a join or finalization and verify each expected student retains a single consistent result.           | M / Must        | Planned | —        |
 
 ## Restriction profiles
 
 Prerequisite from the roadmap — Policy authority confirmed.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T16.55 | Finalize profile schema | Confirm how restriction profiles and their versions are stored and referenced by classrooms. | M / Must | Planned | — |
-| T16.56 | Create restriction_rules table | Store each domain rule with its profile and whether it blocks a domain or allows an exception. | S / Must | Planned | — |
+| Task   | Deliverable                    | What you do                                                                                    | Size / priority | Status  | Evidence |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
+| T16.55 | Finalize profile schema        | Confirm how restriction profiles and their versions are stored and referenced by classrooms.   | M / Must        | Planned | —        |
+| T16.56 | Create restriction_rules table | Store each domain rule with its profile and whether it blocks a domain or allows an exception. | S / Must        | Planned | —        |
 
 ## Policy apply and restore
 
 Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T16.72 | Create policy_leases table | Record which classroom operation holds the right to change DNS policy on a network scope. | S / Must | Planned | — |
-| T16.73 | Create policy_operations table | Store apply, verify, restore and recovery operations with their current state and outcome. | S / Must | Planned | — |
-| T16.77 | Implement exclusive lease | Grant only one active policy lease per scope so two classes cannot overwrite each other’s changes. | M / Must | Planned | — |
-| T16.79 | Persist baseline and desired snapshots | Save the original settings and intended settings so changes can be compared and recovered after a restart. | M / Must | Planned | — |
-| T16.87 | Persist owned changes | Record which settings this classroom actually changed so cleanup can target those settings. | M / Must | Planned | — |
+| Task   | Deliverable                            | What you do                                                                                                | Size / priority | Status  | Evidence |
+| ------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
+| T16.72 | Create policy_leases table             | Record which classroom operation holds the right to change DNS policy on a network scope.                  | S / Must        | Planned | —        |
+| T16.73 | Create policy_operations table         | Store apply, verify, restore and recovery operations with their current state and outcome.                 | S / Must        | Planned | —        |
+| T16.77 | Implement exclusive lease              | Grant only one active policy lease per scope so two classes cannot overwrite each other’s changes.         | M / Must        | Planned | —        |
+| T16.79 | Persist baseline and desired snapshots | Save the original settings and intended settings so changes can be compared and recovered after a restart. | M / Must        | Planned | —        |
+| T16.87 | Persist owned changes                  | Record which settings this classroom actually changed so cleanup can target those settings.                | M / Must        | Planned | —        |
 
 ## Administration
 
 Prerequisite from the roadmap — Auth and audit schema.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T16.104 | Create settings table | Store supported application settings so changes survive a service restart. | S / Must | Planned | — |
+| Task    | Deliverable           | What you do                                                                | Size / priority | Status  | Evidence |
+| ------- | --------------------- | -------------------------------------------------------------------------- | --------------- | ------- | -------- |
+| T16.104 | Create settings table | Store supported application settings so changes survive a service restart. | S / Must        | Planned | —        |
 
 ## Integration tests
 
 Prerequisite from the roadmap — Each feature ready before its tests.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must | Planned | — |
-| T17.02 | Test admission regression | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes. | M / Must | Planned | — |
+| Task   | Deliverable                | What you do                                                                                                         | Size / priority | Status  | Evidence |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
+| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must        | Planned | —        |
+| T17.02 | Test admission regression  | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes.                    | M / Must        | Planned | —        |
 
 ## Midterm demo
 
 Prerequisite from the roadmap — Integrated core features.
 
-| Task | Deliverable | What you do | Size / priority | Status | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| T18.05 | Prepare attendance demo | Use sample roster and guest data to demonstrate matching, attendance outcomes and corrections. | S / Must | Planned | — |
+| Task   | Deliverable             | What you do                                                                                    | Size / priority | Status  | Evidence |
+| ------ | ----------------------- | ---------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
+| T18.05 | Prepare attendance demo | Use sample roster and guest data to demonstrate matching, attendance outcomes and corrections. | S / Must        | Planned | —        |
 
 ## Review and carry-over
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+
+- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) (`feat/participant-management`), open for review against `develop`. To demonstrate them, run `pnpm --filter @classroomcast/api demo:participants` with the API running ([script](../../../apps/api/scripts/participant-management-demo.ts)). Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
+  - **D03 still pending.** A block covers one browser in one class. Clearing browser data or using another device makes a new request the teacher can decline, as the UI08 copy says. Marked `TODO(D03)`.
+  - **Media revocation.** Remove and block already ask LiveKit to disconnect the student and record the result as a class operation. Dyhengmesa's T16.06–T16.08 should add retries and stream verification on top of this, not a second revoke path.
+  - **Open sockets.** The existing realtime recheck closes a removed or blocked student's open socket within about 30 seconds, and reconnecting is refused. Closing it immediately belongs with Nguonhour's T16.16.
+  - **What `ENDED` means.** LiveKit confirmed the student was disconnected (or was not in the room). It does not invalidate a subscribe token already issued, so a modified client could rejoin until that token expires (300 seconds by default). Detecting such a rejoin belongs with T16.06–T16.08; short-lived tokens are the backstop D23 describes.
+  - **Unresolved operations.** Nothing retries an `UNRESOLVED` remove or block yet, or one left in progress if the API stopped mid-way. Both show as `UNRESOLVED` in the participant list. Retry and recovery belong with T16.06–T16.08.
+  - **Vocabulary (D27).** `REMOVE_PARTICIPANT`/`BLOCK_PARTICIPANT`, the audit outcome `REQUESTED`, and the `NO_MEDIA` marker (stored in `externalOperationReference` because no field says "nothing to revoke") are provisional until D27 is settled.
+  - **Auto-admit classes.** A removed student who asks again is let straight back in when the class admits automatically, so Block is the teacher's real tool there. This follows the existing join rules (D02); UI08 copy may want to say so.
+  - **Not in scope.** Unblock (shown on UI08) is not a Sprint 02 task.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

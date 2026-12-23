@@ -89,6 +89,7 @@ describe('Verify media termination at closure (database + LiveKit)', () => {
     // participants, classrooms, scopes, and users (ON DELETE RESTRICT).
     const whereClassroom = { classroomSession: { teacherId } };
     await prisma.auditEvent.deleteMany({ where: whereClassroom });
+    await prisma.mediaGrant.deleteMany({ where: whereClassroom });
     await prisma.classOperation.deleteMany({ where: whereClassroom });
     await prisma.broadcastSession.deleteMany({ where: whereClassroom });
     await fixtures.cleanup();
