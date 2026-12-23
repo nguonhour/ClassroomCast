@@ -7,6 +7,7 @@ import {
 import type { PrismaService } from '../../common/database/prisma.service';
 import { BroadcastService } from './broadcast.service';
 import type { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
+import type { RealtimeServer } from '../realtime/realtime.server';
 
 const CLASSROOM_ID = '22222222-2222-4222-8222-222222222222';
 const BROADCAST_ID = '44444444-4444-4444-8444-444444444444';
@@ -36,8 +37,10 @@ describe('BroadcastService', () => {
   };
   let livekitRooms: {
     verifyTeacherPublication: jest.Mock;
+    verifyTeacherStopped: jest.Mock;
     revokeParticipant: jest.Mock;
   };
+  let realtime: { notifyBroadcastState: jest.Mock };
   let service: BroadcastService;
 
   beforeEach(() => {
@@ -59,11 +62,16 @@ describe('BroadcastService', () => {
     };
     livekitRooms = {
       verifyTeacherPublication: jest.fn(),
+      verifyTeacherStopped: jest.fn(),
       revokeParticipant: jest.fn(),
+    };
+    realtime = {
+      notifyBroadcastState: jest.fn().mockResolvedValue(undefined),
     };
     service = new BroadcastService(
       prisma as unknown as PrismaService,
       livekitRooms as unknown as LiveKitRoomService,
+      realtime as unknown as RealtimeServer,
     );
   });
 
@@ -435,8 +443,8 @@ describe('BroadcastService', () => {
         endedAt: null,
       });
       livekitRooms.revokeParticipant.mockResolvedValue({ status: 'revoked' });
-      livekitRooms.verifyTeacherPublication.mockResolvedValue({
-        status: 'not_found',
+      livekitRooms.verifyTeacherStopped.mockResolvedValue({
+        status: 'stopped',
       });
       tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
       tx.classOperation.create.mockResolvedValue({
@@ -464,15 +472,21 @@ describe('BroadcastService', () => {
         roomName: `classroom-${CLASSROOM_ID}`,
         participantIdentity: `teacher:${TEACHER_ID}`,
       });
-      expect(livekitRooms.verifyTeacherPublication).toHaveBeenCalledWith({
+      expect(livekitRooms.verifyTeacherStopped).toHaveBeenCalledWith({
         roomName: `classroom-${CLASSROOM_ID}`,
         participantIdentity: `teacher:${TEACHER_ID}`,
-        trackSid: 'TR_SCREEN_1',
       });
       expect(result.broadcast.broadcastState).toBe('STOPPED');
       expect(result.broadcast.publicationVersion).toBe(4);
       expect(result.broadcast.endedAt).toBe(stopTime.toISOString());
       expect(result.operation.resultState).toBe('CONFIRMED');
+      expect(realtime.notifyBroadcastState).toHaveBeenCalledWith({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        state: 'STOPPED',
+        publicationVersion: 4,
+        occurredAt: stopTime.toISOString(),
+      });
     });
 
     it('records UNRESOLVED and keeps endedAt null when LiveKit revocation fails', async () => {
@@ -510,14 +524,21 @@ describe('BroadcastService', () => {
         now: NOW,
       });
 
-      expect(livekitRooms.verifyTeacherPublication).not.toHaveBeenCalled();
+      expect(livekitRooms.verifyTeacherStopped).not.toHaveBeenCalled();
       expect(result.broadcast.broadcastState).toBe('UNRESOLVED');
       expect(result.broadcast.publicationVersion).toBe(4);
       expect(result.broadcast.endedAt).toBeNull();
       expect(result.operation.resultState).toBe('UNRESOLVED');
+      expect(realtime.notifyBroadcastState).toHaveBeenCalledWith({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        state: 'FAILED',
+        publicationVersion: 4,
+        occurredAt: NOW.toISOString(),
+      });
     });
 
-    it('records UNRESOLVED when LiveKit still shows the screen track active after revocation', async () => {
+    it('records UNRESOLVED when LiveKit still shows any teacher track active after revocation', async () => {
       prisma.broadcastSession.findFirst.mockResolvedValue({
         id: BROADCAST_ID,
         classroomSessionId: CLASSROOM_ID,
@@ -529,10 +550,10 @@ describe('BroadcastService', () => {
         endedAt: null,
       });
       livekitRooms.revokeParticipant.mockResolvedValue({ status: 'revoked' });
-      livekitRooms.verifyTeacherPublication.mockResolvedValue({
-        status: 'confirmed',
-        trackSid: 'TR_SCREEN_1',
+      livekitRooms.verifyTeacherStopped.mockResolvedValue({
+        status: 'still_active',
         trackCount: 1,
+        reason: 'Teacher still has 1 active track(s)',
       });
       tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
       tx.classOperation.create.mockResolvedValue({
@@ -571,8 +592,8 @@ describe('BroadcastService', () => {
         endedAt: null,
       });
       livekitRooms.revokeParticipant.mockResolvedValue({ status: 'revoked' });
-      livekitRooms.verifyTeacherPublication.mockResolvedValue({
-        status: 'not_found',
+      livekitRooms.verifyTeacherStopped.mockResolvedValue({
+        status: 'stopped',
       });
       tx.broadcastSession.updateMany.mockResolvedValue({ count: 1 });
       tx.classOperation.create.mockResolvedValue({
@@ -734,6 +755,141 @@ describe('BroadcastService', () => {
           expectedVersion: 0,
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('emits LIVE, PAUSED, and LIVE broadcast events on start, pause, and resume transitions (T16.52)', async () => {
+      tx.broadcastSession.findFirst.mockResolvedValueOnce(null);
+      tx.broadcastSession.create.mockResolvedValueOnce({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: 'TR_SCREEN_1',
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.classOperation.create.mockResolvedValueOnce({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-start-ev',
+        action: 'START_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: null,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-start-ev',
+        action: 'START_BROADCAST',
+        publicationReference: 'TR_SCREEN_1',
+        now: NOW,
+      });
+
+      expect(realtime.notifyBroadcastState).toHaveBeenLastCalledWith({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        state: 'LIVE',
+        publicationVersion: 1,
+        occurredAt: NOW.toISOString(),
+      });
+
+      tx.broadcastSession.findFirst.mockResolvedValueOnce({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: 'TR_SCREEN_1',
+        broadcastState: 'BROADCASTING',
+        publicationVersion: 1,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.broadcastSession.updateMany.mockResolvedValueOnce({ count: 1 });
+      tx.classOperation.create.mockResolvedValueOnce({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-pause-ev',
+        action: 'PAUSE_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: 1,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-pause-ev',
+        action: 'PAUSE_BROADCAST',
+        expectedVersion: 1,
+        now: NOW,
+      });
+
+      expect(realtime.notifyBroadcastState).toHaveBeenLastCalledWith({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        state: 'PAUSED',
+        publicationVersion: 2,
+        occurredAt: NOW.toISOString(),
+      });
+
+      tx.broadcastSession.findFirst.mockResolvedValueOnce({
+        id: BROADCAST_ID,
+        classroomSessionId: CLASSROOM_ID,
+        sfuRoomReference: `classroom-${CLASSROOM_ID}`,
+        publicationReference: 'TR_SCREEN_1',
+        broadcastState: 'PAUSED',
+        publicationVersion: 2,
+        startedAt: NOW,
+        endedAt: null,
+      });
+      tx.broadcastSession.updateMany.mockResolvedValueOnce({ count: 1 });
+      tx.classOperation.create.mockResolvedValueOnce({
+        id: OPERATION_ROW_ID,
+        operationId: 'op-resume-ev',
+        action: 'RESUME_BROADCAST',
+        progressState: 'COMPLETED',
+        resultState: 'CONFIRMED',
+        requestedVersion: 2,
+        completedAt: NOW,
+        broadcastSessionId: BROADCAST_ID,
+      });
+
+      await service.applyAction({
+        classroomSessionId: CLASSROOM_ID,
+        teacher: TEACHER,
+        operationId: 'op-resume-ev',
+        action: 'RESUME_BROADCAST',
+        expectedVersion: 2,
+        now: NOW,
+      });
+
+      expect(realtime.notifyBroadcastState).toHaveBeenLastCalledWith({
+        classroomSessionId: CLASSROOM_ID,
+        broadcastId: BROADCAST_ID,
+        state: 'LIVE',
+        publicationVersion: 3,
+        occurredAt: NOW.toISOString(),
+      });
+    });
+
+    it('rejects PAUSE_BROADCAST when classroom entered ENDING under lock', async () => {
+      tx.$queryRaw.mockResolvedValueOnce([]);
+
+      await expect(
+        service.applyAction({
+          classroomSessionId: CLASSROOM_ID,
+          teacher: TEACHER,
+          operationId: 'op-pause-ending',
+          action: 'PAUSE_BROADCAST',
+          expectedVersion: 1,
+          now: NOW,
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(realtime.notifyBroadcastState).not.toHaveBeenCalled();
     });
   });
 });

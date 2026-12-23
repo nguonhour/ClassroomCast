@@ -1,9 +1,11 @@
 import type {
+  BroadcastStateNotice,
   StudentStreamConnectResponse,
   StudentStreamStatusResponse,
 } from '@classroomcast/shared';
 import type { RemoteTrack, Room } from 'livekit-client';
 import { apiFetch } from '@/shared/lib/api-client';
+import { connectRealtime } from '@/shared/lib/realtime';
 
 export type StreamState =
   'waiting' | 'paused' | 'playing' | 'failed' | 'unavailable' | 'reconnecting';
@@ -17,6 +19,8 @@ export function watchGuestStream(
 ) {
   const path = '/sessions/' + encodeURIComponent(classroomId) + '/stream/';
   let stopped = false;
+  let polling = false;
+  let repoll = false;
   let timer: number | undefined;
   let playbackTimer: number | undefined;
   function watchPlayback() {
@@ -154,6 +158,13 @@ export function watchGuestStream(
   }
 
   async function poll() {
+    if (stopped) return;
+    if (polling) {
+      repoll = true;
+      return;
+    }
+    polling = true;
+    window.clearTimeout(timer);
     try {
       const response = await apiFetch(path + 'status', {
         signal: AbortSignal.timeout(12000),
@@ -187,14 +198,48 @@ export function watchGuestStream(
     } catch {
       leave();
       if (!stopped) show('unavailable');
+    } finally {
+      polling = false;
     }
-    if (!stopped) timer = window.setTimeout(poll, 3000);
+    if (stopped) return;
+    if (repoll) {
+      repoll = false;
+      void poll();
+      return;
+    }
+    timer = window.setTimeout(poll, 3000);
   }
+
+  // T16.52: React immediately to backend-authoritative broadcast state events
+  // while keeping 3-second polling as fallback when a socket event is missed.
+  const disconnectRealtime = connectRealtime(
+    { kind: 'guest', classroomId },
+    {
+      'broadcast:state': (notice: BroadcastStateNotice) => {
+        if (stopped || notice.classroomSessionId !== classroomId) return;
+        if (notice.state === 'PAUSED') {
+          leave();
+          show('paused');
+        } else if (notice.state === 'STOPPED') {
+          leave();
+          show('waiting');
+        } else if (notice.state === 'FAILED') {
+          leave();
+          show('unavailable');
+        }
+        void poll();
+      },
+      'session:ready': () => {
+        if (!stopped) void poll();
+      },
+    },
+  );
 
   function stop() {
     if (stopped) return;
     stopped = true;
     window.clearTimeout(timer);
+    disconnectRealtime?.();
     leave();
   }
   function restore(event: PageTransitionEvent) {

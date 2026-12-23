@@ -727,10 +727,22 @@ export const en = {
       shareAudioLabel: 'Share computer or tab sound',
       shareAudioHint:
         'Tick “Share audio” in your browser’s picker window too if you want sound.',
+      micOptionLabel: 'My microphone',
+      micOptionHint:
+        'Your voice. Your browser asks for microphone permission once.',
       shareButton: 'Share screen',
       startingButton: 'Opening picker…',
       changeSourceButton: 'Change what you share',
+      pauseButton: 'Pause',
+      pausingButton: 'Pausing…',
+      resumeButton: 'Resume',
+      resumingButton: 'Resuming…',
       stopButton: 'Stop sharing',
+      micMuteButton: 'Mute mic',
+      micUnmuteButton: 'Unmute mic',
+      micEnableButton: 'Turn on mic',
+      micOnChip: 'Mic on',
+      micMutedChip: 'Mic muted',
       captureFailed:
         'Your screen couldn’t be captured. Choose another window or tab and try again.',
       sharingFailed:
@@ -744,6 +756,32 @@ export const en = {
       retryStop: 'Retry stop',
       shared:
         'Your screen is shared with the class. Stop sharing before choosing another screen.',
+      stagePaused:
+        'Sharing is paused. Students see a paused notice and stay in class. Choose Resume when you’re ready.',
+      pausedNote:
+        'Sharing is paused. Your screen and sound are hidden from students while the class stays open.',
+      pauseFailed:
+        'Couldn’t pause sharing right now. Your screen is still live — check your connection and try again.',
+      resumeFailed:
+        'Couldn’t resume sharing right now. Check your connection and try again, or stop and share again.',
+      resumeCaptureEnded:
+        'Your shared screen or window closed while paused. Choose Share screen to pick it again.',
+      micDenied:
+        'Microphone permission was denied. Allow microphone access in browser settings — your screen is still shared without voice.',
+      micNotFound:
+        'No microphone was found on this device. Connect a microphone to share your voice — your screen is still shared.',
+      micUnavailable:
+        'Your microphone couldn’t be started right now. Check that another app isn’t using it — your screen is still shared.',
+      micUnsupported:
+        'This browser cannot access your microphone here. Open ClassroomCast on localhost or HTTPS to share voice.',
+      systemAudioTabOnlyWarning:
+        'On Mac, Chrome and Edge only share sound from a single browser tab — pick “One browser tab” above for computer sound.',
+      systemAudioUnsupportedWarning:
+        'This browser does not support sharing computer or tab sound. Your screen will share without computer sound.',
+      systemAudioFallbackNotice:
+        'Your browser couldn’t include computer sound, so your screen is shared without it.',
+      systemAudioMissingNotice:
+        'No computer sound was included. Tick “Share audio” in your browser’s picker next time if you need sound.',
       stageRestart:
         'To share again, click Share screen and choose a screen, window or tab.',
       stageIdle:

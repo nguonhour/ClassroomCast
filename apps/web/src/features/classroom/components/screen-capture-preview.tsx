@@ -1,25 +1,32 @@
 import type { ClassroomSharingState } from '@classroomcast/shared';
-import { MonitorUp, Square } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, MonitorUp, Pause, Play, Square } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { en } from '@/shared/i18n/en';
 import { cn } from '@/shared/lib/utils';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
-import { getSharingStatusDisplay } from '../status-helpers';
-
 import {
+  classifyMicError,
+  detectSystemAudioCapability,
+  isSystemAudioConstraintError,
+  type CaptureSourceOption,
+} from '../audio-capabilities';
+import { getSharingStatusDisplay } from '../status-helpers';
+import {
+  AlreadySharing,
+  CaptureEndedError,
   createPublication,
   previousTrack,
-  AlreadySharing,
   SharingDenied,
 } from '../teacher-publication';
-
-type CaptureSourceOption = 'screen' | 'window' | 'tab';
 
 type LocalCaptureStatus =
   | 'idle'
   | 'picking'
   | 'preview'
   | 'live'
+  | 'pausing'
+  | 'paused'
+  | 'resuming'
   | 'cancelled'
   | 'denied'
   | 'captureFailed'
@@ -37,7 +44,7 @@ export interface ScreenCapturePreviewProps {
   onSharingStateChange?: (state: ClassroomSharingState) => void;
   /** Use the saffron hero CTA when this component holds the page's primary step. */
   hasHeroCta?: boolean;
-  /** Show source preference radio cards and sound checkbox above the stage. */
+  /** Show source preference radio cards and sound checkboxes above the stage. */
   showSetupOptions?: boolean;
 }
 
@@ -50,7 +57,11 @@ function toSharingState(status: LocalCaptureStatus): ClassroomSharingState {
     case 'picking':
       return 'STARTING';
     case 'live':
+    case 'pausing':
       return 'LIVE';
+    case 'paused':
+    case 'resuming':
+      return 'PAUSED';
     case 'stopped':
       return 'STOPPED';
     case 'stopping':
@@ -103,9 +114,9 @@ const SOURCE_OPTIONS: readonly CaptureSourceOption[] = [
 
 /**
  * UI07 is local-only. UI06 publishes to the open classroom after consent.
- * Calls the browser's real navigator.mediaDevices.getDisplayMedia(), binds the
- * MediaStream to a dark #0D1117 stage <video>, and cleans up all tracks cleanly
- * on Stop sharing, browser native "Stop sharing" bar, or unmount.
+ * Supports screen capture, supported system/tab audio with graceful video-only
+ * fallback (T16.43), optional microphone capture & live mute toggle (T16.42),
+ * Pause/Resume controls (T16.39, T16.40), and confirmed Stop (T16.41).
  */
 export function ScreenCapturePreview({
   onSharingStateChange,
@@ -115,14 +126,23 @@ export function ScreenCapturePreview({
 }: ScreenCapturePreviewProps) {
   const [source, setSource] = useState<CaptureSourceOption>('screen');
   const [shareAudio, setShareAudio] = useState(true);
+  const [shareMic, setShareMic] = useState(false);
   const [status, setStatus] = useState<LocalCaptureStatus>(() =>
     classroomId && previousTrack(classroomId) ? 'stopping' : 'idle',
   );
   const [hasAudioTrack, setHasAudioTrack] = useState(false);
+  const [hasMicTrack, setHasMicTrack] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [controlError, setControlError] = useState<string | null>(null);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
   const endedCleanupRef = useRef<(() => void) | null>(null);
+
+  const audioCapability = useMemo(() => detectSystemAudioCapability(), []);
 
   const updateStatus = useCallback(
     (next: LocalCaptureStatus) => {
@@ -131,6 +151,15 @@ export function ScreenCapturePreview({
     },
     [onSharingStateChange],
   );
+
+  const releaseMicStream = useCallback(() => {
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((track) => track.stop());
+      micStreamRef.current = null;
+    }
+    setHasMicTrack(false);
+    setMicMuted(false);
+  }, []);
 
   const releaseCurrentStream = useCallback(() => {
     endedCleanupRef.current?.();
@@ -144,7 +173,8 @@ export function ScreenCapturePreview({
       videoRef.current.srcObject = null;
     }
     setHasAudioTrack(false);
-  }, []);
+    releaseMicStream();
+  }, [releaseMicStream]);
 
   const publication = useRef<ReturnType<typeof createPublication> | null>(null);
   const generation = useRef(0);
@@ -155,6 +185,7 @@ export function ScreenCapturePreview({
       generation.current = -1;
       endedCleanupRef.current?.();
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      micStreamRef.current?.getTracks().forEach((track) => track.stop());
       if (element) element.srcObject = null;
       void publication.current?.stop().catch(() => {});
     };
@@ -187,6 +218,9 @@ export function ScreenCapturePreview({
 
   async function finish(next: LocalCaptureStatus) {
     const attempt = ++generation.current;
+    setControlError(null);
+    setAudioNotice(null);
+    setMicError(null);
     releaseCurrentStream();
     const active = publication.current;
     if (active) {
@@ -202,24 +236,77 @@ export function ScreenCapturePreview({
     if (attempt === generation.current) updateStatus(next);
   }
 
+  async function acquireMicrophone(): Promise<MediaStream | null> {
+    const copy = en.classroom.screenCapture;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicError(copy.micUnsupported);
+      return null;
+    }
+    try {
+      const micStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+      const audioTrack = micStream.getAudioTracks()[0];
+      if (!audioTrack || audioTrack.readyState === 'ended') {
+        micStream.getTracks().forEach((t) => t.stop());
+        setMicError(copy.micUnavailable);
+        return null;
+      }
+      setMicError(null);
+      return micStream;
+    } catch (error) {
+      const kind = classifyMicError(error);
+      setMicError(
+        kind === 'denied'
+          ? copy.micDenied
+          : kind === 'notFound'
+            ? copy.micNotFound
+            : copy.micUnavailable,
+      );
+      return null;
+    }
+  }
+
   async function handleStartCapture() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
       updateStatus('unsupported');
       return;
     }
+    const copy = en.classroom.screenCapture;
     const attempt = ++generation.current;
     const previous = streamRef.current;
+    setControlError(null);
+    setAudioNotice(null);
+    setMicError(null);
     if (!previous) updateStatus('picking');
+
     let stream: MediaStream;
+    let fellBackToVideoOnly = false;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia(
         buildDisplayConstraints(source, shareAudio),
       );
     } catch (error) {
-      if (attempt === generation.current && !previous)
-        updateStatus(classifyCaptureError(error));
-      return;
+      if (shareAudio && isSystemAudioConstraintError(error)) {
+        // T16.43: Browser rejected system/tab audio constraint; retry cleanly
+        // with video only so the teacher can still share their screen.
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia(
+            buildDisplayConstraints(source, false),
+          );
+          fellBackToVideoOnly = true;
+        } catch (fallbackError) {
+          if (attempt === generation.current && !previous)
+            updateStatus(classifyCaptureError(fallbackError));
+          return;
+        }
+      } else {
+        if (attempt === generation.current && !previous)
+          updateStatus(classifyCaptureError(error));
+        return;
+      }
     }
+
     const track = stream.getVideoTracks()[0];
     if (
       attempt !== generation.current ||
@@ -231,9 +318,33 @@ export function ScreenCapturePreview({
         updateStatus('captureFailed');
       return;
     }
+
+    let micStream: MediaStream | null = null;
+    if (shareMic) {
+      micStream = await acquireMicrophone();
+      if (attempt !== generation.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        micStream?.getTracks().forEach((t) => t.stop());
+        return;
+      }
+    }
+
     releaseCurrentStream();
     streamRef.current = stream;
-    setHasAudioTrack(stream.getAudioTracks().length > 0);
+    const capturedDisplayAudio = stream.getAudioTracks().length > 0;
+    setHasAudioTrack(capturedDisplayAudio);
+    if (fellBackToVideoOnly) {
+      setAudioNotice(copy.systemAudioFallbackNotice);
+    } else if (shareAudio && !capturedDisplayAudio) {
+      setAudioNotice(copy.systemAudioMissingNotice);
+    }
+
+    if (micStream) {
+      micStreamRef.current = micStream;
+      setHasMicTrack(true);
+      setMicMuted(false);
+    }
+
     const ended = () => {
       void finish('stopped');
     };
@@ -250,13 +361,16 @@ export function ScreenCapturePreview({
       window.removeEventListener('pagehide', ended);
     };
     if (videoRef.current) videoRef.current.srcObject = stream;
+
     if (classroomId) {
       const active = createPublication(classroomId, () => {
         if (attempt === generation.current) void finish('sharingFailed');
       });
       publication.current = active;
       try {
-        await active.start(stream);
+        await active.start(stream, {
+          micTrack: micStream?.getAudioTracks()[0],
+        });
       } catch (error) {
         if (attempt === generation.current)
           await finish(
@@ -273,8 +387,92 @@ export function ScreenCapturePreview({
       updateStatus(classroomId ? 'live' : 'preview');
   }
 
+  async function handlePause() {
+    const active = publication.current;
+    if (!active || status !== 'live') return;
+    const attempt = generation.current;
+    setControlError(null);
+    updateStatus('pausing');
+    try {
+      await active.pause();
+      if (attempt === generation.current) updateStatus('paused');
+    } catch (error) {
+      if (attempt !== generation.current) return;
+      if (error instanceof SharingDenied) {
+        await finish('sharingDenied');
+        return;
+      }
+      updateStatus('live');
+      setControlError(en.classroom.screenCapture.pauseFailed);
+    }
+  }
+
+  async function handleResume() {
+    const active = publication.current;
+    if (!active || status !== 'paused') return;
+    const attempt = generation.current;
+    setControlError(null);
+    updateStatus('resuming');
+    try {
+      await active.resume();
+      if (attempt === generation.current) updateStatus('live');
+    } catch (error) {
+      if (attempt !== generation.current) return;
+      if (error instanceof CaptureEndedError) {
+        await finish('stopped');
+        setControlError(en.classroom.screenCapture.resumeCaptureEnded);
+        return;
+      }
+      if (error instanceof SharingDenied) {
+        await finish('sharingDenied');
+        return;
+      }
+      updateStatus('paused');
+      setControlError(en.classroom.screenCapture.resumeFailed);
+    }
+  }
+
+  async function handleToggleMic() {
+    if (!hasMicTrack) {
+      const micStream = await acquireMicrophone();
+      if (!micStream) return;
+      const audioTrack = micStream.getAudioTracks()[0];
+      const active = publication.current;
+      if (active) {
+        try {
+          await active.attachMic(audioTrack);
+        } catch {
+          micStream.getTracks().forEach((t) => t.stop());
+          setMicError(en.classroom.screenCapture.micUnavailable);
+          return;
+        }
+      }
+      micStreamRef.current = micStream;
+      setHasMicTrack(true);
+      setMicMuted(false);
+      return;
+    }
+
+    const nextMuted = !micMuted;
+    const active = publication.current;
+    if (active) {
+      await active.setMicMuted(nextMuted);
+    } else if (micStreamRef.current) {
+      micStreamRef.current.getAudioTracks().forEach((t) => {
+        t.enabled = !nextMuted;
+      });
+    }
+    setMicMuted(nextMuted);
+  }
+
   const sharingDisplay = getSharingStatusDisplay(toSharingState(status));
-  const isLive = status === 'live' || status === 'preview';
+  const isActiveShare =
+    status === 'live' ||
+    status === 'preview' ||
+    status === 'paused' ||
+    status === 'pausing' ||
+    status === 'resuming';
+  const isPausedState = status === 'paused' || status === 'resuming';
   const isPicking = status === 'picking';
 
   const copy = en.classroom.screenCapture;
@@ -290,9 +488,18 @@ export function ScreenCapturePreview({
     unconfirmed: copy.unconfirmed,
   };
   const stageFeedback =
-    status === 'idle' || isLive || isPicking || status === 'stopping'
+    status === 'idle' || isActiveShare || isPicking || status === 'stopping'
       ? null
       : feedback[status];
+
+  const systemAudioWarning =
+    shareAudio && !audioCapability.supportsSystemAudio
+      ? audioCapability.supportsTabAudio && source !== 'tab'
+        ? copy.systemAudioTabOnlyWarning
+        : !audioCapability.supportsTabAudio
+          ? copy.systemAudioUnsupportedWarning
+          : null
+      : null;
 
   return (
     <Card aria-labelledby="screen-capture-heading">
@@ -302,21 +509,25 @@ export function ScreenCapturePreview({
             className="text-[17px] leading-6 font-semibold text-ink"
             id="screen-capture-heading"
           >
-            {en.classroom.screenCapture.heading}
+            {copy.heading}
           </h2>
           <div aria-live="polite" className="flex flex-wrap items-center gap-2">
             <StatusChip
               label={status === 'preview' ? copy.preview : sharingDisplay.label}
               tone={sharingDisplay.tone}
             />
-            {isLive && (
+            {isActiveShare && (
+              <StatusChip
+                label={hasAudioTrack ? copy.audioOnChip : copy.audioOffChip}
+                tone={hasAudioTrack ? 'success' : 'neutral'}
+              />
+            )}
+            {isActiveShare && hasMicTrack && (
               <StatusChip
                 label={
-                  hasAudioTrack
-                    ? en.classroom.screenCapture.audioOnChip
-                    : en.classroom.screenCapture.audioOffChip
+                  micMuted || isPausedState ? copy.micMutedChip : copy.micOnChip
                 }
-                tone={hasAudioTrack ? 'success' : 'neutral'}
+                tone={micMuted || isPausedState ? 'neutral' : 'success'}
               />
             )}
           </div>
@@ -325,32 +536,66 @@ export function ScreenCapturePreview({
         {/* Dark #0D1117 stage per SKILL.md §5 */}
         <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-[14px] bg-stage text-stage-ink">
           <video
-            aria-label={en.classroom.screenCapture.previewLabel}
+            aria-label={copy.previewLabel}
             autoPlay
             className={cn(
               'h-full w-full object-contain',
-              isLive ? 'block' : 'hidden',
+              isActiveShare && !isPausedState ? 'block' : 'hidden',
             )}
             muted
             playsInline
             ref={videoRef}
           />
-          {!isLive && (
+          {(!isActiveShare || isPausedState) && (
             <p className="max-w-md px-6 text-center text-[15px] leading-6 text-stage-ink">
-              {isPicking || status === 'stopping'
-                ? sharingDisplay.label
-                : status === 'stopped'
-                  ? copy.stageRestart
-                  : copy.stageIdle}
+              {isPausedState
+                ? copy.stagePaused
+                : isPicking || status === 'stopping'
+                  ? sharingDisplay.label
+                  : status === 'stopped'
+                    ? copy.stageRestart
+                    : copy.stageIdle}
             </p>
           )}
         </div>
 
-        {/* Live accessible status / failure notice */}
-        {isLive && (
+        {/* Live accessible status / failure notices */}
+        {isActiveShare && (
           <p className="text-[13px] text-ink-2" role="status">
-            {classroomId ? copy.shared : copy.stageActiveNote}
+            {isPausedState
+              ? copy.pausedNote
+              : classroomId
+                ? copy.shared
+                : copy.stageActiveNote}
           </p>
+        )}
+
+        {audioNotice && isActiveShare && (
+          <div
+            aria-live="polite"
+            className="rounded-lg bg-sand px-3.5 py-2.5 text-sm text-ink-2"
+            role="status"
+          >
+            {audioNotice}
+          </div>
+        )}
+
+        {micError && (
+          <div
+            className="rounded-lg border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm font-medium text-ink"
+            role="alert"
+          >
+            {micError}
+          </div>
+        )}
+
+        {controlError && (
+          <div
+            className="rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-ink"
+            role="alert"
+          >
+            {controlError}
+          </div>
         )}
 
         {(status === 'cancelled' || status === 'stopped') && (
@@ -378,7 +623,7 @@ export function ScreenCapturePreview({
               className="text-sm font-semibold text-ink"
               id="capture-source-heading"
             >
-              {en.classroom.screenCapture.sourceHeading}
+              {copy.sourceHeading}
             </p>
 
             <div
@@ -388,7 +633,7 @@ export function ScreenCapturePreview({
             >
               {SOURCE_OPTIONS.map((option) => {
                 const selected = source === option;
-                const copy = en.classroom.screenCapture.sources[option];
+                const optionCopy = copy.sources[option];
                 return (
                   <button
                     aria-checked={selected}
@@ -404,15 +649,28 @@ export function ScreenCapturePreview({
                     type="button"
                   >
                     <strong className="text-sm font-semibold text-ink">
-                      {copy.title}
+                      {optionCopy.title}
                     </strong>
                     <span className="text-xs leading-relaxed text-ink-2">
-                      {copy.hint}
+                      {optionCopy.hint}
                     </span>
                   </button>
                 );
               })}
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm text-ink">
+              <input
+                checked={shareMic}
+                className="mt-0.5 size-5 accent-indigo"
+                onChange={(e) => setShareMic(e.target.checked)}
+                type="checkbox"
+              />
+              <span className="flex flex-col gap-0.5">
+                <strong className="font-semibold">{copy.micOptionLabel}</strong>
+                <span className="text-xs text-ink-2">{copy.micOptionHint}</span>
+              </span>
+            </label>
 
             <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm text-ink">
               <input
@@ -423,13 +681,22 @@ export function ScreenCapturePreview({
               />
               <span className="flex flex-col gap-0.5">
                 <strong className="font-semibold">
-                  {en.classroom.screenCapture.shareAudioLabel}
+                  {copy.shareAudioLabel}
                 </strong>
                 <span className="text-xs text-ink-2">
-                  {en.classroom.screenCapture.shareAudioHint}
+                  {copy.shareAudioHint}
                 </span>
               </span>
             </label>
+
+            {systemAudioWarning && (
+              <div
+                className="rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-xs leading-relaxed text-ink"
+                role="note"
+              >
+                {systemAudioWarning}
+              </div>
+            )}
           </div>
         )}
 
@@ -438,7 +705,7 @@ export function ScreenCapturePreview({
             <Button onClick={() => void finish('stopped')}>
               {copy.retryStop}
             </Button>
-          ) : !isLive ? (
+          ) : !isActiveShare ? (
             <Button
               loading={isPicking || status === 'stopping'}
               onClick={() => void handleStartCapture()}
@@ -454,11 +721,45 @@ export function ScreenCapturePreview({
               {status === 'stopping'
                 ? sharingDisplay.label
                 : isPicking
-                  ? en.classroom.screenCapture.startingButton
-                  : en.classroom.screenCapture.shareButton}
+                  ? copy.startingButton
+                  : copy.shareButton}
             </Button>
           ) : (
             <>
+              {classroomId && (status === 'live' || status === 'pausing') && (
+                <Button
+                  loading={status === 'pausing'}
+                  onClick={() => void handlePause()}
+                  variant="secondary"
+                >
+                  {status !== 'pausing' && (
+                    <Pause
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={2}
+                    />
+                  )}
+                  {status === 'pausing' ? copy.pausingButton : copy.pauseButton}
+                </Button>
+              )}
+              {classroomId && isPausedState && (
+                <Button
+                  loading={status === 'resuming'}
+                  onClick={() => void handleResume()}
+                  variant="hero"
+                >
+                  {status !== 'resuming' && (
+                    <Play
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={2}
+                    />
+                  )}
+                  {status === 'resuming'
+                    ? copy.resumingButton
+                    : copy.resumeButton}
+                </Button>
+              )}
               {!classroomId && (
                 <Button
                   onClick={() => void handleStartCapture()}
@@ -469,12 +770,32 @@ export function ScreenCapturePreview({
                     className="size-[18px]"
                     strokeWidth={2}
                   />
-                  {en.classroom.screenCapture.changeSourceButton}
+                  {copy.changeSourceButton}
                 </Button>
               )}
               <Button onClick={() => void finish('stopped')} variant="danger">
                 <Square aria-hidden="true" className="size-4" strokeWidth={2} />
-                {en.classroom.screenCapture.stopButton}
+                {copy.stopButton}
+              </Button>
+              <Button
+                aria-pressed={hasMicTrack ? !micMuted : false}
+                onClick={() => void handleToggleMic()}
+                variant="secondary"
+              >
+                {hasMicTrack && !micMuted ? (
+                  <MicOff
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <Mic aria-hidden="true" className="size-4" strokeWidth={2} />
+                )}
+                {!hasMicTrack
+                  ? copy.micEnableButton
+                  : micMuted
+                    ? copy.micUnmuteButton
+                    : copy.micMuteButton}
               </Button>
             </>
           )}

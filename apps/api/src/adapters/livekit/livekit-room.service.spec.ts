@@ -98,6 +98,70 @@ describe('LiveKitRoomService', () => {
     });
   });
 
+  describe('verifyTeacherStopped', () => {
+    it('returns stopped when LiveKit reports participant or room not found (404)', async () => {
+      mockClient.getParticipant.mockRejectedValue(
+        Object.assign(new Error('participant not found'), { status: 404 }),
+      );
+
+      await expect(
+        service.verifyTeacherStopped({
+          roomName: 'classroom-abc',
+          participantIdentity: 'teacher:user-1',
+        }),
+      ).resolves.toEqual({ status: 'stopped' });
+    });
+
+    it('returns stopped when teacher participant has zero published tracks', async () => {
+      mockClient.getParticipant.mockResolvedValue({
+        identity: 'teacher:user-1',
+        tracks: [],
+      });
+
+      await expect(
+        service.verifyTeacherStopped({
+          roomName: 'classroom-abc',
+          participantIdentity: 'teacher:user-1',
+        }),
+      ).resolves.toEqual({ status: 'stopped' });
+    });
+
+    it('returns still_active when an orphaned microphone or screen track remains published', async () => {
+      mockClient.getParticipant.mockResolvedValue({
+        identity: 'teacher:user-1',
+        tracks: [{ sid: 'TR_MIC_1', source: TrackSource.MICROPHONE }],
+      });
+
+      await expect(
+        service.verifyTeacherStopped({
+          roomName: 'classroom-abc',
+          participantIdentity: 'teacher:user-1',
+        }),
+      ).resolves.toEqual({
+        status: 'still_active',
+        trackCount: 1,
+        reason:
+          'Teacher teacher:user-1 still has 1 active track(s) in room classroom-abc',
+      });
+    });
+
+    it('returns unreachable on LiveKit transport error', async () => {
+      mockClient.getParticipant.mockRejectedValue(
+        new Error('connect ECONNREFUSED 127.0.0.1:7880'),
+      );
+
+      await expect(
+        service.verifyTeacherStopped({
+          roomName: 'classroom-abc',
+          participantIdentity: 'teacher:user-1',
+        }),
+      ).resolves.toEqual({
+        status: 'unreachable',
+        reason: 'connect ECONNREFUSED 127.0.0.1:7880',
+      });
+    });
+  });
+
   describe('revokeParticipant', () => {
     it('returns revoked when LiveKit removes the participant', async () => {
       mockClient.removeParticipant.mockResolvedValue(undefined);

@@ -26,6 +26,8 @@ export function connectRealtime(
     socket.on('admission:rejected', handlers['admission:rejected']);
   if (handlers['admission:requested'])
     socket.on('admission:requested', handlers['admission:requested']);
+  if (handlers['broadcast:state'])
+    socket.on('broadcast:state', handlers['broadcast:state']);
   socket.connect();
   return () => {
     socket.removeAllListeners();

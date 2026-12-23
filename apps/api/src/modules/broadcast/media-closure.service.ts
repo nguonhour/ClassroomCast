@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   BroadcastOperationSummary,
@@ -14,6 +15,7 @@ import type {
 import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
+import { RealtimeServer } from '../realtime/realtime.server';
 
 const CLOSE_ACTION = 'CLOSE_CLASSROOM_MEDIA';
 const MAX_OPERATION_ID_LENGTH = 128;
@@ -65,6 +67,7 @@ export class MediaClosureService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly livekitRooms: LiveKitRoomService,
+    @Optional() private readonly realtime?: RealtimeServer,
   ) {}
 
   async closeClassroomMedia(params: {
@@ -216,10 +219,12 @@ export class MediaClosureService {
     }
 
     const confirmedClosed = rooms.every((room) => room.status === 'terminated');
-    const resultState = confirmedClosed ? 'CONFIRMED' : 'UNRESOLVED';
+    const resultState: 'CONFIRMED' | 'UNRESOLVED' = confirmedClosed
+      ? 'CONFIRMED'
+      : 'UNRESOLVED';
     const progressState = confirmedClosed ? 'COMPLETED' : 'FAILED';
 
-    return this.prisma.$transaction(async (tx) => {
+    const response = await this.prisma.$transaction(async (tx) => {
       // Concurrent retries can finish out of order. Only the first confirmation sets endedAt.
       const transition = await tx.classroomSession.updateMany({
         where: { id: classroom.id, classroomState: 'ENDING' },
@@ -347,5 +352,17 @@ export class MediaClosureService {
         idempotentReplay: false,
       };
     });
+
+    if (this.realtime && activeBroadcasts.length > 0) {
+      await this.realtime.notifyBroadcastState({
+        classroomSessionId: classroom.id,
+        broadcastId: activeBroadcasts[0]?.id ?? null,
+        state: confirmedClosed ? 'STOPPED' : 'FAILED',
+        publicationVersion: null,
+        occurredAt: now.toISOString(),
+      });
+    }
+
+    return response;
   }
 }

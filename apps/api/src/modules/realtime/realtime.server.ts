@@ -9,6 +9,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type {
   AdmissionNotice,
+  BroadcastStateNotice,
   RealtimeEvents,
   RealtimeHandshake,
 } from '@classroomcast/shared';
@@ -23,6 +24,7 @@ import { StudentAdmissionService } from '../admission/student-admission.service'
 import { PrismaService } from '../../common/database/prisma.service';
 
 const teacherRoom = (id: string) => 'teacher:' + id.toLowerCase();
+const classroomRoom = (id: string) => 'classroom:' + id.toLowerCase();
 const pendingRoom = (id: string, participant: string) =>
   `pending:${id.toLowerCase()}:${participant.toLowerCase()}`;
 
@@ -161,6 +163,44 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
+  /**
+   * Emits a backend-authoritative broadcast state update (T16.52) to the
+   * classroom's admitted guests (`classroom:<id>`) and re-verified owning
+   * teacher sockets (`teacher:<id>`). Never sends to pending guests or other
+   * classrooms, and omits all credentials/tokens.
+   */
+  async notifyBroadcastState(payload: BroadcastStateNotice) {
+    const io = this.io;
+    if (!io) return;
+
+    const notice: BroadcastStateNotice = {
+      classroomSessionId: payload.classroomSessionId,
+      broadcastId: payload.broadcastId,
+      state: payload.state,
+      publicationVersion: payload.publicationVersion,
+      occurredAt: payload.occurredAt,
+    };
+
+    io.to(classroomRoom(payload.classroomSessionId)).emit(
+      'broadcast:state',
+      notice,
+    );
+
+    const room = teacherRoom(payload.classroomSessionId);
+    const members = io.sockets.adapter.rooms.get(room);
+    if (!members) return;
+    await Promise.all(
+      [...members].map(async (id) => {
+        const peer = io.sockets.sockets.get(id);
+        if (!peer || peer.data.scope.kind !== 'staff') return;
+        await this.syncTeacherRooms(peer);
+        if (peer.connected && peer.rooms.has(room)) {
+          peer.emit('broadcast:state', notice);
+        }
+      }),
+    );
+  }
+
   private async initializeRooms(socket: Peer) {
     const { scope, subjectId } = socket.data;
     if (scope.kind === 'staff') {
@@ -170,7 +210,7 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
       await socket.join(
         scope.kind === 'pending'
           ? pendingRoom(scope.classroomId, subjectId)
-          : `classroom:${scope.classroomId}`,
+          : classroomRoom(scope.classroomId),
       );
     }
     if (!socket.connected) return;
