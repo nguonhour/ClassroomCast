@@ -8,7 +8,10 @@ Policy service, media integration and Scrum facilitation
 
 ## Current position
 
-Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
+- **Participant media revocation (`T16.06–T16.08`):** Merged into `develop` via [PR #54](https://github.com/nguonhour/ClassroomCast/pull/54) (`ba0eea3`) and verified locally.
+- **Broadcast controls & audio (`T16.39–T16.43`, `T16.52`, `T16.54`):** Implemented and tested locally on `feat/broadcast-controls-audio` (`6141d9e`).
+- **Restriction profile APIs & validation (`T16.57–T16.62`, `T16.64`, `T16.71`):** Implemented and tested locally on `feat/restriction-profile-apis` (unit tests, PostgreSQL E2E `restriction-profiles.e2e-spec.ts`, and Postman). Open decisions marked `TODO(D07)`, `TODO(D15)`, and `TODO(D27)`.
+- **Next up:** Policy apply and restore (`T16.74–T16.91`).
 
 ## Participant management
 
@@ -16,9 +19,9 @@ Prerequisite from the roadmap — Admission and media grants.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.06 | Revoke viewing grants | Withdraw the removed or blocked participant’s permission to watch the broadcast. | M / Must | Planned | — |
-| T16.07 | Terminate participant media | Disconnect the affected participant’s active media session so an open stream also ends. | M / Must | Planned | — |
-| T16.08 | Verify termination | Check the media server or viewer to confirm that the participant actually lost the stream. | M / Must | Planned | — |
+| T16.06 | Revoke viewing grants | Withdraw the removed or blocked participant’s permission to watch the broadcast. | M / Must | Tested locally | [PR #54](https://github.com/nguonhour/ClassroomCast/pull/54) (`ba0eea3`), merged into `develop`; unit + Postman verified |
+| T16.07 | Terminate participant media | Disconnect the affected participant’s active media session so an open stream also ends. | M / Must | Tested locally | [PR #54](https://github.com/nguonhour/ClassroomCast/pull/54) (`ba0eea3`), merged into `develop`; unit + LiveKit verified |
+| T16.08 | Verify termination | Check the media server or viewer to confirm that the participant actually lost the stream. | M / Must | Tested locally | [PR #54](https://github.com/nguonhour/ClassroomCast/pull/54) (`ba0eea3`), merged into `develop`; unit + LiveKit verified |
 
 ## Broadcast controls
 
@@ -26,13 +29,13 @@ Prerequisite from the roadmap — Basic broadcast verified.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.39 | Implement pause | Pause delivery of the teacher’s shared media while keeping the classroom session open. | M / Must | Planned | — |
-| T16.40 | Implement resume | Allow an authorized teacher to continue a paused broadcast and verify delivery resumes. | M / Must | Planned | — |
-| T16.41 | Implement confirmed stop | Stop the broadcast and report completion after checking the media server’s state. | M / Must | Planned | — |
-| T16.42 | Implement microphone capture | Request microphone access and add the selected audio track to the teacher’s broadcast. | M / Must | Planned | — |
-| T16.43 | Implement supported system audio | Include shared system audio when the browser and selected capture source support it. | M / Must | Planned | — |
-| T16.52 | Emit broadcast events | Notify viewers and teacher controls when the broadcast changes state. | M / Must | Planned | — |
-| T16.54 | Test audio and control failure paths | Try denied microphone access, unsupported audio and failed controls; check that the UI accurately reports each result. | M / Must | Planned | — |
+| T16.39 | Implement pause | Pause delivery of the teacher’s shared media while keeping the classroom session open. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); unit + Postman verified |
+| T16.40 | Implement resume | Allow an authorized teacher to continue a paused broadcast and verify delivery resumes. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); unit + Postman verified |
+| T16.41 | Implement confirmed stop | Stop the broadcast and report completion after checking the media server’s state. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); unit + Postman verified |
+| T16.42 | Implement microphone capture | Request microphone access and add the selected audio track to the teacher’s broadcast. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); web Vitest verified |
+| T16.43 | Implement supported system audio | Include shared system audio when the browser and selected capture source support it. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); web Vitest verified |
+| T16.52 | Emit broadcast events | Notify viewers and teacher controls when the broadcast changes state. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); API + web unit verified |
+| T16.54 | Test audio and control failure paths | Try denied microphone access, unsupported audio and failed controls; check that the UI accurately reports each result. | M / Must | Tested locally | `feat/broadcast-controls-audio` (`6141d9e`); API + web unit verified |
 
 ## Restriction profiles
 
@@ -40,14 +43,14 @@ Prerequisite from the roadmap — Policy authority confirmed.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.57 | Implement create profile API | Let an authorized user save a named profile containing the selected restriction rules. | S / Must | Planned | — |
-| T16.58 | Implement list API | Return the restriction profiles the current user is allowed to see. | M / Must | Planned | — |
-| T16.59 | Implement edit API | Save permitted changes to a profile while preserving the version information required for active use. | M / Must | Planned | — |
-| T16.60 | Implement archive API | Retire a profile from future selection while preserving its historical references. | M / Must | Planned | — |
-| T16.61 | Validate domains | Reject malformed domain entries and tell the editor which value needs correction. | M / Must | Planned | — |
-| T16.62 | Validate rule conflicts | Detect contradictory block and exception rules and apply the agreed conflict rules before saving. | M / Must | Planned | — |
-| T16.64 | Protect local paths | Prevent a profile from disrupting local joining, classroom controls or media endpoints. | M / Must | Planned | — |
-| T16.71 | Test invalid and conflicting rules | Try malformed domains and conflicting rules and confirm the result matches the validation policy. | M / Must | Planned | — |
+| T16.57 | Implement create profile API | Let an authorized user save a named profile containing the selected restriction rules. | S / Must | Tested locally | `feat/restriction-profile-apis`; unit, `restriction-profiles.e2e-spec.ts` & Postman verified |
+| T16.58 | Implement list API | Return the restriction profiles the current user is allowed to see. | M / Must | Tested locally | `feat/restriction-profile-apis`; unit, `restriction-profiles.e2e-spec.ts` & Postman verified |
+| T16.59 | Implement edit API | Save permitted changes to a profile while preserving the version information required for active use. | M / Must | Tested locally | `feat/restriction-profile-apis`; unit, `restriction-profiles.e2e-spec.ts` & Postman verified |
+| T16.60 | Implement archive API | Retire a profile from future selection while preserving its historical references. | M / Must | Tested locally | `feat/restriction-profile-apis`; unit, `restriction-profiles.e2e-spec.ts` & Postman verified |
+| T16.61 | Validate domains | Reject malformed domain entries and tell the editor which value needs correction. | M / Must | Tested locally | `feat/restriction-profile-apis`; `policy-rule-validator.spec.ts`, E2E & Postman verified |
+| T16.62 | Validate rule conflicts | Detect contradictory block and exception rules and apply the agreed conflict rules before saving. | M / Must | Tested locally | `feat/restriction-profile-apis`; `policy-rule-validator.spec.ts`, E2E & Postman verified |
+| T16.64 | Protect local paths | Prevent a profile from disrupting local joining, classroom controls or media endpoints. | M / Must | Tested locally | `feat/restriction-profile-apis`; `policy-rule-validator.spec.ts`, E2E & Postman verified |
+| T16.71 | Test invalid and conflicting rules | Try malformed domains and conflicting rules and confirm the result matches the validation policy. | M / Must | Tested locally | `feat/restriction-profile-apis`; 29 API unit suites + 3 PostgreSQL E2E suites passed |
 
 ## Policy apply and restore
 
@@ -89,6 +92,8 @@ Prerequisite from the roadmap — Integrated core features.
 
 ## Review and carry-over
 
-Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+- **Pending decisions noted in code:** `TODO(D07)` (JSONB policy rule contract and parent-block/child-exception precedence), `TODO(D15)` (exact `SYS` vs `NET` scope-approval boundary for `T16.63`), and `TODO(D27)` (candidate audit action names for profile CRUD).
+- **Awaiting review/acceptance:** `T16.06–T16.08` (merged in PR #54), `T16.39–T16.43`, `T16.52`, `T16.54` (`feat/broadcast-controls-audio`), and `T16.57–T16.62`, `T16.64`, `T16.71` (`feat/restriction-profile-apis`).
+- **Next action:** Proceed to policy apply and restore (`T16.74–T16.91`).
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
