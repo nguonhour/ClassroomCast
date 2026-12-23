@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Card, CardContent } from '@/shared/ui';
-import { ScreenCapturePreview } from './components/screen-capture-preview';
+import { ScreenCapturePreview } from '../components/screen-capture-preview';
 
 /**
  * UI07 · Screen sharing setup (ScreenShare.dc.html) — T13.80, T13.87.

@@ -9,8 +9,8 @@ import {
 } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, Input, Label, SilkBand } from '@/shared/ui';
-import { useAuth } from './auth-context';
-import { canAccessPath, getDefaultPortalPath } from './roles';
+import { useAuth } from '../auth-context';
+import { canAccessPath, getDefaultPortalPath } from '../roles';
 
 interface LoginLocationState {
   from?: { pathname?: string; search?: string; hash?: string };

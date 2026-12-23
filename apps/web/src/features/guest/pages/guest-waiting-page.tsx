@@ -14,9 +14,9 @@ import {
   formatGuestTime24,
   getAdmissionStatusApi,
   loadGuestJoinMetadata,
-} from './guest-api';
-import { GuestOutcomeCard } from './guest-outcome-card';
-import { GuestShell } from './guest-shell';
+} from '../guest-api';
+import { GuestOutcomeCard } from '../components/guest-outcome-card';
+import { GuestShell } from '../layouts/guest-shell';
 
 interface WaitingLocationState {
   displayName?: string;

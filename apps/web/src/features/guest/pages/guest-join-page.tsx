@@ -17,9 +17,12 @@ import {
   exchangeParticipantSessionApi,
   joinClassroomApi,
   saveGuestJoinMetadata,
-} from './guest-api';
-import { GuestOutcomeCard, type GuestOutcomeKind } from './guest-outcome-card';
-import { GuestShell } from './guest-shell';
+} from '../guest-api';
+import {
+  GuestOutcomeCard,
+  type GuestOutcomeKind,
+} from '../components/guest-outcome-card';
+import { GuestShell } from '../layouts/guest-shell';
 
 type BannerState = {
   variant: 'warning' | 'alert' | 'info';

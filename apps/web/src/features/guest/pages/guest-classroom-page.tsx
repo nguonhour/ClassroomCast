@@ -1,6 +1,6 @@
 import { connectRealtime } from '@/shared/lib/realtime';
 import type { AdmissionState, ClassState } from '@classroomcast/shared';
-import { GuestPlayer } from './guest-player';
+import { GuestPlayer } from '../components/guest-player';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
@@ -9,9 +9,9 @@ import {
   exchangeParticipantSessionApi,
   getAdmissionStatusApi,
   loadGuestJoinMetadata,
-} from './guest-api';
-import { GuestOutcomeCard } from './guest-outcome-card';
-import { GuestShell } from './guest-shell';
+} from '../guest-api';
+import { GuestOutcomeCard } from '../components/guest-outcome-card';
+import { GuestShell } from '../layouts/guest-shell';
 
 type GuardStatus =
   | { kind: 'checking' }

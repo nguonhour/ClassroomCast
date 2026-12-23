@@ -4,8 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { cn } from '@/shared/lib/utils';
 import { Button, Card, SilkBand } from '@/shared/ui';
-import { useAuth } from './auth-context';
-import { getPortalPathForRole, STAFF_ROLE_CODES } from './roles';
+import { useAuth } from '../auth-context';
+import { getPortalPathForRole, STAFF_ROLE_CODES } from '../roles';
 
 const ROLE_BADGE_CLASSES: Record<StaffRoleCode, string> = {
   TCH: 'bg-indigo text-white',

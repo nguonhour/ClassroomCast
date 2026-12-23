@@ -18,10 +18,10 @@ import {
 import {
   subscribeToStaffAuthSignals,
   type StaffAuthSignal,
-} from './auth-coordination';
-import { useAuth } from './auth-context';
-import { listStaffSessions, revokeStaffSession } from './staff-session-api';
-import { getDefaultPortalPath } from './roles';
+} from '../auth-coordination';
+import { useAuth } from '../auth-context';
+import { listStaffSessions, revokeStaffSession } from '../staff-session-api';
+import { getDefaultPortalPath } from '../roles';
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString();

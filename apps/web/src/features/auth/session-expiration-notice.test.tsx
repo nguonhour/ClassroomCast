@@ -13,7 +13,7 @@ vi.mock('@/shared/lib/api-client', () => ({
   getEstimatedStaffServerTime: serverTimeMock,
 }));
 
-import { SessionExpirationNotice } from './session-expiration-notice';
+import { SessionExpirationNotice } from './components/session-expiration-notice';
 
 const user: StaffUser = {
   id: '00000000-0000-4000-8000-000000000001',
