@@ -1,0 +1,48 @@
+title "ClassroomCast - Team 16"
+show mixed
+
+
+team16-handouts: object-storage [tech: aws]
+team16-record-handout: function [tech: aws]
+team16-receipts: nosql-db [tech: aws]
+
+
+network team16-vpc [tech: aws] {
+  team16-lb: load-balancer [tech: aws]
+  zone us-east-1a [tech: aws] {
+    subnet team16-public-a public [tech: aws] {
+    }
+    subnet team16-app-a private [tech: aws] {
+      team16-api-a: vm [tech: aws]
+    }
+  }
+  zone us-east-1b [tech: aws] {
+    subnet team16-public-b public [tech: aws] {
+    }
+    subnet team16-app-b private [tech: aws] {
+      team16-api-b: vm [tech: aws]
+    }
+  }
+}
+
+
+group Classroom-WiFi [tech: generic] {
+  Teacher: client [tech: generic]
+  team16-classroom: service [tech: generic]
+  Students: client [tech: generic]
+}
+
+
+Teacher > team16-classroom "Share screen"
+team16-classroom > Students "Live lesson"
+Teacher > team16-handouts "Upload PDF"
+team16-handouts ~> team16-record-handout "PDF added"
+team16-record-handout > team16-handouts "Save receipt"
+Teacher > team16-lb "Find receipt"
+team16-lb > team16-api-a "Lookup"
+team16-lb > team16-api-b "Lookup"
+team16-api-a > team16-handouts "Read receipt"
+team16-api-b > team16-handouts "Read receipt"
+team16-record-handout > team16-receipts "Index receipt"
+team16-api-a > team16-receipts "Find receipt"
+team16-api-b > team16-receipts "Find receipt"

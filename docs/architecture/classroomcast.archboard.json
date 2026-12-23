@@ -1,0 +1,307 @@
+{
+  "format": "archboard",
+  "version": 1,
+  "title": "ClassroomCast - Team 16",
+  "show": "mixed",
+  "notes": "The classroom server streams lessons on local Wi-Fi even when internet access is unavailable. After class, an authorized teacher uploads a PDF to handouts/ in S3. A filtered S3 PUT event starts Lambda, which writes a JSON receipt under receipts/ and indexes its key in DynamoDB. One ALB spans team16-public-a and team16-public-b and sends HTTPS lookup traffic to a healthy private API target.",
+  "zones": [
+    {
+      "id": "z1",
+      "kind": "network",
+      "label": "team16-vpc",
+      "x": 3,
+      "y": 0,
+      "w": 17,
+      "h": 15,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "z2",
+      "kind": "zone",
+      "label": "us-east-1a",
+      "parent": "z1",
+      "x": 6,
+      "y": 1,
+      "w": 13,
+      "h": 6,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "z3",
+      "kind": "zone",
+      "label": "us-east-1b",
+      "parent": "z1",
+      "x": 6,
+      "y": 8,
+      "w": 13,
+      "h": 6,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "z4",
+      "kind": "subnet",
+      "label": "team16-public-a",
+      "access": "public",
+      "parent": "z2",
+      "x": 6.5,
+      "y": 1.5,
+      "w": 5,
+      "h": 5,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "z5",
+      "kind": "subnet",
+      "label": "team16-app-a",
+      "access": "private",
+      "parent": "z2",
+      "x": 12,
+      "y": 1.5,
+      "w": 6.5,
+      "h": 5,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "z6",
+      "kind": "subnet",
+      "label": "team16-public-b",
+      "access": "public",
+      "parent": "z3",
+      "x": 6.5,
+      "y": 8.5,
+      "w": 5,
+      "h": 5,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "z7",
+      "kind": "subnet",
+      "label": "team16-app-b",
+      "access": "private",
+      "parent": "z3",
+      "x": 12,
+      "y": 8.5,
+      "w": 6.5,
+      "h": 5,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "lan",
+      "kind": "group",
+      "label": "Classroom-WiFi",
+      "x": -10,
+      "y": 1,
+      "w": 11,
+      "h": 12,
+      "technology": {
+        "pack": "generic"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "t",
+      "role": "client",
+      "label": "Teacher",
+      "x": -4,
+      "y": 2,
+      "zone": "lan",
+      "technology": {
+        "pack": "generic"
+      }
+    },
+    {
+      "id": "c",
+      "role": "service",
+      "label": "team16-classroom",
+      "x": -4,
+      "y": 6,
+      "zone": "lan",
+      "technology": {
+        "pack": "generic"
+      }
+    },
+    {
+      "id": "s",
+      "role": "client",
+      "label": "Students",
+      "x": -4,
+      "y": 10,
+      "zone": "lan",
+      "technology": {
+        "pack": "generic"
+      }
+    },
+    {
+      "id": "lb",
+      "role": "load-balancer",
+      "label": "team16-lb",
+      "x": 4,
+      "y": 7,
+      "zone": "z1",
+      "technology": {
+        "pack": "aws"
+      },
+      "notes": "One internet-facing ALB enabled in team16-public-a and team16-public-b. Both EC2 targets serve the same API."
+    },
+    {
+      "id": "a",
+      "role": "vm",
+      "label": "team16-api-a",
+      "x": 15,
+      "y": 3.5,
+      "zone": "z5",
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "b",
+      "role": "vm",
+      "label": "team16-api-b",
+      "x": 15,
+      "y": 10.5,
+      "zone": "z7",
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "pdf",
+      "role": "object-storage",
+      "label": "team16-handouts",
+      "x": 4,
+      "y": -3,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "fn",
+      "role": "function",
+      "label": "team16-record-handout",
+      "x": 10,
+      "y": -3,
+      "technology": {
+        "pack": "aws"
+      }
+    },
+    {
+      "id": "db",
+      "role": "nosql-db",
+      "label": "team16-receipts",
+      "x": 16,
+      "y": -3,
+      "technology": {
+        "pack": "aws"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "t",
+      "to": "c",
+      "kind": "request",
+      "label": "Share screen"
+    },
+    {
+      "id": "e2",
+      "from": "c",
+      "to": "s",
+      "kind": "request",
+      "label": "Live lesson"
+    },
+    {
+      "id": "e3",
+      "from": "t",
+      "to": "pdf",
+      "kind": "request",
+      "label": "Upload PDF"
+    },
+    {
+      "id": "e4",
+      "from": "pdf",
+      "to": "fn",
+      "kind": "async",
+      "label": "PDF added"
+    },
+    {
+      "id": "e5",
+      "from": "fn",
+      "to": "pdf",
+      "kind": "request",
+      "label": "Save receipt"
+    },
+    {
+      "id": "e6",
+      "from": "t",
+      "to": "lb",
+      "kind": "request",
+      "label": "Find receipt"
+    },
+    {
+      "id": "e7",
+      "from": "lb",
+      "to": "a",
+      "kind": "request",
+      "label": "Lookup"
+    },
+    {
+      "id": "e8",
+      "from": "lb",
+      "to": "b",
+      "kind": "request",
+      "label": "Lookup"
+    },
+    {
+      "id": "e9",
+      "from": "a",
+      "to": "pdf",
+      "kind": "request",
+      "label": "Read receipt"
+    },
+    {
+      "id": "e10",
+      "from": "b",
+      "to": "pdf",
+      "kind": "request",
+      "label": "Read receipt"
+    },
+    {
+      "id": "e11",
+      "from": "fn",
+      "to": "db",
+      "kind": "request",
+      "label": "Index receipt"
+    },
+    {
+      "id": "e12",
+      "from": "a",
+      "to": "db",
+      "kind": "request",
+      "label": "Find receipt"
+    },
+    {
+      "id": "e13",
+      "from": "b",
+      "to": "db",
+      "kind": "request",
+      "label": "Find receipt"
+    }
+  ]
+}
