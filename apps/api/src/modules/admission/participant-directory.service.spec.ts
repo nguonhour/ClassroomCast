@@ -114,7 +114,7 @@ describe('ParticipantDirectoryService', () => {
       'NONE',
     ],
   ])(
-    'reports the latest remove/block outcome as mediaAccess (%o -> %s)',
+    'reports the latest remove, block or revoke outcome as mediaAccess (%o -> %s)',
     async (operation, expected) => {
       prisma.classOperation.findMany.mockResolvedValue([
         { participantId: PARTICIPANT_ID, ...operation },
@@ -139,7 +139,13 @@ describe('ParticipantDirectoryService', () => {
       ];
       expect(query.where).toMatchObject({
         classroomSessionId: CLASSROOM_ID,
-        action: { in: ['REMOVE_PARTICIPANT', 'BLOCK_PARTICIPANT'] },
+        action: {
+          in: [
+            'REMOVE_PARTICIPANT',
+            'BLOCK_PARTICIPANT',
+            'REVOKE_PARTICIPANT_MEDIA',
+          ],
+        },
       });
       expect(query.orderBy).toEqual({ startedAt: 'desc' });
       expect(query.distinct).toEqual(['participantId']);

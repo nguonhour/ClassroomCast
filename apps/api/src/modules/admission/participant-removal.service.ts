@@ -3,6 +3,7 @@ import type { MediaAccessResult } from '@classroomcast/shared';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
+import { REVOKE_ACTION } from '../broadcast/participant-media-revocation.service';
 
 // TODO(D03): a block reaches only rows sharing this browser's
 // classroom-scoped reference. Clearing browser data or using another device
@@ -55,13 +56,17 @@ const ACTIVE_CLASS_STATES = ['CREATED', 'OPEN'];
  */
 const NO_MEDIA = 'NO_MEDIA';
 
-/** The class operations that end a participant's media access. */
-export const REMOVAL_OPERATIONS = [
+/**
+ * The class operations that end a participant's media access: a remove, a
+ * block, or a later media revoke (T16.06) that tries again.
+ */
+export const MEDIA_ENDING_OPERATIONS = [
   RULES.REMOVE.operation,
   RULES.BLOCK.operation,
+  REVOKE_ACTION,
 ] as const;
 
-/** What a remove/block operation says about the student's media access. */
+/** What one of those operations says about the student's media access. */
 export function mediaAccessOf(operation: {
   resultState: string;
   externalOperationReference: string | null;
@@ -249,14 +254,14 @@ export class ParticipantRemovalService {
     });
 
     // An admitted student holds media access. So may one whose earlier
-    // remove or block was never confirmed by the media server (D23).
+    // remove, block or revoke was not confirmed by the media server (D23).
     const hadMedia =
       participant.admissionState === 'ADMITTED' ||
       (await tx.classOperation.findFirst({
         where: {
           classroomSessionId: params.classroomSessionId,
           participantId: params.participantId,
-          action: { in: [...REMOVAL_OPERATIONS] },
+          action: { in: [...MEDIA_ENDING_OPERATIONS] },
           resultState: { not: 'CONFIRMED' },
         },
         select: { id: true },

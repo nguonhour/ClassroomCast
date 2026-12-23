@@ -8,7 +8,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
   mediaAccessOf,
-  REMOVAL_OPERATIONS,
+  MEDIA_ENDING_OPERATIONS,
 } from './participant-removal.service';
 
 type Access = { status: 'not_found' } | { status: 'not_owner' };
@@ -102,7 +102,7 @@ export class ParticipantDirectoryService {
     return { status: 'ok', participant: toSummary(row, media) };
   }
 
-  /** Latest remove/block outcome per participant (D23: keep it visible). */
+  /** Latest remove, block or revoke outcome per participant (D23). */
   private async latestMediaAccess(
     classroomSessionId: string,
     participantId?: string,
@@ -110,7 +110,7 @@ export class ParticipantDirectoryService {
     const operations = await this.prisma.classOperation.findMany({
       where: {
         classroomSessionId,
-        action: { in: [...REMOVAL_OPERATIONS] },
+        action: { in: [...MEDIA_ENDING_OPERATIONS] },
         ...(participantId
           ? { participantId }
           : { participantId: { not: null } }),
