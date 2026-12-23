@@ -56,13 +56,13 @@ Prerequisite from the roadmap — Policy authority confirmed.
 
 Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
-| Task   | Deliverable                            | What you do                                                                                                | Size / priority | Status  | Evidence |
-| ------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.72 | Create policy_leases table             | Record which classroom operation holds the right to change DNS policy on a network scope.                  | S / Must        | Planned | —        |
-| T16.73 | Create policy_operations table         | Store apply, verify, restore and recovery operations with their current state and outcome.                 | S / Must        | Planned | —        |
-| T16.77 | Implement exclusive lease              | Grant only one active policy lease per scope so two classes cannot overwrite each other’s changes.         | M / Must        | Planned | —        |
-| T16.79 | Persist baseline and desired snapshots | Save the original settings and intended settings so changes can be compared and recovered after a restart. | M / Must        | Planned | —        |
-| T16.87 | Persist owned changes                  | Record which settings this classroom actually changed so cleanup can target those settings.                | M / Must        | Planned | —        |
+| Task   | Deliverable                            | What you do                                                                                                | Size / priority | Status  | Evidence                                                                               |
+| ------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------------------------------------------------------------------------------------- |
+| T16.72 | Create policy_leases table             | Record which classroom operation holds the right to change DNS policy on a network scope.                  | S / Must        | Done    | **Implemented** · [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T16.73 | Create policy_operations table         | Store apply, verify, restore and recovery operations with their current state and outcome.                 | S / Must        | Done    | **Implemented** · [1548758](https://github.com/nguonhour/ClassroomCast/commit/1548758) |
+| T16.77 | Implement exclusive lease              | Grant only one active policy lease per scope so two classes cannot overwrite each other’s changes.         | M / Must        | Planned | —                                                                                      |
+| T16.79 | Persist baseline and desired snapshots | Save the original settings and intended settings so changes can be compared and recovered after a restart. | M / Must        | Planned | —                                                                                      |
+| T16.87 | Persist owned changes                  | Record which settings this classroom actually changed so cleanup can target those settings.                | M / Must        | Planned | —                                                                                      |
 
 ## Administration
 
@@ -76,10 +76,10 @@ Prerequisite from the roadmap — Auth and audit schema.
 
 Prerequisite from the roadmap — Each feature ready before its tests.
 
-| Task   | Deliverable                | What you do                                                                                                         | Size / priority | Status  | Evidence |
-| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must        | Planned | —        |
-| T17.02 | Test admission regression  | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes.                    | M / Must        | Planned | —        |
+| Task   | Deliverable                | What you do                                                                                                         | Size / priority | Status      | Evidence                                                                                                   |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| T17.01 | Test roster and attendance | Run a roster through guest matching, classification and finalization and compare the results with the agreed rules. | M / Must        | Planned     | —                                                                                                          |
+| T17.02 | Test admission regression  | Repeat the main guest join, approval and rejection scenarios after integrating Sprint 2 changes.                    | M / Must        | In progress | [admission-regression.e2e-spec.ts](../../../apps/api/test/jest/admission/admission-regression.e2e-spec.ts) |
 
 ## Midterm demo
 
@@ -98,9 +98,16 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
   - **Media revocation.** Remove and block already ask LiveKit to disconnect the student and record the result as a class operation. Dyhengmesa's T16.06–T16.08 should add retries and stream verification on top of this, not a second revoke path.
   - **Open sockets.** The existing realtime recheck closes a removed or blocked student's open socket within about 30 seconds, and reconnecting is refused. Closing it immediately belongs with Nguonhour's T16.16.
   - **What `ENDED` means.** LiveKit confirmed the student was disconnected (or was not in the room). It does not invalidate a subscribe token already issued, so a modified client could rejoin until that token expires (300 seconds by default). Detecting such a rejoin belongs with T16.06–T16.08; short-lived tokens are the backstop D23 describes.
-  - **Unresolved operations.** Nothing retries an `UNRESOLVED` remove or block yet, or one left in progress if the API stopped mid-way. Both show as `UNRESOLVED` in the participant list. Retry and recovery belong with T16.06–T16.08.
+  - **Unresolved operations.** Nothing retries an `UNRESOLVED` remove or block automatically, or one left in progress if the API stopped mid-way. Both show as `UNRESOLVED` in the participant list until the teacher's `POST .../media/revoke` (T16.06–T16.08) is confirmed.
   - **Vocabulary (D27).** `REMOVE_PARTICIPANT`/`BLOCK_PARTICIPANT`, the audit outcome `REQUESTED`, and the `NO_MEDIA` marker (stored in `externalOperationReference` because no field says "nothing to revoke") are provisional until D27 is settled.
   - **Auto-admit classes.** A removed student who asks again is let straight back in when the class admits automatically, so Block is the teacher's real tool there. This follows the existing join rules (D02); UI08 copy may want to say so.
   - **Not in scope.** Unblock (shown on UI08) is not a Sprint 02 task.
+- **Admission regression (T17.02), 20 December 2026.** 7 new tests repeat the guest join, approval and rejection journeys over HTTP after participant management (#53) and media revocation (#54) were merged. LiveKit room control is replaced in these tests. Run them again once attendance is integrated; the task stays open until then.
+  - **Found and fixed: the list kept saying `UNRESOLVED`.** After an `UNRESOLVED` removal, a later `POST .../media/revoke` (T16.06–T16.08) that was `CONFIRMED` still left `mediaAccess: UNRESOLVED` in the participant list. The list, and the check a block makes before asking LiveKit again, now also read `REVOKE_PARTICIPANT_MEDIA`. 2 more tests cover this.
+- **Policy tables (T16.72, T16.73), checked 20 December 2026.** `policy_leases` and `policy_operations` were created by the first migration ([PR #8](https://github.com/nguonhour/ClassroomCast/pull/8)). Their columns, types, required fields and foreign keys match the [physical design](../../database/postgresql-physical-design.md).
+  - **Checked against the local database.** Apply, verify, restore and recover operations can be stored. The database refuses a repeated `operationId` on one lease, a negative retry count, an operation without a lease, and deleting a lease that has operations. The 6 existing policy database tests pass; they save both tables but use a simulated DNS target.
+  - **Not enforced yet: one active lease per scope.** The database accepts a second active lease on the same scope. The rule belongs to T16.77, and its index needs the lease state names (D27).
+  - **Not enforced yet: state names.** `lease_state` and `result_state` accept any text until D27 is settled.
+  - **For T16.77: the lease's scope.** The database accepts a lease on a different scope from the one its classroom uses (D30), so the lease code must check that they match.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

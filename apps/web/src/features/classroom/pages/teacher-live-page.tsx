@@ -1,20 +1,25 @@
-import type { ClassroomSharingState } from '@classroomcast/shared';
+import type {
+  ClassroomParticipantRecord,
+  ClassroomSharingState,
+} from '@classroomcast/shared';
 import { ArrowLeft, Presentation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
-import { useClassrooms } from './classroom-context';
-import { EndClassDialog } from './components/end-class-dialog';
-import { ScreenCapturePreview } from './components/screen-capture-preview';
-import { WaitingRoomPanel } from './components/waiting-room-panel';
+import { useClassrooms } from '../classroom-context';
+import { BlockParticipantDialog } from '../components/block-participant-dialog';
+import { EndClassDialog } from '../components/end-class-dialog';
+import { RemoveParticipantDialog } from '../components/remove-participant-dialog';
+import { ScreenCapturePreview } from '../components/screen-capture-preview';
+import { WaitingRoomPanel } from '../components/waiting-room-panel';
 import {
   formatTime24,
   getClassStatusDisplay,
   getNetworkStatusDisplay,
   getParticipantStatusDisplay,
   getSharingStatusDisplay,
-} from './status-helpers';
+} from '../status-helpers';
 
 /**
  * UI06 · Live classroom (TeacherLive.dc.html) — T13.63–T13.65, T13.72, T13.80, T13.87.
@@ -29,8 +34,20 @@ export function TeacherLivePage() {
     loadClassroomById,
     setSharingState,
     decideParticipant,
+    performParticipantAction,
     endClassroom,
   } = useClassrooms();
+
+  const [participantDialog, setParticipantDialog] = useState<{
+    kind: 'remove' | 'block';
+    participant: ClassroomParticipantRecord;
+  } | null>(null);
+  const [participantBusyId, setParticipantBusyId] = useState<string | null>(
+    null,
+  );
+  const [participantStatusMessage, setParticipantStatusMessage] = useState<
+    string | null
+  >(null);
 
   const [localShare, setLocalShare] = useState<{
     id: string;
@@ -156,6 +173,70 @@ export function TeacherLivePage() {
     }
   }
 
+  async function handleConfirmParticipantRemoval() {
+    if (!classroom || !participantDialog) return;
+    const { kind, participant } = participantDialog;
+    const action = kind === 'block' ? 'BLOCK' : 'REMOVE';
+    const displayName =
+      participant.displayName?.trim() ||
+      en.classroom.participants.unnamedStudent;
+
+    setActionError(null);
+    setParticipantStatusMessage(null);
+    setParticipantBusyId(participant.id);
+    const result = await performParticipantAction(
+      classroom.id,
+      participant.id,
+      action,
+    );
+    setParticipantBusyId(null);
+    setParticipantDialog(null);
+
+    if (result.status === 'ok') {
+      const res = result.response;
+      if (res.admissionState === 'REMOVED') {
+        const suffix =
+          res.mediaAccess === 'ENDED'
+            ? en.classroom.participants.removedEndedSuffix
+            : res.mediaAccess === 'UNRESOLVED'
+              ? en.classroom.participants.removedUnresolvedSuffix
+              : en.classroom.participants.removedNoneSuffix;
+        setParticipantStatusMessage(`${displayName} ${suffix}`);
+      } else if (res.admissionState === 'BLOCKED') {
+        const suffix =
+          res.mediaAccess === 'ENDED'
+            ? en.classroom.participants.blockedEndedSuffix
+            : res.mediaAccess === 'UNRESOLVED'
+              ? en.classroom.participants.blockedUnresolvedSuffix
+              : en.classroom.participants.blockedNoneSuffix;
+        setParticipantStatusMessage(`${displayName} ${suffix}`);
+      }
+      return;
+    }
+
+    if (result.status === 'conflict') {
+      const messages: Partial<Record<string, string>> =
+        en.classroom.live.conflictMessages;
+      setActionError(
+        messages[result.code] ?? en.classroom.live.conflictMessages.GENERIC,
+      );
+      if (result.code === 'NOT_ALLOWED') {
+        void loadClassroomById(classroom.id);
+      }
+      return;
+    }
+
+    if (result.status === 'unauthorized') {
+      setActionError(en.classroom.unauthorizedNote);
+    } else if (result.status === 'forbidden') {
+      setActionError(en.classroom.live.conflictMessages.ACCESS_DENIED);
+    } else if (result.status === 'not_found') {
+      setActionError(en.classroom.live.conflictMessages.NOT_FOUND);
+    } else {
+      setActionError(en.classroom.actionErrorNote);
+    }
+  }
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -265,7 +346,22 @@ export function TeacherLivePage() {
                   {en.classroom.live.admittedHeading} · {admitted.length} of{' '}
                   {classroom.capacity}
                 </h2>
+                <Button asChild size="sm" variant="secondary">
+                  <Link to={`/teacher/classes/${classroom.id}/participants`}>
+                    {en.classroom.participants.manageButton}
+                  </Link>
+                </Button>
               </div>
+
+              {participantStatusMessage && (
+                <div
+                  aria-live="polite"
+                  className="rounded-lg border border-info/30 bg-info-soft px-3 py-2 text-sm text-ink"
+                  role="status"
+                >
+                  {participantStatusMessage}
+                </div>
+              )}
 
               {admitted.length === 0 ? (
                 <p className="text-sm text-ink-3">
@@ -285,6 +381,11 @@ export function TeacherLivePage() {
                         <th className="px-3 py-2.5" scope="col">
                           {en.classroom.live.tableStatus}
                         </th>
+                        {classroom.classroomState === 'OPEN' && (
+                          <th className="px-3 py-2.5" scope="col">
+                            {en.classroom.participants.colActions}
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -294,6 +395,7 @@ export function TeacherLivePage() {
                           student.connectionState,
                           sharingState,
                         );
+                        const isBusy = participantBusyId === student.id;
                         return (
                           <tr
                             className="border-b border-sand last:border-b-0"
@@ -311,6 +413,38 @@ export function TeacherLivePage() {
                                 tone={statusChip.tone}
                               />
                             </td>
+                            {classroom.classroomState === 'OPEN' && (
+                              <td className="px-3 py-2.5 whitespace-nowrap">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Button
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      setParticipantDialog({
+                                        kind: 'remove',
+                                        participant: student,
+                                      })
+                                    }
+                                    size="sm"
+                                    variant="ghost"
+                                  >
+                                    {en.classroom.participants.removeButton}
+                                  </Button>
+                                  <Button
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      setParticipantDialog({
+                                        kind: 'block',
+                                        participant: student,
+                                      })
+                                    }
+                                    size="sm"
+                                    variant="ghost"
+                                  >
+                                    {en.classroom.participants.blockButton}
+                                  </Button>
+                                </div>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -393,6 +527,33 @@ export function TeacherLivePage() {
         onConfirm={handleEndConfirm}
         onOpenChange={setEndOpen}
         open={endOpen}
+      />
+
+      <RemoveParticipantDialog
+        admissionMode={classroom.admissionMode}
+        onConfirm={handleConfirmParticipantRemoval}
+        onOpenChange={(open) => {
+          if (!open) setParticipantDialog(null);
+        }}
+        open={participantDialog?.kind === 'remove'}
+        participantName={participantDialog?.participant.displayName ?? null}
+        submitting={
+          participantDialog?.kind === 'remove' &&
+          participantBusyId === participantDialog.participant.id
+        }
+      />
+
+      <BlockParticipantDialog
+        onConfirm={handleConfirmParticipantRemoval}
+        onOpenChange={(open) => {
+          if (!open) setParticipantDialog(null);
+        }}
+        open={participantDialog?.kind === 'block'}
+        participantName={participantDialog?.participant.displayName ?? null}
+        submitting={
+          participantDialog?.kind === 'block' &&
+          participantBusyId === participantDialog.participant.id
+        }
       />
     </div>
   );

@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRouter } from '@/app/router';
 import { AuthProvider } from '@/features/auth/auth-context';
 import { connectRealtime } from '@/shared/lib/realtime';
-import { GuestPlayer } from './guest-player';
-import { GuestWaitingPage } from './guest-waiting-page';
+import { GuestPlayer } from './components/guest-player';
+import { GuestWaitingPage } from './pages/guest-waiting-page';
 
 vi.mock('@/shared/lib/realtime', () => ({ connectRealtime: vi.fn() }));
 

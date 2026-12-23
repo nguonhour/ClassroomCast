@@ -37,6 +37,10 @@ import {
   type ParticipantDecisionResult,
   type RotateJoinCodeResult,
 } from './classroom-api';
+import {
+  performParticipantActionApi,
+  type PerformParticipantActionResult,
+} from './participant-api';
 
 export type ClassroomLoadStatus =
   'loading' | 'ready' | 'not_implemented' | 'error';
@@ -67,6 +71,12 @@ export interface ClassroomContextValue {
     participantId: string,
     action: ParticipantAction,
   ) => Promise<ParticipantDecisionResult>;
+  performParticipantAction: (
+    classroomId: string,
+    participantId: string,
+    action: ParticipantAction,
+    operationId?: string,
+  ) => Promise<PerformParticipantActionResult>;
 }
 
 /**
@@ -448,6 +458,66 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const performParticipantAction = useCallback(
+    async (
+      classroomId: string,
+      participantId: string,
+      action: ParticipantAction,
+      operationId?: string,
+    ): Promise<PerformParticipantActionResult> => {
+      const result = await performParticipantActionApi({
+        classroomId,
+        participantId,
+        action,
+        operationId,
+      });
+
+      if (result.status === 'ok') {
+        requestSeqRef.current.set(
+          classroomId,
+          (requestSeqRef.current.get(classroomId) ?? 0) + 1,
+        );
+        setClassrooms((prev) =>
+          prev.map((c) => {
+            if (c.id !== classroomId) return c;
+            return {
+              ...c,
+              participants: c.participants.map((p) => {
+                if (p.id !== participantId) return p;
+                if (result.response.admissionState === 'ADMITTED') {
+                  return {
+                    ...p,
+                    admissionState: 'ADMITTED',
+                    connectionState: 'CONNECTED',
+                    admittedAt: result.response.admittedAt,
+                  };
+                }
+                if (result.response.admissionState === 'REJECTED') {
+                  return {
+                    ...p,
+                    admissionState: 'REJECTED',
+                    connectionState: 'DISCONNECTED',
+                    rejectedAt: result.response.rejectedAt,
+                  };
+                }
+                return {
+                  ...p,
+                  admissionState: result.response.admissionState,
+                  connectionState:
+                    result.response.mediaAccess === 'UNRESOLVED'
+                      ? p.connectionState
+                      : 'DISCONNECTED',
+                };
+              }),
+            };
+          }),
+        );
+      }
+      return result;
+    },
+    [],
+  );
+
   const value = useMemo<ClassroomContextValue>(
     () => ({
       classrooms,
@@ -466,6 +536,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       endClassroom,
       setSharingState,
       decideParticipant,
+      performParticipantAction,
     }),
     [
       classrooms,
@@ -484,6 +555,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       endClassroom,
       setSharingState,
       decideParticipant,
+      performParticipantAction,
     ],
   );
 

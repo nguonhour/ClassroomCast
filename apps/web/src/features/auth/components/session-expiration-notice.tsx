@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Button } from '@/shared/ui';
 import { getEstimatedStaffServerTime } from '@/shared/lib/api-client';
-import { useAuth } from './auth-context';
+import { useAuth } from '../auth-context';
 
 const SESSION_WARNING_MS = 5 * 60 * 1000;
 

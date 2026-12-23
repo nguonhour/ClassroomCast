@@ -15,7 +15,7 @@ import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service'
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
 import { withClassroomLock } from './with-classroom-lock';
 
-const REVOKE_ACTION = 'REVOKE_PARTICIPANT_MEDIA';
+export const REVOKE_ACTION = 'REVOKE_PARTICIPANT_MEDIA';
 const MAX_OPERATION_ID_LENGTH = 128;
 
 // TODO(D27): participant admission state vocabulary is not finalized; update
