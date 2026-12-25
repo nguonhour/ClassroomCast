@@ -29,7 +29,6 @@ const SYS_NAV_ITEMS: readonly AppNavItem[] = [
     to: '/sys/profiles',
     label: en.nav.restrictionProfiles,
     icon: Shield,
-    disabled: true,
   },
   {
     to: '/sys/settings',
@@ -62,6 +61,11 @@ const NET_NAV_ITEMS: readonly AppNavItem[] = [
     label: en.nav.applyAndVerify,
     icon: SlidersHorizontal,
     disabled: true,
+  },
+  {
+    to: '/net/profiles',
+    label: en.nav.restrictionProfiles,
+    icon: Shield,
   },
   {
     to: '/net/diagnostics',

@@ -1,5 +1,6 @@
 import { Route } from 'react-router';
 import { ProtectedRoute } from '@/features/auth/components/protected-route';
+import { teacherRestrictionRoutes } from '@/features/restrictions/routes';
 import { SystemStatusPage } from '@/features/system-status/pages/system-status-page';
 import {
   TeacherClassroomScope,
@@ -31,6 +32,7 @@ export const classroomRoutes = (
         <Route element={<ParticipantsPage />} path="classes/:id/participants" />
         <Route element={<ParticipantsPage />} path="participants" />
         <Route element={<ScreenSharePage />} path="screen-share" />
+        {teacherRestrictionRoutes}
         <Route element={<SystemStatusPage />} path="status" />
       </Route>
     </Route>
