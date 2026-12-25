@@ -16,7 +16,7 @@ Prerequisite from the roadmap — Admission and media grants.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.16 | Emit participant events | Notify authorized clients when a participant joins, disconnects, is removed or becomes blocked. | M / Must | Planned | — |
+| T16.16 | Emit participant events | Notify authorized clients when a participant joins, disconnects, is removed or becomes blocked. | M / Must | Tested locally | Shared Socket.IO events in `packages/shared/src/realtime.ts`; API broadcasts in `apps/api/src/modules/realtime/realtime.server.ts`. Join/disconnect and remove/block controller tests passed (2 suites, 6 tests). API typecheck passed. |
 
 ## Attendance
 

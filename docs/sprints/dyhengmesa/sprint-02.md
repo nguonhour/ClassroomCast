@@ -8,10 +8,8 @@ Policy service, media integration and Scrum facilitation
 
 ## Current position
 
-- **Participant media revocation (`T16.06–T16.08`):** Merged into `develop` via [PR #54](https://github.com/nguonhour/ClassroomCast/pull/54) (`ba0eea3`) and verified locally.
-- **Broadcast controls & audio (`T16.39–T16.43`, `T16.52`, `T16.54`):** Implemented and tested locally on `feat/broadcast-controls-audio` (`6141d9e`).
-- **Restriction profile APIs & validation (`T16.57–T16.62`, `T16.64`, `T16.71`):** Implemented and tested locally on `feat/restriction-profile-apis` (unit tests, PostgreSQL E2E `restriction-profiles.e2e-spec.ts`, and Postman). Open decisions marked `TODO(D07)`, `TODO(D15)`, and `TODO(D27)`.
-- **Next up:** Policy apply and restore (`T16.74–T16.91`).
+- **Policy apply, verify, status, restore & reconcile (`T16.74`, `T16.75`, `T16.78`, `T16.80`, `T16.81`, `T16.83`, `T16.84`, `T16.86`, `T16.88`, `T16.89`, `T16.90`, `T16.91`):** Implemented and tested locally on `feat/policy-apply-restore` (31 API unit suites / 245 tests, 4 PostgreSQL E2E suites including `policy-enforcement.e2e-spec.ts`, 9/9 Playwright API tests, and live AdGuard Home `v1.0.2` Postman verification). Open decisions marked `TODO(D06)`, `TODO(D07)`, `TODO(D11)`, `TODO(D15)`, and `TODO(D27)`.
+- **Next up:** Integration tests (`T17.03–T17.06`) and midterm policy demo (`T18.04`).
 
 ## Participant management
 
@@ -58,18 +56,18 @@ Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.74 | Implement AdGuard adapter | Translate the backend’s policy requests into calls to the local AdGuard Home service. | M / Must | Planned | — |
-| T16.75 | Implement enforcement health check | Check whether the DNS enforcement service is reachable and able to respond. | M / Must | Planned | — |
-| T16.78 | Read baseline configuration | Read the network’s current DNS settings before applying any classroom restriction. | M / Must | Planned | — |
-| T16.80 | Apply policy | Send the selected classroom restrictions to the authorized network’s filtering service. | M / Must | Planned | — |
-| T16.81 | Read back configuration | Read the running filter configuration back and compare it with the requested settings. | M / Must | Planned | — |
-| T16.83 | Verify blocked domain | From the affected client, confirm the chosen restricted test domain is blocked. | M / Must | Planned | — |
-| T16.84 | Verify allowed exception | From the same client, confirm an approved exception remains reachable. | M / Must | Planned | — |
-| T16.86 | Implement operation status API | Return a policy operation’s current stage, outcome and any checks still awaiting verification. | M / Must | Planned | — |
-| T16.88 | Restore owned changes | Undo the classroom’s recorded changes while preserving unrelated network settings. | M / Must | Planned | — |
-| T16.89 | Verify restoration | Check the restored configuration and client behavior before marking restoration successful. | M / Must | Planned | — |
-| T16.90 | Reconcile failed apply | After a failed apply, compare actual settings with the saved snapshots and record or repair partial changes. | M / Must | Planned | — |
-| T16.91 | Reconcile failed restore | After a failed restore, determine which owned changes remain and recover them safely. | M / Must | Planned | — |
+| T16.74 | Implement AdGuard adapter | Translate the backend’s policy requests into calls to the local AdGuard Home service. | M / Must | Tested locally | `feat/policy-apply-restore`; `adguard.client.ts`, `adguard-policy.adapter.spec.ts`, `policy-enforcement.e2e-spec.ts`, live AdGuard `v1.0.2` |
+| T16.75 | Implement enforcement health check | Check whether the DNS enforcement service is reachable and able to respond. | M / Must | Tested locally | `feat/policy-apply-restore`; `GET /api/enforcement/health`, unit + E2E + live AdGuard `v1.0.2` Postman verified |
+| T16.78 | Read baseline configuration | Read the network’s current DNS settings before applying any classroom restriction. | M / Must | Tested locally | `feat/policy-apply-restore`; `readBaseline` (`schemaVersion: 1`), unit + E2E + live AdGuard `v1.0.2` verified |
+| T16.80 | Apply policy | Send the selected classroom restrictions to the authorized network’s filtering service. | M / Must | Tested locally | `feat/policy-apply-restore`; `POST /api/scopes/:scopeId/policy-operations`, exclusive lease (`409`), unit + E2E + Postman verified |
+| T16.81 | Read back configuration | Read the running filter configuration back and compare it with the requested settings. | M / Must | Tested locally | `feat/policy-apply-restore`; `readBackApply` updates `ownedChanges[].applied`, unit + E2E + live AdGuard verified |
+| T16.83 | Verify blocked domain | From the affected client, confirm the chosen restricted test domain is blocked. | M / Must | Tested locally | `feat/policy-apply-restore`; `DnsVerificationService` (`0.0.0.0`/NXDOMAIN), `DEGRADED` on override, unit + E2E + live AdGuard verified |
+| T16.84 | Verify allowed exception | From the same client, confirm an approved exception remains reachable. | M / Must | Tested locally | `feat/policy-apply-restore`; `DnsVerificationService` exception check, unit + E2E + live AdGuard (`wikipedia.org`) verified |
+| T16.86 | Implement operation status API | Return a policy operation’s current stage, outcome and any checks still awaiting verification. | M / Must | Tested locally | `feat/policy-apply-restore`; `GET /api/scopes/:scopeId/status` & `/policy-operations/:operationId` (`DESIRED`/`APPLYING`/`VERIFIED`/`DEGRADED`/`FAILED`/`RESTORING`/`RESTORED`/`UNRESOLVED`) |
+| T16.88 | Restore owned changes | Undo the classroom’s recorded changes while preserving unrelated network settings. | M / Must | Tested locally | `feat/policy-apply-restore`; `POST /api/scopes/:scopeId/restore` preserves mid-class IT rules & schedule, unit + E2E + live AdGuard verified |
+| T16.89 | Verify restoration | Check the restored configuration and client behavior before marking restoration successful. | M / Must | Tested locally | `feat/policy-apply-restore`; `readBackRestore` + DNS recheck before `RESTORED`, unit + E2E + live AdGuard verified |
+| T16.90 | Reconcile failed apply | After a failed apply, compare actual settings with the saved snapshots and record or repair partial changes. | M / Must | Tested locally | `feat/policy-apply-restore`; `reconcileFailedApply` & `POST /api/scopes/:scopeId/reconcile` preserve `originalConfiguration`, unit + E2E + live AdGuard verified |
+| T16.91 | Reconcile failed restore | After a failed restore, determine which owned changes remain and recover them safely. | M / Must | Tested locally | `feat/policy-apply-restore`; `reconcileFailedRestore` surfaces `UNRESOLVED` on outage and recovers to `RESTORED` via `/reconcile`, unit + E2E + live AdGuard verified |
 
 ## Integration tests
 
@@ -92,8 +90,8 @@ Prerequisite from the roadmap — Integrated core features.
 
 ## Review and carry-over
 
-- **Pending decisions noted in code:** `TODO(D07)` (JSONB policy rule contract and parent-block/child-exception precedence), `TODO(D15)` (exact `SYS` vs `NET` scope-approval boundary for `T16.63`), and `TODO(D27)` (candidate audit action names for profile CRUD).
-- **Awaiting review/acceptance:** `T16.06–T16.08` (merged in PR #54), `T16.39–T16.43`, `T16.52`, `T16.54` (`feat/broadcast-controls-audio`), and `T16.57–T16.62`, `T16.64`, `T16.71` (`feat/restriction-profile-apis`).
-- **Next action:** Proceed to policy apply and restore (`T16.74–T16.91`).
+- **Pending decisions noted in code:** `TODO(D06, D27)` (exclusive active-lease partial unique index and final lease/operation/audit vocabularies), `TODO(D07)` (`PolicyVersion.content` rule schema and precedence), `TODO(D11)` (default lease duration and retry ceiling), and `TODO(D15)` (role-permission matrix alongside active `UserScopeGrant`).
+- **Awaiting review/acceptance:** `T16.74`, `T16.75`, `T16.78`, `T16.80`, `T16.81`, `T16.83`, `T16.84`, `T16.86`, `T16.88`, `T16.89`, `T16.90`, `T16.91` on `feat/policy-apply-restore`.
+- **Note:** `T16.83` and `T16.84` currently probe the scoped AdGuard DNS resolver directly from the API; affected-client probe (`T16.82`) and local classroom path checks (`T16.85`) are tracked separately with Mengkong.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

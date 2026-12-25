@@ -28,6 +28,9 @@ const CERT_PATH = join(CERT_DIR, 'dev-cert.pem');
 const KEY_PATH = join(CERT_DIR, 'dev-key.pem');
 const WEB_PORT = 5173;
 const HTTPS_PORT = 443;
+// Nginx owns public HTTPS on every platform. Vite remains an internal
+// development server behind it, so LAN URLs never need a port suffix.
+const PUBLIC_PORT = HTTPS_PORT;
 const READY_TIMEOUT_MS = 90_000;
 
 const HELP = `Usage: pnpm dev:lan [options]
@@ -88,8 +91,9 @@ export function chooseAddress(interfaces, requested) {
 
 /** Everything that depends on the address, in one place. */
 export function lanEnvironment(address, proxyToken) {
-  const origin = `https://${address}`;
-  const liveKitUrl = `wss://${address}/livekit`;
+  const portSuffix = PUBLIC_PORT === 443 ? '' : `:${PUBLIC_PORT}`;
+  const origin = `https://${address}${portSuffix}`;
+  const liveKitUrl = `wss://${address}${portSuffix}/livekit`;
   return {
     WEB_ORIGIN: origin,
     LIVEKIT_URL: 'ws://localhost:7880',
@@ -305,7 +309,16 @@ function restoreLocalServices(proxyToken) {
 function requestStatus(address, port, path, ca) {
   return new Promise((resolve) => {
     const request = get(
-      { host: address, port, path, ca, timeout: 5000, agent: false },
+      {
+        // The LAN address, not loopback: it is what phones use, and Docker can
+        // answer on 127.0.0.1 while refusing the LAN address.
+        host: address,
+        port,
+        path,
+        ca,
+        timeout: 5000,
+        agent: false,
+      },
       (response) => {
         response.resume();
         resolve(String(response.statusCode));
@@ -336,17 +349,21 @@ async function waitUntilReady(address, ca, stopped) {
   ];
   while (pending.length > 0) {
     const results = await Promise.all(
-      pending.map(([, path]) => requestStatus(address, HTTPS_PORT, path, ca)),
+      pending.map(([, path]) => requestStatus(address, PUBLIC_PORT, path, ca)),
     );
     if (stopped()) return false;
     pending = pending.filter((_, index) => results[index] !== '200');
     if (pending.length === 0) return true;
     if (Date.now() > deadline) {
       const failed = results.filter((status) => status !== '200');
+      const hint =
+        process.platform === 'darwin' && failed.includes('ECONNRESET')
+          ? '\nIn Docker Desktop, open Settings > Advanced, turn on "Allow privileged port forwarding to external machines", apply, and run this again.'
+          : '';
       throw new SetupError(
         `These checks did not pass in time:\n${pending
           .map(([name, path], index) => `  ${name} (${path}): ${failed[index]}`)
-          .join('\n')}\nLook for errors in the output above.`,
+          .join('\n')}\nLook for errors in the output above.${hint}`,
       );
     }
     await sleep(1000);
@@ -355,9 +372,10 @@ async function waitUntilReady(address, ca, stopped) {
 }
 
 function printReady(address, name, caPath) {
+  const portSuffix = PUBLIC_PORT === 443 ? '' : `:${PUBLIC_PORT}`;
   console.log(`
 ────────────────────────────────────────────────────────────
-  ClassroomCast is ready:  https://${address}   (${name})
+  ClassroomCast is ready:  https://${address}${portSuffix}   (${name})
 
   Use this address on every device, including this computer.
 
@@ -368,7 +386,7 @@ function printReady(address, name, caPath) {
      Never share rootCA-key.pem from that folder.
   3. Open the address above.
 
-  If a phone cannot connect, allow TCP ${HTTPS_PORT}, TCP 7881 and UDP 7882
+  If a phone cannot connect, allow TCP ${PUBLIC_PORT}, TCP 7881 and UDP 7882
   in this computer's firewall. Some public networks also stop
   devices from reaching each other; use a hotspot there.
   These checks ran on this computer, not from a phone.

@@ -1,6 +1,6 @@
 # Development HTTPS for LAN devices
 
-**Status:** Maintained. `pnpm dev:lan` uses bridge-network Nginx for portless HTTPS on Linux, macOS and Windows. Server-side checks and physical-device verification are recorded in [section 6](#6-testing-and-verification).
+**Status:** Maintained. `pnpm dev:lan` uses bridge-network Nginx for portless HTTPS on every platform. Server-side checks and physical-device verification are recorded in [section 6](#6-testing-and-verification).
 
 Use this guide to open ClassroomCast on a phone or another laptop.
 
@@ -9,7 +9,7 @@ Use this guide to open ClassroomCast on a phone or another laptop.
 | Work on this computer only                | `pnpm dev`     | `http://localhost:5173` | [Quickstart](../../README.md) only             |
 | Test from a phone or another computer too | `pnpm dev:lan` | The address it prints   | [One-time setup](#3-set-up-this-computer-once) |
 
-`pnpm dev:lan` finds this computer's current LAN address and uses it for that run only. It does not edit `.env` files, so nothing needs undoing when you change networks or go back to `pnpm dev`. Open the printed portless URL, such as `https://192.168.0.35/join`.
+`pnpm dev:lan` finds this computer's current LAN address and uses it for that run only. It does not edit `.env` files, so nothing needs undoing when you change networks or go back to `pnpm dev`. It uses a portless URL, such as `https://192.168.0.35/join`.
 
 HTTPS is needed because the staff and student cookies are always `Secure`, and browsers offer screen capture only in a secure context. Browsers make an exception for `localhost`, but not for a LAN address.
 
@@ -22,7 +22,7 @@ flowchart LR
   DEVICES["Team laptops and phones"]
   subgraph HOST["Development computer and Docker"]
     NGINX["Nginx container<br/>HTTPS, TCP 443<br/>TLS ends here"]
-    VITE["Vite on host<br/>HTTP, TCP 5173"]
+    VITE["Vite on host<br/>HTTP TCP 5173"]
     API["NestJS API<br/>127.0.0.1:4000"]
     subgraph LIVEKIT["LiveKit container"]
       SIGNAL["Signaling<br/>TCP 7880"]
@@ -37,13 +37,13 @@ flowchart LR
   DEVICES <-->|"Media, not through Nginx"| MEDIA
 ```
 
-| Public path | Upstream                                  | Carries                                                                             |
-| ----------- | ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| `/`         | Nginx to Vite                             | The web app and Vite's hot module replacement (HMR) WebSocket                       |
-| `/api/`     | Nginx to Vite to `http://127.0.0.1:4000`  | The API and Socket.IO (`/api/sessions/socket.io`). The path is passed on unchanged. |
-| `/livekit/` | Nginx to Vite to `http://127.0.0.1:7880/` | LiveKit signaling. Vite removes the `/livekit` prefix.                              |
+| Public path | Upstream                                              | Carries                                                                             |
+| ----------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `/`         | HTTPS entry point to Vite                             | The web app and Vite's hot module replacement (HMR) WebSocket                       |
+| `/api/`     | HTTPS entry point to Vite to `http://127.0.0.1:4000`  | The API and Socket.IO (`/api/sessions/socket.io`). The path is passed on unchanged. |
+| `/livekit/` | HTTPS entry point to Vite to `http://127.0.0.1:7880/` | LiveKit signaling. Vite removes the `/livekit` prefix.                              |
 
-Nginx terminates HTTPS on host port 443 and reaches host-run Vite over Docker's bridge using `host.docker.internal`. Vite proxies API and signaling requests over loopback. A random per-run token authenticates Nginx's forwarded-client header at Vite; Vite removes the token before proxying upstream. The browser sees one origin, so `SameSite=Strict` cookies work and API requests need no cross-origin access. Docker publishes port 443, so Vite itself needs no privileged port.
+Nginx terminates HTTPS on host port 443 and reaches host-run Vite over Docker's bridge using `host.docker.internal`. Vite proxies API and signaling requests over loopback on every platform. The browser sees one origin, so `SameSite=Strict` cookies work and API requests need no cross-origin access.
 
 Configuration: [vite.config.ts](../../apps/web/vite.config.ts), [dev-lan.mjs](../../scripts/dev-lan.mjs), the `nginx` and `livekit` services in [docker-compose.yml](../../infrastructure/docker/docker-compose.yml), and the [development Nginx template](../../infrastructure/nginx/dev/classroomcast.conf.template).
 
@@ -89,10 +89,10 @@ sequenceDiagram
 
 ## 2. Design decisions
 
-- **Nginx terminates development HTTPS.** Docker bridge networking and `host.docker.internal` let Nginx reach host-run Vite on macOS and Linux without host networking. The browser uses port 443's default HTTPS port, so the URL is portless. Production proxy decisions are recorded in [D31](../project-management/decision-log.md#11-reverse-proxy).
+- **Use the printed HTTPS address.** Nginx handles HTTPS on port 443 on every platform. Production proxy decisions are recorded in [D31](../project-management/decision-log.md#11-reverse-proxy).
 - **One origin for web, API and signaling.** Vite proxies `/api/` and `/livekit/` over loopback, including WebSocket upgrades. WebRTC media still goes directly between the browsers and LiveKit.
 - **One command instead of edited files.** The LAN address appears in several settings. [dev-lan.mjs](../../scripts/dev-lan.mjs) derives them all from one detected address and passes them as environment variables, which take priority over `.env` files.
-- **No HTTP fallback.** Use the printed `https://<LAN_IP>` URL. Nginx listens on TCP 443; do not change it to HTTP or add `:5173`.
+- **No HTTP fallback.** Use the printed HTTPS URL on port 443.
 - **Signaling through Vite, media direct.** Signaling is a WebSocket, which Vite can proxy. Media is WebRTC traffic sent to the address in `LIVEKIT_NODE_IP`. A working signaling connection therefore does not prove that media works.
 
 ### Two LiveKit URLs
@@ -114,7 +114,7 @@ The default is `false`, which ignores the header. The API accepts no other value
 
 ## 3. Set up this computer (once)
 
-Complete the [development quickstart](../../README.md#development-quickstart) first. LAN mode uses host-run Vite behind Docker bridge-network Nginx. It needs Docker Engine or Docker Desktop plus free TCP ports 443, 5173 and 4000.
+Complete the [development quickstart](../../README.md#development-quickstart) first. LAN mode needs Docker Engine or Docker Desktop, plus free TCP ports 443, 5173 and 4000.
 
 1. **Install mkcert** using your platform's package manager. For example:
 
@@ -138,7 +138,7 @@ Complete the [development quickstart](../../README.md#development-quickstart) fi
    mkcert -install
    ```
 
-3. **Allow the required ports in the firewall**, if one is active: TCP 443, TCP 7881 and UDP 7882. Friends do not need direct access to Vite on port 5173. On macOS, if prompted, allow incoming connections for Docker Desktop and Node. With UFW on Linux, limit them to your Wi-Fi interface (find its name with `ip -br addr`):
+3. **Allow the required ports in the firewall**, if one is active: TCP 443, TCP 7881 and UDP 7882. On macOS, allow incoming connections for Docker Desktop when prompted. With UFW on Linux, limit them to your Wi-Fi interface (find its name with `ip -br addr`):
 
    ```sh
    sudo ufw allow in on <interface> to any port 443,7881 proto tcp
@@ -147,7 +147,9 @@ Complete the [development quickstart](../../README.md#development-quickstart) fi
 
    On Windows, allow Docker Desktop and Node through Windows Defender Firewall for private networks. A rule for an interface keeps working when the address changes. A rule for one subnet, such as `192.168.1.0/24`, does not. Read [section 7](#7-security-limitations-and-future-hardening) before using a public network.
 
-4. **Trust the CA on each phone or laptop** you test with. See [section 4](#4-trust-the-development-ca-on-each-device).
+4. **On macOS with Docker Desktop, let other devices reach port 443.** Open Docker Desktop → Settings → Advanced, turn on **Allow privileged port forwarding to external machines** (some versions call it "Allow privileged port mapping"), and apply. Without it, `127.0.0.1` works but the LAN address resets the connection.
+
+5. **Trust the CA on each phone or laptop** you test with. See [section 4](#4-trust-the-development-ca-on-each-device).
 
 ### Protect the private keys
 
@@ -233,11 +235,11 @@ The command:
 
 1. Finds the LAN address, ignoring Docker, virtual machines and VPNs. If it finds several, it stops and lists them.
 2. Checks Docker, the `.env` files, the ports and the certificate.
-3. Starts the Docker services and recreates LiveKit if its address changed.
+3. Starts the database, Redis and LiveKit Docker services, and recreates LiveKit if its address changed.
 4. Starts Nginx on TCP 443, then starts Vite and the API with the values for this address.
-5. Waits until Nginx, the web app, API and LiveKit signaling answer over HTTPS, then prints the portless address.
+5. Waits until the web app, API and LiveKit signaling answer over HTTPS, then prints the address.
 
-Press Ctrl+C to stop. It then stops Nginx and returns LiveKit to the address in `infrastructure/docker/.env`, so that `pnpm dev` works.
+Press Ctrl+C to stop. It stops Nginx when used and returns LiveKit to the address in `infrastructure/docker/.env`, so that `pnpm dev` works.
 
 ```sh
 docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml up -d
@@ -269,10 +271,10 @@ Manual test by the team on one LAN, December 2026. Device models, operating syst
 | A phone can open ClassroomCast                                | Verified    |
 | A phone can join a classroom                                  | Verified    |
 | The teacher's shared screen appears on the phone              | Verified    |
-| Shared audio is heard on the phone                            | **Pending** |
+| Shared audio is heard on the phone                            | Verified    |
 | The selected WebRTC candidate pair has been inspected         | **Pending** |
 | Media is confirmed to use the LiveKit media port, not Nginx   | **Pending** |
-| Two phones at the same time                                   | **Pending** |
+| Two phones at the same time                                   | Verified    |
 | Rate limits record each phone's own address in the live setup | **Pending** |
 
 Historical test of the earlier Nginx-based `pnpm dev:lan` on one Linux laptop, 18 December 2026. It used a copy of the project on other ports, with headless Chromium on the same laptop, not a phone. The current bridge-network configuration needs its own verification.
@@ -287,25 +289,30 @@ Historical test of the earlier Nginx-based `pnpm dev:lan` on one Linux laptop, 1
 
 Historical direct-Vite LAN smoke test on macOS, 18 December 2026. That implementation printed `https://192.168.0.35:5173` and returned HTTP 200 for `/`, `/join`, `/api/health` and `/livekit/`. It does not verify the current Nginx bridge configuration.
 
-Current portless Nginx bridge smoke test on macOS, 18 December 2026. `pnpm dev:lan` started successfully and printed `https://192.168.0.35` with no port. Using the local mkcert CA, requests to `/`, `/join`, `/api/health`, `/livekit/` and Nginx's health route all returned HTTP 200. This verifies the server-side Nginx, Vite, API and signaling routes on this Mac, not another device or a complete media session.
+Historical portless Nginx bridge smoke test on macOS, 18 December 2026. `pnpm dev:lan` started successfully and printed `https://192.168.0.35` with no port. Using the local mkcert CA, requests to `/`, `/join`, `/api/health`, `/livekit/` and Nginx's health route all returned HTTP 200. This verifies that earlier run only, not another device or a complete media session.
 
-| Check                                           | Status      |
-| ----------------------------------------------- | ----------- |
-| Portless HTTPS and certificate validation       | Verified    |
-| Join page and API health through Nginx and Vite | Verified    |
-| LiveKit signaling HTTP route                    | Verified    |
-| Phone CA trust, join flow and media             | **Pending** |
+On 25 December 2026, a macOS Docker Desktop run published Nginx on `0.0.0.0:443` and passed its loopback health check, but requests from the Mac to its own LAN address reset during TLS. The cause was that Docker Desktop was not forwarding ports below 1024 to the LAN address. After turning on the setting in [section 3](#3-set-up-this-computer-once), `/join`, `/api/health` and `/livekit/` returned HTTP 200 through the LAN address from this Mac. The team then reported that, on phones and other devices, the join page opened without a certificate warning, joining a class worked, the shared screen and sound played, and two or more phones worked at the same time. Device models, operating systems and browser versions were not recorded.
+
+| Check                                           | Status   |
+| ----------------------------------------------- | -------- |
+| Portless HTTPS and certificate validation       | Verified |
+| Join page and API health through Nginx and Vite | Verified |
+| LiveKit signaling HTTP route                    | Verified |
+| Phone CA trust, join flow and media             | Verified |
 
 Automated tests cover `TRUST_PROXY`, the separate allowance for each forwarded address, and the `LIVEKIT_PUBLIC_URL` fallback. They do not replace the pending live checks.
 
 ### Check from the server
 
+Use `https://<LAN_IP>` as the origin on every platform.
+
 ```sh
 CA="$(mkcert -CAROOT)/rootCA.pem"
-curl --cacert "$CA" https://<LAN_IP>/
-curl --cacert "$CA" https://<LAN_IP>/join
-curl --cacert "$CA" https://<LAN_IP>/api/health
-curl --cacert "$CA" https://<LAN_IP>/livekit/
+LAN_ORIGIN='<LAN_IP>'
+curl --cacert "$CA" "https://$LAN_ORIGIN/"
+curl --cacert "$CA" "https://$LAN_ORIGIN/join"
+curl --cacert "$CA" "https://$LAN_ORIGIN/api/health"
+curl --cacert "$CA" "https://$LAN_ORIGIN/livekit/"
 ```
 
 | Address       | Expected response | Shows that                             |
@@ -321,15 +328,15 @@ Do not use `curl -k`. It hides certificate problems.
 
 Use Chrome or Edge DevTools on a laptop.
 
-1. **Secure context.** In the Console, `window.isSecureContext` returns `true` and `location.origin` returns `https://<LAN_IP>` (no port).
+1. **Secure context.** In the Console, `window.isSecureContext` returns `true`. `location.origin` is the exact printed HTTPS origin.
 2. **Cookies.** Sign in, then open Application → Cookies. `staff_access` has path `/api` and `staff_refresh` has path `/api/auth`. Both show Secure, HttpOnly and SameSite Strict.
 3. **WebSockets.** Open Network, filter by WS and reload the page. Each connection below shows status 101.
 
-   | Connection                                | When it appears                              |
-   | ----------------------------------------- | -------------------------------------------- |
-   | `wss://<LAN_IP>/?token=…`                 | On page load (Vite HMR)                      |
-   | `wss://<LAN_IP>/api/sessions/socket.io/…` | On pages with live classroom updates         |
-   | `wss://<LAN_IP>/livekit/rtc/…`            | When the teacher shares or a student watches |
+   | Connection                                    | When it appears                              |
+   | --------------------------------------------- | -------------------------------------------- |
+   | `wss://<LAN_ORIGIN>/?token=…`                 | On page load (Vite HMR)                      |
+   | `wss://<LAN_ORIGIN>/api/sessions/socket.io/…` | On pages with live classroom updates         |
+   | `wss://<LAN_ORIGIN>/livekit/rtc/…`            | When the teacher shares or a student watches |
 
 4. **Hot reload.** Change some visible text and save. The page updates without a full reload. With the Verbose level turned on, the Console also shows a `[vite] hot updated` message. Undo the change before committing.
 5. **Classroom.** Create and start a class as the teacher, join from a phone, admit the student if the class uses manual admission, and share the screen.
@@ -355,31 +362,32 @@ Record the date, devices and browser versions, then update the results table.
 
 | Symptom                                       | Likely cause and fix                                                                                                                                                                          |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The phone times out                           | It is on another network, the firewall blocks TCP 443, or the Wi-Fi isolates devices. Check the firewall rules, then try a hotspot.                                                           |
+| The phone times out                           | It is on another network, the firewall blocks TCP 443, or Wi-Fi isolates devices. Check the firewall rules, then try a hotspot.                                                               |
+| Connection reset on macOS                     | Docker Desktop is not forwarding port 443. Turn on the setting in [section 3](#3-set-up-this-computer-once).                                                                                  |
 | A certificate warning on the phone            | The phone does not trust the CA. On iOS, check the full-trust switch in [section 4](#ios-and-ipados).                                                                                         |
 | The page loads but there is no video          | Media is blocked. Allow UDP 7882 and TCP 7881. If the address changed while LAN mode was running, restart it.                                                                                 |
 | Sign-in returns 403, or Socket.IO is refused  | The address in the browser is not the one that was printed.                                                                                                                                   |
-| 502 Bad Gateway                               | Nginx cannot reach host-run Vite, or Vite cannot reach the API/LiveKit. Check Docker Desktop and the terminal output.                                                                         |
+| 502 Bad Gateway                               | On Linux/Windows, Nginx cannot reach Vite. On every platform, Vite may not reach the API/LiveKit. Check the terminal output.                                                                  |
 | "Cookie has been rejected" in the Console     | The page was opened over `http://` from another device. Use `pnpm dev:lan`.                                                                                                                   |
-| `ERR_SSL_PROTOCOL_ERROR`                      | `pnpm dev` serves plain HTTP. Stop it and run `pnpm dev:lan`, then use the exact HTTPS URL it prints (no port).                                                                               |
+| `ERR_SSL_PROTOCOL_ERROR`                      | `pnpm dev` serves plain HTTP. Stop it and run `pnpm dev:lan`, then use the exact HTTPS URL it prints.                                                                                         |
 | `pnpm dev` signs in with 403, or has no video | `.env` still holds LAN values from an older setup. Restore the localhost values from each `.env.example`, remove `LIVEKIT_PUBLIC_URL`, run `docker compose … up -d`, then restart `pnpm dev`. |
 
 ## 7. Security limitations and future hardening
 
-**HTTPS through Nginx does not close the other ports.** Devices on the LAN may still bypass the web proxy:
+**HTTPS does not close the other ports.** Devices on the LAN may still bypass the web proxy:
 
-| Port               | Service           | Listens on          | Needed by other devices in this setup    |
-| ------------------ | ----------------- | ------------------- | ---------------------------------------- |
-| TCP 443            | Nginx HTTPS       | Published by Docker | Yes                                      |
-| TCP 5173           | Vite HTTP         | All interfaces      | No, but Nginx needs it                   |
-| TCP 4000           | API               | All interfaces      | No                                       |
-| TCP 7880           | LiveKit signaling | All interfaces      | No, Vite proxies signaling               |
-| TCP 7881           | LiveKit media     | All interfaces      | Yes, as the fallback when UDP is blocked |
-| UDP 7882           | LiveKit media     | All interfaces      | Yes                                      |
-| TCP 5432, TCP 6380 | PostgreSQL, Redis | Loopback only       | No                                       |
+| Port               | Service           | Listens on                           | Needed by other devices in this setup    |
+| ------------------ | ----------------- | ------------------------------------ | ---------------------------------------- |
+| TCP 443            | Nginx HTTPS       | Published by Docker on Linux/Windows | Yes on Linux/Windows                     |
+| TCP 5173           | Vite HTTP         | All interfaces                       | Nginx proxies to it                      |
+| TCP 4000           | API               | All interfaces                       | No                                       |
+| TCP 7880           | LiveKit signaling | All interfaces                       | No, Vite proxies signaling               |
+| TCP 7881           | LiveKit media     | All interfaces                       | Yes, as the fallback when UDP is blocked |
+| UDP 7882           | LiveKit media     | All interfaces                       | Yes                                      |
+| TCP 5432, TCP 6380 | PostgreSQL, Redis | Loopback only                        | No                                       |
 
 - **Do not rely on UFW alone.** Vite and the API are ordinary host listeners, so UFW rules apply to them. Docker-published Nginx and LiveKit ports may not follow UFW filtering in the same way. A UFW rule does not prove that 443, 7880, 7881 or 7882 is blocked; test from another device.
-- **Restricting direct access is a separate hardening task.** It could bind Vite, the API and LiveKit signaling to loopback. This setup leaves them open so that existing development workflows keep working. Port 5173 is still reachable directly on the LAN, but friends should use port 443.
+- **Restricting direct access is a separate hardening task.** It could bind Vite, the API and LiveKit signaling to loopback. This setup leaves them open so that existing development workflows keep working. Friends should use the printed HTTPS URL.
 - **The LiveKit media ports must stay reachable.** Closing them stops video and audio.
 - **The development CA is not for production.** Installing a private CA on students' own devices is not practical, and it gives whoever holds the CA key power over those devices.
 - **A network change interrupts LAN mode.** A running session keeps the old address. Follow [the steps for changing networks](#when-the-laptop-changes-networks).

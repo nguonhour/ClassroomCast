@@ -7,6 +7,7 @@ import { AdmissionModule } from './modules/admission/admission.module';
 import { BroadcastModule } from './modules/broadcast/broadcast.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
+import { PolicyEnforcementModule } from './modules/policy-enforcement/policy-enforcement.module';
 import { RestrictionProfilesModule } from './modules/restriction-profiles/restriction-profiles.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { RestrictionProfilesModule } from './modules/restriction-profiles/restri
     BroadcastModule,
     RealtimeModule,
     ParticipantsModule,
+    PolicyEnforcementModule,
     RestrictionProfilesModule,
   ],
 })

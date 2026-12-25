@@ -54,6 +54,24 @@ export const envValidationSchema = Joi.object({
     .min(1)
     .max(1440)
     .default(120),
+  // Server-only AdGuard Home management API and DNS probe settings (T16.74–T16.91).
+  // Optional so local dev stacks without AdGuard Home still boot cleanly.
+  ADGUARD_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .allow('')
+    .optional(),
+  ADGUARD_USERNAME: Joi.string().allow('').optional(),
+  ADGUARD_PASSWORD: Joi.string().allow('').optional(),
+  ADGUARD_TIMEOUT_MS: Joi.number().integer().min(500).max(30000).default(5000),
+  ADGUARD_DNS_HOST: Joi.string().allow('').optional(),
+  ADGUARD_DNS_PORT: Joi.number().port().default(53),
+  // TODO(D11): lease expiry duration and retry ceiling remain provisional.
+  POLICY_LEASE_DURATION_MINUTES: Joi.number()
+    .integer()
+    .min(5)
+    .max(1440)
+    .default(120),
+  POLICY_MAX_AUTO_RETRIES: Joi.number().integer().min(0).max(5).default(1),
 })
   .custom((settings: ProductionSecuritySettings, helpers) => {
     const errors = securityConfigurationErrors(settings);

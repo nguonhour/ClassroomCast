@@ -9,6 +9,7 @@ import {
 } from '../participants/admitted-participant.guard';
 import { StudentStreamController } from './student-stream.controller';
 import { StudentStreamService } from './student-stream.service';
+import { RealtimeServer } from '../realtime/realtime.server';
 
 const CLASSROOM_ID = '22222222-2222-4222-8222-222222222222';
 const PARTICIPANT_ID = '55555555-5555-4555-8555-555555555555';
@@ -20,6 +21,7 @@ describe('StudentStreamController', () => {
     disconnect: jest.Mock;
     getStatus: jest.Mock;
   };
+  let realtime: { notifyParticipant: jest.Mock };
 
   beforeEach(async () => {
     studentStreams = {
@@ -27,12 +29,14 @@ describe('StudentStreamController', () => {
       disconnect: jest.fn(),
       getStatus: jest.fn(),
     };
+    realtime = { notifyParticipant: jest.fn().mockResolvedValue(undefined) };
 
     const moduleRef = await Test.createTestingModule({
       controllers: [StudentStreamController],
       providers: [
         AdmittedParticipantGuard,
         { provide: StudentStreamService, useValue: studentStreams },
+        { provide: RealtimeServer, useValue: realtime },
         { provide: PrismaService, useValue: {} },
       ],
     })
@@ -97,6 +101,16 @@ describe('StudentStreamController', () => {
     );
     await expect(controller.getStatus(CLASSROOM_ID, req)).resolves.toBe(
       statusResp,
+    );
+    expect(realtime.notifyParticipant).toHaveBeenNthCalledWith(
+      1,
+      'participant:joined',
+      { classroomSessionId: CLASSROOM_ID, participantId: PARTICIPANT_ID },
+    );
+    expect(realtime.notifyParticipant).toHaveBeenNthCalledWith(
+      2,
+      'participant:disconnected',
+      { classroomSessionId: CLASSROOM_ID, participantId: PARTICIPANT_ID },
     );
   });
 });

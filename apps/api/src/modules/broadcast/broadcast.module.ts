@@ -16,6 +16,7 @@ import { MediaClosureController } from './media-closure.controller';
 import { MediaTokenController } from './media-token.controller';
 import { ParticipantMediaRevocationController } from './participant-media-revocation.controller';
 import { StudentStreamController } from './student-stream.controller';
+import { RealtimeModule } from '../realtime/realtime.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { StudentStreamController } from './student-stream.controller';
     ParticipantsModule,
     RealtimeModule,
     LiveKitModule,
+    RealtimeModule,
   ],
   controllers: [
     BroadcastController,

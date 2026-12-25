@@ -138,14 +138,26 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async notifyAdmission(
-    event: 'admission:requested' | 'admission:approved' | 'admission:rejected',
+    event:
+      | 'admission:requested'
+      | 'admission:approved'
+      | 'admission:rejected'
+      | 'participant:joined'
+      | 'participant:disconnected'
+      | 'participant:removed'
+      | 'participant:blocked',
     { classroomSessionId, participantId }: AdmissionNotice,
   ) {
     const io = this.io;
     if (!io) return;
     // Build an allowlisted payload. Join results also contain private credentials.
     const notice = { classroomSessionId, participantId };
-    if (event !== 'admission:requested') {
+    if (event.startsWith('participant:')) {
+      // Guest sockets join this room only after admission and server-side
+      // verification. Pending guests never join it.
+      io.to(`classroom:${classroomSessionId}`).emit(event, notice);
+    }
+    if (event === 'admission:approved' || event === 'admission:rejected') {
       io.to(pendingRoom(classroomSessionId, participantId)).emit(event, notice);
     }
 
@@ -163,42 +175,16 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
-  /**
-   * Emits a backend-authoritative broadcast state update (T16.52) to the
-   * classroom's admitted guests (`classroom:<id>`) and re-verified owning
-   * teacher sockets (`teacher:<id>`). Never sends to pending guests or other
-   * classrooms, and omits all credentials/tokens.
-   */
-  async notifyBroadcastState(payload: BroadcastStateNotice) {
-    const io = this.io;
-    if (!io) return;
-
-    const notice: BroadcastStateNotice = {
-      classroomSessionId: payload.classroomSessionId,
-      broadcastId: payload.broadcastId,
-      state: payload.state,
-      publicationVersion: payload.publicationVersion,
-      occurredAt: payload.occurredAt,
-    };
-
-    io.to(classroomRoom(payload.classroomSessionId)).emit(
-      'broadcast:state',
-      notice,
-    );
-
-    const room = teacherRoom(payload.classroomSessionId);
-    const members = io.sockets.adapter.rooms.get(room);
-    if (!members) return;
-    await Promise.all(
-      [...members].map(async (id) => {
-        const peer = io.sockets.sockets.get(id);
-        if (!peer || peer.data.scope.kind !== 'staff') return;
-        await this.syncTeacherRooms(peer);
-        if (peer.connected && peer.rooms.has(room)) {
-          peer.emit('broadcast:state', notice);
-        }
-      }),
-    );
+  /** Broadcast allowlisted participant lifecycle notices to the owner's rooms. */
+  async notifyParticipant(
+    event:
+      | 'participant:joined'
+      | 'participant:disconnected'
+      | 'participant:removed'
+      | 'participant:blocked',
+    notice: AdmissionNotice,
+  ) {
+    return this.notifyAdmission(event, notice);
   }
 
   private async initializeRooms(socket: Peer) {
