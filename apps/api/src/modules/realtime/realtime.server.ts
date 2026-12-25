@@ -9,6 +9,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type {
   AdmissionNotice,
+  BroadcastStateNotice,
   RealtimeEvents,
   RealtimeHandshake,
 } from '@classroomcast/shared';
@@ -23,6 +24,7 @@ import { StudentAdmissionService } from '../admission/student-admission.service'
 import { PrismaService } from '../../common/database/prisma.service';
 
 const teacherRoom = (id: string) => 'teacher:' + id.toLowerCase();
+const classroomRoom = (id: string) => 'classroom:' + id.toLowerCase();
 const pendingRoom = (id: string, participant: string) =>
   `pending:${id.toLowerCase()}:${participant.toLowerCase()}`;
 
@@ -194,7 +196,7 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
       await socket.join(
         scope.kind === 'pending'
           ? pendingRoom(scope.classroomId, subjectId)
-          : `classroom:${scope.classroomId}`,
+          : classroomRoom(scope.classroomId),
       );
     }
     if (!socket.connected) return;

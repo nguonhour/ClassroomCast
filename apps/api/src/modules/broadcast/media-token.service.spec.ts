@@ -8,6 +8,7 @@ import { TokenVerifier } from 'livekit-server-sdk';
 import type { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitTokenService } from '../../adapters/livekit/livekit-token.service';
 import { MediaTokenService } from './media-token.service';
+import type { RealtimeServer } from '../realtime/realtime.server';
 
 const CLASSROOM_ID = '22222222-2222-4222-8222-222222222222';
 const TEACHER_ID = '11111111-1111-4111-8111-111111111111';
@@ -30,6 +31,7 @@ describe('MediaTokenService', () => {
     mediaGrant: { create: jest.Mock };
   };
   let livekitTokens: LiveKitTokenService;
+  let realtime: { notifyBroadcastState: jest.Mock };
   let service: MediaTokenService;
 
   beforeEach(() => {
@@ -49,9 +51,13 @@ describe('MediaTokenService', () => {
       },
     };
     livekitTokens = new LiveKitTokenService(new ConfigService(LIVEKIT_ENV));
+    realtime = {
+      notifyBroadcastState: jest.fn().mockResolvedValue(undefined),
+    };
     service = new MediaTokenService(
       prisma as unknown as PrismaService,
       livekitTokens,
+      realtime as unknown as RealtimeServer,
     );
   });
 
@@ -105,12 +111,21 @@ describe('MediaTokenService', () => {
       broadcasts: [],
     });
 
+    const now = new Date('2026-12-08T08:00:00.000Z');
     const result = await service.issueTeacherPublishToken({
       classroomSessionId: CLASSROOM_ID,
       teacher: { userId: TEACHER_ID, fullName: 'Dev Teacher' },
+      now,
     });
 
     expect(result.roomName).toBe(`classroom-${CLASSROOM_ID}`);
+    expect(realtime.notifyBroadcastState).toHaveBeenCalledWith({
+      classroomSessionId: CLASSROOM_ID,
+      broadcastId: null,
+      state: 'STARTING',
+      publicationVersion: null,
+      occurredAt: now.toISOString(),
+    });
   });
 
   it('throws 404 when the classroom does not exist', async () => {

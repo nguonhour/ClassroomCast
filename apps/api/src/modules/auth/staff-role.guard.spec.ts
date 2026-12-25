@@ -10,16 +10,22 @@ import { RequireStaffRole, StaffRoleGuard } from './staff-role.guard';
 class ExampleController {
   @RequireStaffRole('NET')
   networkSettings(this: void) {}
+
+  @RequireStaffRole('SYS', 'NET')
+  adminPolicy(this: void) {}
 }
 
 describe('StaffRoleGuard', () => {
   const guard = new StaffRoleGuard(new Reflector());
 
-  function check(roles: StaffRoleCode[]) {
+  function check(
+    roles: StaffRoleCode[],
+    handler: (this: void) => void = ExampleController.prototype.networkSettings,
+  ) {
     const context = new ExecutionContextHost(
       [{ user: { roles } }],
       ExampleController,
-      ExampleController.prototype.networkSettings,
+      handler,
     );
     return guard.canActivate(context);
   }
@@ -30,6 +36,14 @@ describe('StaffRoleGuard', () => {
 
   it('denies a system administrator without the required network role', () => {
     expect(() => check(['SYS'])).toThrow(ForbiddenException);
+  });
+
+  it('allows any listed role on multi-role endpoints and denies unlisted roles', () => {
+    expect(check(['SYS'], ExampleController.prototype.adminPolicy)).toBe(true);
+    expect(check(['NET'], ExampleController.prototype.adminPolicy)).toBe(true);
+    expect(() =>
+      check(['TCH'], ExampleController.prototype.adminPolicy),
+    ).toThrow(ForbiddenException);
   });
 
   it('checks request origin before staff authentication and role', () => {

@@ -69,3 +69,4 @@ export * from './admission.js';
 export * from './classroom.js';
 export * from './realtime.js';
 export * from './policy-enforcement.js';
+export * from './policy-profile.js';

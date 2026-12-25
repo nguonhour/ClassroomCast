@@ -13,6 +13,11 @@ export type PublicationVerificationResult =
   | { status: 'not_found' }
   | { status: 'unreachable'; reason: string };
 
+export type TeacherStopVerificationResult =
+  | { status: 'stopped' }
+  | { status: 'still_active'; trackCount: number; reason: string }
+  | { status: 'unreachable'; reason: string };
+
 export type SfuRevocationResult =
   { status: 'revoked' } | { status: 'unresolved'; reason: string };
 
@@ -135,6 +140,46 @@ export class LiveKitRoomService {
         error instanceof Error ? error.message : 'LiveKit verification failed';
       this.logger.warn(
         `LiveKit publication verification failed for room ${params.roomName}: ${reason}`,
+      );
+      return { status: 'unreachable', reason };
+    }
+  }
+
+  /**
+   * Confirms with LiveKit that the teacher has no remaining published tracks
+   * (screen share, system audio, or microphone) in the room (F07, T16.41).
+   * Absent participant (`not_found`) or zero published tracks confirms stop;
+   * any remaining track or transport error stays unresolved.
+   */
+  async verifyTeacherStopped(params: {
+    roomName: string;
+    participantIdentity: string;
+  }): Promise<TeacherStopVerificationResult> {
+    try {
+      const participant = await this.client.getParticipant(
+        params.roomName,
+        params.participantIdentity,
+      );
+      if (participant.tracks.length === 0) {
+        return { status: 'stopped' };
+      }
+
+      return {
+        status: 'still_active',
+        trackCount: participant.tracks.length,
+        reason: `Teacher ${params.participantIdentity} still has ${participant.tracks.length} active track(s) in room ${params.roomName}`,
+      };
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        return { status: 'stopped' };
+      }
+
+      const reason =
+        error instanceof Error
+          ? error.message
+          : 'LiveKit teacher stop verification failed';
+      this.logger.warn(
+        `LiveKit teacher stop verification failed for room ${params.roomName}: ${reason}`,
       );
       return { status: 'unreachable', reason };
     }

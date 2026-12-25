@@ -8,6 +8,7 @@ import { BroadcastModule } from './modules/broadcast/broadcast.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
 import { PolicyEnforcementModule } from './modules/policy-enforcement/policy-enforcement.module';
+import { RestrictionProfilesModule } from './modules/restriction-profiles/restriction-profiles.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { PolicyEnforcementModule } from './modules/policy-enforcement/policy-enf
     RealtimeModule,
     ParticipantsModule,
     PolicyEnforcementModule,
+    RestrictionProfilesModule,
   ],
 })
 export class AppModule {}

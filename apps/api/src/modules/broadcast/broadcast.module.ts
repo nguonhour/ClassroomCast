@@ -4,6 +4,7 @@ import { DatabaseModule } from '../../common/database/database.module';
 import { SecurityModule } from '../../common/security/security.module';
 import { AuthModule } from '../auth/auth.module';
 import { ParticipantsModule } from '../participants/participants.module';
+import { RealtimeModule } from '../realtime/realtime.module';
 import { LiveKitModule } from '../../adapters/livekit/livekit.module';
 import { BroadcastService } from './broadcast.service';
 import { MediaClosureService } from './media-closure.service';
@@ -24,6 +25,7 @@ import { RealtimeModule } from '../realtime/realtime.module';
     SecurityModule,
     AuthModule,
     ParticipantsModule,
+    RealtimeModule,
     LiveKitModule,
     RealtimeModule,
   ],

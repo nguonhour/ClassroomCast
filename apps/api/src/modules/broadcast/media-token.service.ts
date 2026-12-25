@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   PublishMediaTokenResponse,
@@ -13,6 +14,7 @@ import { PrismaService } from '../../common/database/prisma.service';
 import type { AuthenticatedParticipant } from '../participants/admitted-participant.guard';
 import { LiveKitTokenService } from '../../adapters/livekit/livekit-token.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
+import { RealtimeServer } from '../realtime/realtime.server';
 
 // Classroom states in which the owning teacher may obtain a publish token.
 // TODO(D27): the classroom state vocabulary (candidate CREATED/OPEN/ENDING/
@@ -39,6 +41,7 @@ export class MediaTokenService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly livekitTokens: LiveKitTokenService,
+    @Optional() private readonly realtime?: RealtimeServer,
   ) {}
 
   async issueTeacherPublishToken(params: {
@@ -46,67 +49,81 @@ export class MediaTokenService {
     teacher: AuthenticatedTeacher;
     now?: Date;
   }): Promise<PublishMediaTokenResponse> {
-    return withClassroomLock<PublishMediaTokenResponse>(
-      this.prisma,
-      params.classroomSessionId,
-      async (tx) => {
-        const classroom = await tx.classroomSession.findUnique({
-          where: { id: params.classroomSessionId },
-          select: {
-            id: true,
-            teacherId: true,
-            classroomState: true,
-            broadcasts: {
-              where: { endedAt: null },
-              orderBy: { createdAt: 'desc' },
-              take: 1,
-              select: {
-                id: true,
-                sfuRoomReference: true,
-              },
+    const now = params.now ?? new Date();
+    const { response, starting } = await withClassroomLock<{
+      response: PublishMediaTokenResponse;
+      starting: boolean;
+    }>(this.prisma, params.classroomSessionId, async (tx) => {
+      const classroom = await tx.classroomSession.findUnique({
+        where: { id: params.classroomSessionId },
+        select: {
+          id: true,
+          teacherId: true,
+          classroomState: true,
+          broadcasts: {
+            where: { endedAt: null },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              sfuRoomReference: true,
             },
           },
-        });
+        },
+      });
 
-        if (!classroom) {
-          throw new NotFoundException('Classroom session not found');
-        }
+      if (!classroom) {
+        throw new NotFoundException('Classroom session not found');
+      }
 
-        if (classroom.teacherId !== params.teacher.userId) {
-          throw new ForbiddenException(
-            'Only the owning teacher can publish in this classroom',
-          );
-        }
+      if (classroom.teacherId !== params.teacher.userId) {
+        throw new ForbiddenException(
+          'Only the owning teacher can publish in this classroom',
+        );
+      }
 
-        if (!PUBLISHABLE_CLASSROOM_STATES.includes(classroom.classroomState)) {
-          throw new ConflictException(
-            'Classroom session is not open for publishing',
-          );
-        }
+      if (!PUBLISHABLE_CLASSROOM_STATES.includes(classroom.classroomState)) {
+        throw new ConflictException(
+          'Classroom session is not open for publishing',
+        );
+      }
 
-        const activeBroadcast = classroom.broadcasts[0];
-        const roomName =
-          activeBroadcast?.sfuRoomReference.trim() ||
-          `classroom-${classroom.id}`;
-        const participantIdentity = `teacher:${params.teacher.userId}`;
+      const activeBroadcast = classroom.broadcasts[0];
+      const roomName =
+        activeBroadcast?.sfuRoomReference.trim() || `classroom-${classroom.id}`;
+      const participantIdentity = `teacher:${params.teacher.userId}`;
 
-        const issued = await this.livekitTokens.issueTeacherPublishToken({
-          roomName,
-          participantIdentity,
-          participantName: params.teacher.fullName,
-          now: params.now,
-        });
+      const issued = await this.livekitTokens.issueTeacherPublishToken({
+        roomName,
+        participantIdentity,
+        participantName: params.teacher.fullName,
+        now,
+      });
 
-        return {
+      return {
+        starting: !activeBroadcast,
+        response: {
           token: issued.token,
           livekitUrl: issued.livekitUrl,
           roomName: issued.roomName,
           participantIdentity: issued.participantIdentity,
           role: 'publisher',
           expiresAt: issued.expiresAt.toISOString(),
-        };
-      },
-    );
+        },
+      };
+    });
+
+    if (starting && this.realtime) {
+      await this.realtime.notifyBroadcastState({
+        classroomSessionId: params.classroomSessionId,
+        broadcastId: null,
+        state: 'STARTING',
+        publicationVersion: null,
+        occurredAt: now.toISOString(),
+      });
+    }
+
+    return response;
   }
 
   /**
