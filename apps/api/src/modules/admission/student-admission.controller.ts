@@ -239,8 +239,10 @@ export class StudentAdmissionController {
         };
       case 'admitted':
       case 'already_admitted':
-        if (result.status === 'admitted')
+        if (result.status === 'admitted') {
           await this.realtime.notifyAdmission('admission:approved', result);
+          await this.realtime.notifyParticipant('participant:joined', result);
+        }
         res.cookie(PENDING_COOKIE, result.credential, studentCookie);
         return {
           participantId: result.participantId,
