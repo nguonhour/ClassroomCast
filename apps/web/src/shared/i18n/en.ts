@@ -967,4 +967,261 @@ export const en = {
       detectedBrowserPrefix: 'Detected:',
     },
   },
+  restrictions: {
+    list: {
+      title: 'Restriction profiles',
+      subtitle:
+        'Reusable sets of website rules. Saving a profile never changes a network — a class or network administrator applies it separately.',
+      newProfileButton: 'New profile',
+      filterAriaLabel: 'Filter profiles by status',
+      filterAll: 'All',
+      filterActive: 'Active',
+      filterArchived: 'Archived',
+      colProfile: 'Profile',
+      colDefaultMode: 'When a site isn’t listed',
+      colRules: 'Rules',
+      colStatus: 'Status',
+      colAction: 'Action',
+      modeAllowShort: 'Allow it',
+      modeBlockShort: 'Block it',
+      statusActive: 'Active',
+      statusArchived: 'Archived',
+      editButton: 'Edit',
+      viewButton: 'View',
+      archiveButton: 'Archive',
+      updatedPrefix: 'Updated',
+      emptyTitle: 'No restriction profiles yet',
+      emptyBody:
+        'Create a profile to list websites to block or allow during a class. Saving a profile never changes any network until it is applied.',
+      emptyFilteredBody: 'No profiles match this status filter.',
+      showAllButton: 'Show all profiles',
+      loading: 'Loading restriction profiles…',
+      loadErrorTitle: 'Couldn’t load restriction profiles',
+      loadErrorBody:
+        'Check that the local ClassroomCast server is running, then try again.',
+      forbiddenError:
+        'You don’t have permission to manage restriction profiles.',
+      teacherScopeNote:
+        'Teachers only see active profiles. They can pick a profile for a class, but never edit its rules.',
+      knownLimitsTitle: 'Known limits.',
+      knownLimitsBody:
+        'Rules work through the kit’s DNS filter: they block websites by name. A VPN, a custom DNS setting or a direct IP address can get around them. They are not full traffic control.',
+      archivedToastSuffix:
+        'archived. Historical versions and class records are preserved, and active networks were not changed.',
+      archiveErrorFallback:
+        'Couldn’t archive this profile right now. Try again.',
+    },
+    editor: {
+      backToProfiles: 'All profiles',
+      newTitle: 'New restriction profile',
+      profileNameLabel: 'Profile name',
+      profileNamePlaceholder: 'e.g. Programming Lab',
+      descriptionLabel: 'Description',
+      descriptionPlaceholder:
+        'Short note explaining when teachers should choose this profile',
+      optionalTag: '(optional)',
+      statusNew: 'New profile',
+      statusVersionPrefix: 'Version',
+      statusArchived: 'Archived',
+      unsavedChanges: 'Unsaved changes',
+      discardButton: 'Discard',
+      saveNewButton: 'Save as version 1',
+      saveNextPrefix: 'Save as version',
+      savingButton: 'Saving…',
+      archiveButton: 'Archive profile',
+      archivedBannerTitle: 'This profile is archived.',
+      archivedBannerBody:
+        'Archived profiles cannot be edited or selected for new classes. All previous versions stay available for reference.',
+      nameRequiredError: 'Enter a profile name — 1 to 200 characters.',
+      nameTooLongError: 'Profile name must be 200 characters or fewer.',
+      descriptionTooLongError: 'Description must be 1000 characters or fewer.',
+      defaultModeHeading: 'When a site isn’t listed below',
+      modeAllowTitle: 'Allow it',
+      modeAllowHint: 'Block only what’s listed. For normal lessons.',
+      modeBlockTitle: 'Block it',
+      modeBlockHint: 'Allow only what’s listed. For exams.',
+      blockedHeading: 'Blocked sites',
+      blockedSubdomainHint: '· includes their subdomains',
+      blockedInputLabel: 'Site to block',
+      blockedInputPlaceholder: 'example.com',
+      blockedEmpty: 'No blocked sites added yet.',
+      allowedHeadingAllowMode: 'Always allow (exceptions)',
+      allowedHeadingBlockMode: 'Allowed sites (everything else is blocked)',
+      allowedInputLabel: 'Site to allow',
+      allowedInputPlaceholder: 'docs.python.org',
+      allowedEmpty: 'No allowed sites added yet.',
+      addSiteButton: 'Add',
+      removeSiteAriaPrefix: 'Remove',
+      alwaysReachableHeading: 'Always reachable',
+      notesAsideAriaLabel: 'Profile notes',
+      alwaysReachableBody:
+        'ClassroomCast needs local classroom addresses to keep working. They can never be blocked.',
+      versionHistoryHeading: 'Version history',
+      versionHistoryEmpty: 'No saved versions yet.',
+      saveNeverAppliesTitle: 'Saving doesn’t apply anything.',
+      saveNeverAppliesBody:
+        'It creates a new immutable version. Active classes stay on the version they started with until a new class or IT applies the updated version.',
+      savedToastPrefix: 'Saved as version',
+      savedToastSuffix:
+        '. Nothing changed on any network. Teachers can pick this version for new classes.',
+      validationSummaryTitle:
+        'Fix the highlighted website rules before saving.',
+      saveErrorFallback: 'Couldn’t save this profile right now. Try again.',
+      notFoundTitle: 'Profile not found',
+      notFoundBody:
+        'This restriction profile could not be found. It may not exist on this server.',
+      alreadyArchivedError:
+        'This profile was already archived and can no longer be edited.',
+      ruleErrors: {
+        blank: 'Enter a website name first, like example.com.',
+        invalidSyntax:
+          'Enter a plain website name like example.com — no https://, spaces, paths, wildcards, or IP addresses.',
+        invalidDots:
+          'Check the dots in this website name — remove leading, trailing, or double dots.',
+        invalidTld:
+          'Include a valid ending like .com, .org, or .edu (for example, example.com).',
+        tooLong: 'Website name must be 253 characters or fewer.',
+        protectedLocal:
+          'Must stay reachable for ClassroomCast and the local classroom network — it cannot be blocked.',
+        protectedLocalAllow:
+          'Already stays reachable on the local classroom network and does not need an exception rule.',
+        duplicateSameList: 'Already in this list.',
+        conflictExact:
+          'This site is in the other list — remove it there first.',
+        conflictBlockedSubdomainOfAllowed:
+          'Conflicts with a broader allowed site — remove the allowed parent site or do not block its subdomain.',
+        conflictAllowedParentOfBlocked:
+          'Conflicts with a blocked subdomain — remove the blocked subdomain first.',
+      },
+    },
+    archiveDialog: {
+      titlePrefix: 'Archive ',
+      titleSuffix: '?',
+      body: 'New classes won’t be able to select this profile. Existing versions, past classes, and audit records are kept, and active networks are not changed.',
+      keepActiveButton: 'Keep active',
+      confirmArchiveButton: 'Archive profile',
+      archivingButton: 'Archiving…',
+    },
+    selector: {
+      viewAllLink: 'See all restriction profiles',
+      modeAllowBadge: 'Allows unlisted sites',
+      modeBlockBadge: 'Blocks unlisted sites',
+      blockedCountSuffix: 'blocked',
+      allowedCountSuffix: 'allowed',
+      saveBeforeApplyNote:
+        'Choosing a profile here never changes the network immediately — restrictions only take effect once applied and verified.',
+    },
+    teacherPage: {
+      eyebrowFallback: 'Classroom network',
+      title: 'Website restrictions',
+      subtitle:
+        'See what is blocked in your class and whether restrictions or network restore have been checked. System administrators edit rules; teachers choose a profile for each class.',
+      classPickerLabel: 'Class to inspect',
+      noClassesTitle: 'No classes yet',
+      noClassesBody:
+        'Create a class first to see its website restriction status and restore progress here.',
+      createClassButton: 'Create a class',
+      profilesSectionTitle: 'Profiles available for your classes',
+      profilesReadOnlyNote:
+        'Read-only — select a profile when you create or edit a class.',
+      profilesEmpty:
+        'No active restriction profiles are set up on this server yet.',
+      inUseChip: 'Selected for this class',
+      modeAllowSentence: 'Everything is allowed except what’s listed below.',
+      modeBlockSentence: 'Everything is blocked except the sites below.',
+      blockedLabel: 'Blocked sites:',
+      allowedLabel: 'Always allowed:',
+      noSpecificDomains: 'No individual websites listed in this version.',
+      changeRequestTitle: 'Need a site allowed or blocked?',
+      changeRequestBody:
+        'Ask your system administrator to update the restriction profile. Updated rules create a new version for future classes without changing a running class.',
+      limitsTitle: 'Limits.',
+      limitsBody:
+        'Rules block websites by name through the kit’s DNS filter. A VPN, a custom DNS setting or a direct IP address can get around them — they help keep a lesson focused; they are not full traffic control.',
+    },
+    statusPanel: {
+      headingPrefix: 'Now ·',
+      refreshButton: 'Refresh status',
+      refreshingButton: 'Refreshing…',
+      applyButton: 'Apply restrictions',
+      applyingButton: 'Applying…',
+      retryCheckButton: 'Retry check',
+      retryingCheckButton: 'Checking…',
+      restoreButton: 'Restore network',
+      retryRestoreButton: 'Retry restore',
+      restoringButton: 'Restoring…',
+      safeRetryHint: 'Retrying is safe and never applies rules twice.',
+      loadingStatus: 'Checking network restriction status…',
+      statusUnavailable:
+        'Couldn’t reach the network status endpoint right now. Check the local server and try again — ClassroomCast never assumes restrictions or restore succeeded without checking.',
+      scopeForbidden:
+        'You don’t have access to inspect network restrictions on this kit.',
+      classAndSharingSeparateNote:
+        'Your class and screen sharing continue separately from network checks.',
+      desiredSummaryPrefix: 'Selected profile:',
+      desiredNotAppliedNote:
+        'A restriction profile is selected for this class, but it has not been applied and verified on the network filter yet.',
+      noProfileNote:
+        'No website restrictions are active on this kit right now.',
+      applyingNote:
+        'Applying website restrictions to the classroom network filter and checking that they work…',
+      verifiedNotePrefix: 'Active and checked on',
+      degradedTitle: 'Restriction check failed — treat network as unrestricted',
+      degradedBody:
+        'One or more checks did not pass after applying restrictions. Your class and screen sharing still work, but blocked websites may open until the check passes again.',
+      failedTitle: 'Could not verify website restrictions',
+      failedBody:
+        'ClassroomCast could not confirm the requested website rules on the network filter. Your class and screen sharing are unaffected, but restrictions are not verified.',
+      restoringNote:
+        'Putting the classroom network back to how it was before class and verifying the saved rules…',
+      restoredNote:
+        'Previous network rules are restored and verified on this kit.',
+      unresolvedApplyTitle: 'Restriction check unresolved',
+      unresolvedApplyBody:
+        'ClassroomCast could not confirm whether website restrictions are active on this kit. Your class and screen sharing are unaffected, but treat the network as unverified until resolved or IT checks the kit.',
+      unresolvedRestoreTitle: 'Network restore has not been confirmed yet',
+      unresolvedRestoreBody:
+        'Your class can stay closed, and ClassroomCast keeps retrying restore automatically. Until restore is verified, this kit should not start a new class with restrictions.',
+      filterHealthLabel: 'Network filter',
+      filterHealthUp: 'Reachable',
+      filterHealthDegraded: 'Needs attention',
+      filterHealthDown: 'Unreachable',
+      filterHealthWarning:
+        'The classroom network filter did not answer the health check. Restrictions cannot be verified or restored until the filter is reachable again.',
+      checkReadBackLabel: 'Rules read back',
+      checkReadBackMatch: 'Match',
+      checkReadBackMismatch: 'Mismatch',
+      checkBlockedLabel: 'Blocked site check',
+      checkAllowedLabel: 'Allowed site check',
+      checkRestoreBaselineLabel: 'Saved network rules',
+      checkRestoreBaselineMatched: 'Matched',
+      checkRestoreBaselineUnconfirmed: 'Not confirmed',
+      checkNotRun: 'Not checked',
+      probeBlocked: 'Blocked',
+      probeAllowed: 'Allowed',
+      probeOpenedUnexpectedly: 'Opened',
+      probeBlockedUnexpectedly: 'Blocked',
+      probeError: 'Check error',
+      checkedAtPrefix: 'Last checked',
+      actionFailedFallback:
+        'That network action did not complete. Check the local server and network filter, then try again.',
+      operationRefPrefix: 'Ref',
+      liveCardLink: 'View restriction status',
+      liveCardDegradedWarning:
+        'Restrictions check failed — open restriction status to retry. Your class and screen sharing continue.',
+      liveCardUnresolvedWarning:
+        'Network state is unresolved — open restriction status to retry or contact IT.',
+      closureNotNeededNote:
+        'No temporary website restrictions were applied for this class, so no network restore was needed.',
+      closureUnknownNote:
+        'Could not verify whether temporary network rules were restored on this kit. Use Retry restore or open Website restrictions — never assume restore was not needed.',
+      closureRestoringNote:
+        'Restoring the previous network rules saved before class and verifying them…',
+      closureRestoredVerifiedNote:
+        'Prior network rules were restored and verified against the saved pre-class baseline.',
+      closureRestoreFailedNote:
+        'Network restore has not been confirmed yet. ClassroomCast keeps retrying and IT can inspect this kit. Your class remains closed.',
+      openRestrictionsButton: 'Open website restrictions',
+    },
+  },
 } as const;
