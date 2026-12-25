@@ -45,6 +45,8 @@ export interface AcquireLeaseInput {
   operationId: string;
   requestedState: string;
   originalConfiguration: ObservedConfiguration;
+  /** Taken just before `originalConfiguration` was read. */
+  baselineReadStartedAt: Date;
   ownedChanges: OwnedChanges;
   expiresAt: Date;
 }
@@ -197,6 +199,24 @@ export class PolicyLeaseService {
             'This enforcement scope already has an active or unresolved policy lease',
           activeLeaseId: existingActive.id,
           activeLeaseState: existingActive.leaseState,
+        });
+      }
+
+      // The baseline was read before this lock. If another class's lease changed
+      // since then, that class's rules may be in it, and saving it would treat
+      // them as the network's own settings.
+      const changedSinceRead = await tx.policyLease.findFirst({
+        where: {
+          scopeId: input.scopeId,
+          updatedAt: { gte: input.baselineReadStartedAt },
+        },
+        select: { id: true },
+      });
+      if (changedSinceRead) {
+        throw new ConflictException({
+          code: 'SCOPE_CHANGED_DURING_APPLY',
+          message:
+            'Network settings changed while they were being read; try again',
         });
       }
 

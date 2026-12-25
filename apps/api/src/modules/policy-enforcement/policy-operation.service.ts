@@ -168,6 +168,7 @@ export class PolicyOperationService {
     }
 
     // T16.78: Read live baseline configuration BEFORE acquiring lease & mutating.
+    const baselineReadStartedAt = new Date();
     let baseline: ObservedConfiguration;
     try {
       baseline = await this.adapter.readBaseline(scope.networkSelector);
@@ -189,10 +190,9 @@ export class PolicyOperationService {
       });
     }
 
-    const { compiled, ownedChanges } = this.adapter.planOwnedChanges(
-      version.content,
-      baseline,
-    );
+    const plan = this.adapter.planOwnedChanges(version.content, baseline);
+    const { compiled } = plan;
+    let { ownedChanges } = plan;
 
     const acquired = await this.leases.acquireExclusiveLease({
       actorUserId,
@@ -202,6 +202,7 @@ export class PolicyOperationService {
       operationId,
       requestedState: `ENFORCE_VERSION_${version.versionNumber}`,
       originalConfiguration: baseline,
+      baselineReadStartedAt,
       ownedChanges,
       expiresAt,
     });
@@ -215,6 +216,15 @@ export class PolicyOperationService {
 
     // T16.80: Apply policy rules to AdGuard Home.
     try {
+      if (acquired.replayed) {
+        // Send the saved changes, not a new plan: AdGuard may already hold some
+        // of them. Clearing `applied` first means a crash after the write can't
+        // leave one of our rules marked `false`, which restore would skip.
+        ownedChanges = await this.leases.resetOwnedChangesForRetry(
+          leaseId,
+          validateOwnedChanges(acquired.lease.ownedChanges),
+        );
+      }
       await this.adapter.applyOwnedChanges(ownedChanges);
       await this.db.policyOperation.update({
         where: { id: opRowId },
