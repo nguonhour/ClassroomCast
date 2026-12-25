@@ -8,7 +8,6 @@ import { defineConfig, type ProxyOptions, type ServerOptions } from 'vite';
 // process and not from .env files, so LAN settings cannot leak into `pnpm dev`.
 const publicHost = process.env.DEV_PUBLIC_HOST?.trim();
 const proxyToken = process.env.DEV_PROXY_TOKEN;
-
 if (publicHost && !proxyToken) {
   throw new Error('LAN mode requires DEV_PROXY_TOKEN from pnpm dev:lan.');
 }
@@ -31,7 +30,7 @@ const configureLanProxy: NonNullable<ProxyOptions['configure']> = (proxy) => {
     proxyReq.setHeader('X-Forwarded-For', clientAddress);
     proxyReq.setHeader(
       'X-Forwarded-Proto',
-      trustedProxyRequest ? 'https' : 'http',
+      trustedProxyRequest || publicHost ? 'https' : 'http',
     );
   };
   proxy.on('proxyReq', forwardClientAddress);
@@ -42,13 +41,17 @@ const localServer: ServerOptions = {
   proxy: { '/api': { target: 'http://127.0.0.1:4000', ws: true } },
 };
 
-// LAN TLS terminates at the bridge-network Nginx container. Vite accepts
-// forwarded client addresses only from that per-run authenticated proxy.
+// Nginx terminates LAN TLS and proxies to Vite on the host. Forwarded client
+// addresses are trusted only from this run's proxy token.
 const lanServer: ServerOptions = {
   host: '0.0.0.0',
   allowedHosts: publicHost ? [publicHost] : [],
   hmr: publicHost
-    ? { host: publicHost, protocol: 'wss', clientPort: 443 }
+    ? {
+        host: publicHost,
+        protocol: 'wss',
+        clientPort: 443,
+      }
     : undefined,
   proxy: {
     '/api': {
