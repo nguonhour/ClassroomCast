@@ -253,6 +253,11 @@ export class ParticipantActionController {
     });
     if (result.status !== 'done') throw toError(result.status);
 
+    await this.realtime.notifyParticipant(
+      action === 'REMOVE' ? 'participant:removed' : 'participant:blocked',
+      decision,
+    );
+
     const common = {
       participantId: decision.participantId,
       mediaAccess: result.mediaAccess,

@@ -92,3 +92,44 @@ describe('ParticipantActionController OpenAPI', () => {
     ]);
   });
 });
+
+describe('ParticipantActionController participant notices', () => {
+  it.each([
+    ['REMOVE', 'participant:removed', 'REMOVED'],
+    ['BLOCK', 'participant:blocked', 'BLOCKED'],
+  ] as const)(
+    'emits %s only after the action succeeds',
+    async (action, event, state) => {
+      const realtime = {
+        notifyParticipant: jest.fn().mockResolvedValue(undefined),
+      };
+      const removals = {
+        apply: jest.fn().mockResolvedValue({
+          status: 'done',
+          admissionState: state,
+          at: new Date('2026-12-25T00:00:00.000Z'),
+          mediaAccess: 'ENDED',
+          operationId: 'operation-1',
+        }),
+      };
+      const controller = new ParticipantActionController(
+        realtime as unknown as RealtimeServer,
+        {} as AdmissionApprovalService,
+        removals as unknown as ParticipantRemovalService,
+      );
+      const decision = {
+        teacherId: 'teacher-1',
+        classroomSessionId: 'class-1',
+        participantId: 'participant-1',
+      };
+
+      await controller['removeOrBlock'](decision, action, 'operation-1');
+
+      expect(realtime.notifyParticipant).toHaveBeenCalledWith(event, {
+        classroomSessionId: decision.classroomSessionId,
+        participantId: decision.participantId,
+        teacherId: decision.teacherId,
+      });
+    },
+  );
+});

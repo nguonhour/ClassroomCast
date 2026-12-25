@@ -21,6 +21,7 @@ import {
 } from '../participants/admitted-participant.guard';
 import { RequestOriginGuard } from '../../common/guards/request-origin.guard';
 import { StudentStreamService } from './student-stream.service';
+import { RealtimeServer } from '../realtime/realtime.server';
 
 /**
  * Connects an admitted guest student to the teacher's published LiveKit
@@ -34,7 +35,10 @@ import { StudentStreamService } from './student-stream.service';
 @Controller('sessions')
 @UseGuards(RequestOriginGuard)
 export class StudentStreamController {
-  constructor(private readonly studentStreams: StudentStreamService) {}
+  constructor(
+    private readonly studentStreams: StudentStreamService,
+    private readonly realtime: RealtimeServer,
+  ) {}
 
   @Post(':id/stream/connect')
   @HttpCode(HttpStatus.OK)
@@ -47,10 +51,15 @@ export class StudentStreamController {
       throw new UnauthorizedException('Student classroom session required');
     }
 
-    return this.studentStreams.connect({
+    const result = await this.studentStreams.connect({
       classroomSessionId,
       participant: request.admittedParticipant,
     });
+    await this.realtime.notifyParticipant('participant:joined', {
+      classroomSessionId,
+      participantId: request.admittedParticipant.participantId,
+    });
+    return result;
   }
 
   @Post(':id/stream/disconnect')
@@ -64,10 +73,15 @@ export class StudentStreamController {
       throw new UnauthorizedException('Student classroom session required');
     }
 
-    return this.studentStreams.disconnect({
+    const result = await this.studentStreams.disconnect({
       classroomSessionId,
       participant: request.admittedParticipant,
     });
+    await this.realtime.notifyParticipant('participant:disconnected', {
+      classroomSessionId,
+      participantId: request.admittedParticipant.participantId,
+    });
+    return result;
   }
 
   @Get(':id/stream/status')

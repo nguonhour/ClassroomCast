@@ -136,14 +136,26 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async notifyAdmission(
-    event: 'admission:requested' | 'admission:approved' | 'admission:rejected',
+    event:
+      | 'admission:requested'
+      | 'admission:approved'
+      | 'admission:rejected'
+      | 'participant:joined'
+      | 'participant:disconnected'
+      | 'participant:removed'
+      | 'participant:blocked',
     { classroomSessionId, participantId }: AdmissionNotice,
   ) {
     const io = this.io;
     if (!io) return;
     // Build an allowlisted payload. Join results also contain private credentials.
     const notice = { classroomSessionId, participantId };
-    if (event !== 'admission:requested') {
+    if (event.startsWith('participant:')) {
+      // Guest sockets join this room only after admission and server-side
+      // verification. Pending guests never join it.
+      io.to(`classroom:${classroomSessionId}`).emit(event, notice);
+    }
+    if (event === 'admission:approved' || event === 'admission:rejected') {
       io.to(pendingRoom(classroomSessionId, participantId)).emit(event, notice);
     }
 
@@ -159,6 +171,18 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
         if (peer.connected && peer.rooms.has(room)) peer.emit(event, notice);
       }),
     );
+  }
+
+  /** Broadcast allowlisted participant lifecycle notices to the owner's rooms. */
+  async notifyParticipant(
+    event:
+      | 'participant:joined'
+      | 'participant:disconnected'
+      | 'participant:removed'
+      | 'participant:blocked',
+    notice: AdmissionNotice,
+  ) {
+    return this.notifyAdmission(event, notice);
   }
 
   private async initializeRooms(socket: Peer) {
