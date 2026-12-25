@@ -1,0 +1,1098 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
+import type {
+  ApplyScopePolicyRequest,
+  DomainProbeResult,
+  ObservedConfiguration,
+  OwnedChanges,
+  PolicyDesiredSummary,
+  PolicyLeaseSummary,
+  PolicyOperationRecord,
+  PolicyOperationStatusResponse,
+  PolicyVerificationSummary,
+  ReconcileScopePolicyRequest,
+  RestoreScopePolicyRequest,
+  ScopePolicyStatusResponse,
+} from '@classroomcast/shared';
+import { PrismaService } from '../../common/database/prisma.service';
+import {
+  AdGuardPolicyAdapter,
+  AdGuardProtectionDisabledError,
+} from '../../adapters/adguard/adguard-policy.adapter';
+import { AdGuardUnavailableError } from '../../adapters/adguard/adguard.client';
+import { DnsVerificationService } from '../../adapters/adguard/dns-verification.service';
+import { auditPolicyEvent } from '../audit/policy-audit';
+import {
+  ACTIVE_POLICY_LEASE_STATES,
+  PolicyLeaseService,
+} from './policy-lease.service';
+import { PolicyReconciliationService } from './policy-reconciliation.service';
+import {
+  validateObservedConfiguration,
+  validateOwnedChanges,
+} from './policy-snapshot.validator';
+import { derivePolicyStatus } from './policy-status.mapper';
+
+const EMPTY_VERIFICATION: PolicyVerificationSummary = {
+  readBack: null,
+  blockedDomainCheck: null,
+  allowedExceptionCheck: null,
+  restoreBaselineMatched: null,
+  checkedAt: null,
+};
+
+const MAX_CACHED_VERIFICATIONS = 500;
+
+/**
+ * Orchestrates policy apply (T16.80), read-back (T16.81), blocked & allowed
+ * domain verification (T16.83, T16.84), operation status queries (T16.86),
+ * owned-change restoration (T16.88), restoration verification (T16.89), and
+ * failure reconciliation (T16.90, T16.91).
+ */
+@Injectable()
+export class PolicyOperationService {
+  private readonly verificationCache = new Map<
+    string,
+    PolicyVerificationSummary
+  >();
+
+  constructor(
+    private readonly db: PrismaService,
+    private readonly config: ConfigService,
+    private readonly adapter: AdGuardPolicyAdapter,
+    private readonly dnsVerifier: DnsVerificationService,
+    private readonly leases: PolicyLeaseService,
+    private readonly reconciliation: PolicyReconciliationService,
+  ) {}
+
+  /**
+   * T16.78 + T16.80 + T16.81 + T16.83 + T16.84 + T16.90
+   */
+  async applyPolicy(
+    actorUserId: string,
+    scopeId: string,
+    input: ApplyScopePolicyRequest,
+  ): Promise<PolicyOperationStatusResponse> {
+    const scope = await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    if (scope.status !== 'ACTIVE') {
+      throw new ConflictException({
+        code: 'SCOPE_INACTIVE',
+        message: 'Enforcement scope is inactive',
+      });
+    }
+
+    const classroom = await this.db.classroomSession.findUnique({
+      where: { id: input.classroomSessionId },
+      include: {
+        policyProfile: {
+          include: {
+            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+          },
+        },
+      },
+    });
+    if (!classroom || classroom.scopeId !== scopeId) {
+      throw new NotFoundException({
+        code: 'CLASSROOM_NOT_FOUND',
+        message: 'Classroom session was not found on this enforcement scope',
+      });
+    }
+    if (classroom.classroomState === 'ENDED') {
+      throw new ConflictException({
+        code: 'CLASSROOM_ENDED',
+        message: 'Cannot apply network restrictions to an ended classroom',
+      });
+    }
+
+    const targetProfileId = input.policyProfileId ?? classroom.policyProfileId;
+    if (!targetProfileId) {
+      throw new BadRequestException({
+        code: 'POLICY_PROFILE_REQUIRED',
+        message: 'Classroom has no restriction profile selected',
+      });
+    }
+
+    const profile = await this.db.policyProfile.findUnique({
+      where: { id: targetProfileId },
+      include: {
+        versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+      },
+    });
+    if (!profile || profile.status !== 'ACTIVE' || !profile.versions[0]) {
+      throw new BadRequestException({
+        code: 'INVALID_POLICY_PROFILE',
+        message: 'Select an active restriction profile with a saved version',
+      });
+    }
+
+    const version = profile.versions[0];
+    const operationId = input.operationId?.trim() || `apply-${randomUUID()}`;
+    const leaseDurationMinutes =
+      this.config.get<number>('POLICY_LEASE_DURATION_MINUTES') ?? 120;
+    const expiresAt = input.expiresAt
+      ? new Date(input.expiresAt)
+      : new Date(Date.now() + leaseDurationMinutes * 60_000);
+    if (
+      Number.isNaN(expiresAt.getTime()) ||
+      expiresAt.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_EXPIRES_AT',
+        message: 'Policy lease expiresAt must be a valid future timestamp',
+      });
+    }
+
+    // Check idempotent replay before contacting AdGuard Home.
+    const existingOp = await this.findExistingOperationOnScope(
+      scopeId,
+      operationId,
+    );
+    if (existingOp) {
+      if (existingOp.action !== 'APPLY') {
+        throw new ConflictException({
+          code: 'OPERATION_ID_REUSED',
+          message:
+            'Operation ID was already used for a different policy action',
+        });
+      }
+      if (existingOp.resultState === 'COMPLETED') {
+        return this.buildOperationResponse(scopeId, existingOp.id);
+      }
+    }
+
+    // T16.78: Read live baseline configuration BEFORE acquiring lease & mutating.
+    let baseline: ObservedConfiguration;
+    try {
+      baseline = await this.adapter.readBaseline(scope.networkSelector);
+    } catch (error) {
+      if (error instanceof AdGuardUnavailableError) {
+        throw new ServiceUnavailableException({
+          code: error.code,
+          message: error.message,
+        });
+      }
+      throw error;
+    }
+
+    if (!baseline.protectionEnabled || !baseline.filteringEnabled) {
+      throw new ConflictException({
+        code: 'ADGUARD_PROTECTION_DISABLED',
+        message:
+          'AdGuard Home protection or filtering is disabled; enable both before applying classroom restrictions',
+      });
+    }
+
+    const { compiled, ownedChanges } = this.adapter.planOwnedChanges(
+      version.content,
+      baseline,
+    );
+
+    const acquired = await this.leases.acquireExclusiveLease({
+      actorUserId,
+      scopeId,
+      classroomSessionId: classroom.id,
+      policyVersionId: version.id,
+      operationId,
+      requestedState: `ENFORCE_VERSION_${version.versionNumber}`,
+      originalConfiguration: baseline,
+      ownedChanges,
+      expiresAt,
+    });
+
+    if (acquired.replayed && acquired.operation.resultState === 'COMPLETED') {
+      return this.buildOperationResponse(scopeId, acquired.operation.id);
+    }
+
+    const leaseId = acquired.lease.id;
+    const opRowId = acquired.operation.id;
+
+    // T16.80: Apply policy rules to AdGuard Home.
+    try {
+      await this.adapter.applyOwnedChanges(ownedChanges);
+      await this.db.policyOperation.update({
+        where: { id: opRowId },
+        data: {
+          acceptedState: 'ACCEPTED',
+          externalOperationReference: `adguard:${scope.networkSelector}`,
+        },
+      });
+    } catch (error) {
+      if (error instanceof AdGuardProtectionDisabledError) {
+        const now = new Date();
+        await this.db.$transaction(async (tx) => {
+          await tx.policyLease.update({
+            where: { id: leaseId },
+            data: { leaseState: 'UNRESOLVED' },
+          });
+          await tx.policyOperation.update({
+            where: { id: opRowId },
+            data: {
+              acceptedState: 'REJECTED',
+              resultState: 'UNRESOLVED',
+              completedAt: now,
+              verifiedAt: null,
+            },
+          });
+          await auditPolicyEvent(tx, {
+            actorUserId,
+            action: 'APPLY_POLICY',
+            outcome: 'UNRESOLVED',
+            classroomSessionId: classroom.id,
+            scopeId,
+            operationId,
+          });
+        });
+        return this.buildOperationResponse(scopeId, opRowId);
+      }
+
+      // Mid-operation apply failure -> T16.90 safe reconciliation.
+      const reconciled = await this.reconciliation.reconcileFailedApply({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: true,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    // T16.81: Read back configuration from AdGuard Home.
+    let readBack;
+    try {
+      readBack = await this.adapter.readBackApply(
+        ownedChanges,
+        scope.networkSelector,
+      );
+      await this.leases.updateOwnedChangesApplied(
+        leaseId,
+        readBack.updatedOwnedChanges,
+      );
+    } catch {
+      const reconciled = await this.reconciliation.reconcileFailedApply({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: true,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    if (!readBack.verification.passed) {
+      const reconciled = await this.reconciliation.reconcileFailedApply({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: true,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    await this.db.policyOperation.update({
+      where: { id: opRowId },
+      data: { observedState: 'OBSERVED' },
+    });
+
+    // T16.83 & T16.84: Behavioral DNS checks for blocked domain & allowed exception.
+    const blockedDomain =
+      input.blockedVerifyDomain ?? compiled.blockedDomains[0];
+    const allowedDomain =
+      input.allowedVerifyDomain ?? compiled.allowedDomains[0];
+
+    const blockedCheck: DomainProbeResult | null = blockedDomain
+      ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain)
+      : null;
+    const allowedCheck: DomainProbeResult | null = allowedDomain
+      ? await this.dnsVerifier.verifyAllowedException(allowedDomain)
+      : null;
+
+    const allChecksPassed =
+      (blockedCheck === null || blockedCheck.passed) &&
+      (allowedCheck === null || allowedCheck.passed);
+
+    const now = new Date();
+    const verification: PolicyVerificationSummary = {
+      readBack: readBack.verification,
+      blockedDomainCheck: blockedCheck,
+      allowedExceptionCheck: allowedCheck,
+      restoreBaselineMatched: null,
+      checkedAt: now.toISOString(),
+    };
+    this.cacheVerification(opRowId, verification);
+
+    if (allChecksPassed) {
+      await this.db.$transaction(async (tx) => {
+        await tx.policyLease.update({
+          where: { id: leaseId },
+          data: { leaseState: 'VERIFIED' },
+        });
+        await tx.policyOperation.update({
+          where: { id: opRowId },
+          data: {
+            verifiedState: 'VERIFIED',
+            resultState: 'COMPLETED',
+            completedAt: now,
+            verifiedAt: now,
+          },
+        });
+        await auditPolicyEvent(tx, {
+          actorUserId,
+          action: 'VERIFY_POLICY',
+          outcome: 'CONFIRMED',
+          classroomSessionId: classroom.id,
+          scopeId,
+          operationId,
+        });
+      });
+    } else {
+      await this.db.$transaction(async (tx) => {
+        await tx.policyLease.update({
+          where: { id: leaseId },
+          data: { leaseState: 'DEGRADED' },
+        });
+        await tx.policyOperation.update({
+          where: { id: opRowId },
+          data: {
+            verifiedState: 'FAILED',
+            resultState: 'FAILED',
+            completedAt: now,
+            verifiedAt: null,
+          },
+        });
+        await auditPolicyEvent(tx, {
+          actorUserId,
+          action: 'VERIFY_POLICY',
+          outcome: 'DEGRADED',
+          classroomSessionId: classroom.id,
+          scopeId,
+          operationId,
+        });
+      });
+    }
+
+    return this.buildOperationResponse(scopeId, opRowId);
+  }
+
+  /**
+   * T16.88 + T16.89 + T16.91 — Restore ONLY ClassroomCast-owned changes on the
+   * active/unresolved lease and verify restoration before marking `RESTORED`.
+   */
+  async restorePolicy(
+    actorUserId: string,
+    scopeId: string,
+    input: RestoreScopePolicyRequest = {},
+  ): Promise<PolicyOperationStatusResponse> {
+    const operationId = input.operationId?.trim() || `restore-${randomUUID()}`;
+
+    const prep = await this.db.$transaction(async (tx) => {
+      const scope = await this.leases.lockAndAuthorizeScope(
+        tx,
+        actorUserId,
+        scopeId,
+        { allowInactiveForRecovery: true },
+      );
+
+      const lease = input.leaseId
+        ? await tx.policyLease.findFirst({
+            where: { id: input.leaseId, scopeId },
+            include: { policyVersion: true },
+          })
+        : await tx.policyLease.findFirst({
+            where: {
+              scopeId,
+              leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+            },
+            orderBy: { createdAt: 'desc' },
+            include: { policyVersion: true },
+          });
+
+      if (!lease) {
+        throw new NotFoundException({
+          code: 'ACTIVE_LEASE_NOT_FOUND',
+          message: 'No active or unresolved policy lease found on this scope',
+        });
+      }
+
+      const existingOp = await tx.policyOperation.findUnique({
+        where: {
+          policyLeaseId_operationId: {
+            policyLeaseId: lease.id,
+            operationId,
+          },
+        },
+      });
+      if (existingOp) {
+        if (existingOp.action !== 'RESTORE') {
+          throw new ConflictException({
+            code: 'OPERATION_ID_REUSED',
+            message:
+              'Operation ID was already used for a different policy action',
+          });
+        }
+        return {
+          scope,
+          lease,
+          operation: existingOp,
+          replayed: existingOp.resultState === 'COMPLETED',
+        };
+      }
+
+      if (lease.leaseState === 'RESTORED') {
+        const latestRestore = await tx.policyOperation.findFirst({
+          where: { policyLeaseId: lease.id, action: 'RESTORE' },
+          orderBy: { requestedAt: 'desc' },
+        });
+        if (latestRestore && latestRestore.resultState === 'COMPLETED') {
+          return { scope, lease, operation: latestRestore, replayed: true };
+        }
+      }
+
+      await tx.policyLease.update({
+        where: { id: lease.id },
+        data: { leaseState: 'RESTORING' },
+      });
+
+      const operation = await tx.policyOperation.create({
+        data: {
+          policyLeaseId: lease.id,
+          operationId,
+          action: 'RESTORE',
+          requestedState: 'RESTORE_BASELINE',
+          resultState: 'PENDING',
+          retryCount: 0,
+        },
+      });
+
+      return { scope, lease, operation, replayed: false };
+    });
+
+    if (prep.replayed) {
+      return this.buildOperationResponse(scopeId, prep.operation.id);
+    }
+
+    const leaseId = prep.lease.id;
+    const opRowId = prep.operation.id;
+
+    let originalConfiguration: ObservedConfiguration;
+    let ownedChanges: OwnedChanges;
+    try {
+      originalConfiguration = validateObservedConfiguration(
+        prep.lease.originalConfiguration,
+      );
+      ownedChanges = validateOwnedChanges(prep.lease.ownedChanges);
+    } catch {
+      const reconciled = await this.reconciliation.reconcileFailedRestore({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: false,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    // T16.88: Remove only ClassroomCast's recorded ownedChanges.
+    try {
+      await this.adapter.restoreOwnedChanges(ownedChanges);
+      await this.db.policyOperation.update({
+        where: { id: opRowId },
+        data: {
+          acceptedState: 'ACCEPTED',
+          externalOperationReference: `adguard:${prep.scope.networkSelector}`,
+        },
+      });
+    } catch {
+      const reconciled = await this.reconciliation.reconcileFailedRestore({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: true,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    // T16.89: Read back and verify target matches pre-class baseline (preserving IT rules).
+    let readBack;
+    try {
+      readBack = await this.adapter.readBackRestore(
+        originalConfiguration,
+        ownedChanges,
+        prep.scope.networkSelector,
+      );
+      await this.leases.updateOwnedChangesApplied(
+        leaseId,
+        readBack.updatedOwnedChanges,
+      );
+    } catch {
+      const reconciled = await this.reconciliation.reconcileFailedRestore({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: true,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    if (!readBack.verification.passed) {
+      const reconciled = await this.reconciliation.reconcileFailedRestore({
+        leaseId,
+        policyOperationRowId: opRowId,
+        operationId,
+        actorUserId,
+        retry: true,
+        blockedVerifyDomain: input.blockedVerifyDomain,
+        allowedVerifyDomain: input.allowedVerifyDomain,
+      });
+      this.cacheVerification(opRowId, reconciled.verification);
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    await this.db.policyOperation.update({
+      where: { id: opRowId },
+      data: { observedState: 'OBSERVED' },
+    });
+
+    const compiled = this.adapter.extractPolicyRules(
+      prep.lease.policyVersion.content,
+    );
+    const blockedDomain =
+      input.blockedVerifyDomain ?? compiled.blockedDomains[0];
+
+    let restoredDomainCheck: DomainProbeResult | null = null;
+    if (
+      blockedDomain &&
+      ownedChanges.changes.some(
+        (c) => c.kind === 'USER_RULE' && c.value === `||${blockedDomain}^`,
+      )
+    ) {
+      restoredDomainCheck =
+        await this.dnsVerifier.verifyAllowedException(blockedDomain);
+    }
+
+    const now = new Date();
+    const restoreVerified =
+      readBack.verification.passed &&
+      (restoredDomainCheck === null || restoredDomainCheck.passed);
+
+    const verification: PolicyVerificationSummary = {
+      readBack: readBack.verification,
+      blockedDomainCheck: restoredDomainCheck,
+      allowedExceptionCheck: null,
+      restoreBaselineMatched: restoreVerified,
+      checkedAt: now.toISOString(),
+    };
+    this.cacheVerification(opRowId, verification);
+
+    if (restoreVerified) {
+      await this.db.$transaction(async (tx) => {
+        await tx.policyLease.update({
+          where: { id: leaseId },
+          data: { leaseState: 'RESTORED' },
+        });
+        await tx.policyOperation.update({
+          where: { id: opRowId },
+          data: {
+            verifiedState: 'VERIFIED',
+            resultState: 'COMPLETED',
+            completedAt: now,
+            verifiedAt: now,
+          },
+        });
+        await auditPolicyEvent(tx, {
+          actorUserId,
+          action: 'VERIFY_POLICY_RESTORATION',
+          outcome: 'CONFIRMED',
+          classroomSessionId: prep.lease.classroomSessionId,
+          scopeId,
+          operationId,
+        });
+      });
+      return this.buildOperationResponse(scopeId, opRowId);
+    }
+
+    const reconciled = await this.reconciliation.reconcileFailedRestore({
+      leaseId,
+      policyOperationRowId: opRowId,
+      operationId,
+      actorUserId,
+      retry: true,
+      blockedVerifyDomain: input.blockedVerifyDomain,
+      allowedVerifyDomain: input.allowedVerifyDomain,
+    });
+    this.cacheVerification(opRowId, reconciled.verification);
+    return this.buildOperationResponse(scopeId, opRowId);
+  }
+
+  /**
+   * Explicit operator/admin reconciliation endpoint for failed apply (T16.90)
+   * or failed restore (T16.91).
+   */
+  async reconcilePolicy(
+    actorUserId: string,
+    scopeId: string,
+    input: ReconcileScopePolicyRequest = {},
+  ): Promise<PolicyOperationStatusResponse> {
+    const operationId =
+      input.operationId?.trim() || `reconcile-${randomUUID()}`;
+    const retry = input.retry ?? true;
+
+    const prep = await this.db.$transaction(async (tx) => {
+      await this.leases.lockAndAuthorizeScope(tx, actorUserId, scopeId, {
+        allowInactiveForRecovery: true,
+      });
+
+      const lease = input.leaseId
+        ? await tx.policyLease.findFirst({
+            where: { id: input.leaseId, scopeId },
+            include: {
+              operations: { orderBy: { requestedAt: 'desc' } },
+            },
+          })
+        : await tx.policyLease.findFirst({
+            where: {
+              scopeId,
+              leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+            },
+            orderBy: { createdAt: 'desc' },
+            include: {
+              operations: { orderBy: { requestedAt: 'desc' } },
+            },
+          });
+
+      if (!lease) {
+        throw new NotFoundException({
+          code: 'ACTIVE_LEASE_NOT_FOUND',
+          message: 'No active or unresolved policy lease found on this scope',
+        });
+      }
+
+      // Once a lease has entered restoration, reconciliation always completes restoration.
+      const isRestoreFlow =
+        lease.leaseState === 'RESTORING' ||
+        lease.operations.some(
+          (o) => o.action === 'RESTORE' || o.action === 'RECONCILE_RESTORE',
+        );
+      const action = isRestoreFlow ? 'RECONCILE_RESTORE' : 'RECONCILE_APPLY';
+
+      const existingOp = await tx.policyOperation.findUnique({
+        where: {
+          policyLeaseId_operationId: {
+            policyLeaseId: lease.id,
+            operationId,
+          },
+        },
+      });
+      if (existingOp) {
+        if (existingOp.action !== action) {
+          throw new ConflictException({
+            code: 'OPERATION_ID_REUSED',
+            message:
+              'Operation ID was already used for a different policy action',
+          });
+        }
+        return {
+          lease,
+          operation: existingOp,
+          isRestoreFlow,
+          replayed: existingOp.resultState === 'COMPLETED',
+        };
+      }
+
+      const operation = await tx.policyOperation.create({
+        data: {
+          policyLeaseId: lease.id,
+          operationId,
+          action,
+          requestedState: isRestoreFlow
+            ? 'RECONCILE_RESTORE_BASELINE'
+            : 'RECONCILE_APPLY_POLICY',
+          resultState: 'PENDING',
+          retryCount: 0,
+        },
+      });
+
+      return { lease, operation, isRestoreFlow, replayed: false };
+    });
+
+    if (prep.replayed) {
+      return this.buildOperationResponse(scopeId, prep.operation.id);
+    }
+
+    const result = prep.isRestoreFlow
+      ? await this.reconciliation.reconcileFailedRestore({
+          leaseId: prep.lease.id,
+          policyOperationRowId: prep.operation.id,
+          operationId,
+          actorUserId,
+          retry,
+          blockedVerifyDomain: input.blockedVerifyDomain,
+          allowedVerifyDomain: input.allowedVerifyDomain,
+        })
+      : await this.reconciliation.reconcileFailedApply({
+          leaseId: prep.lease.id,
+          policyOperationRowId: prep.operation.id,
+          operationId,
+          actorUserId,
+          retry,
+          blockedVerifyDomain: input.blockedVerifyDomain,
+          allowedVerifyDomain: input.allowedVerifyDomain,
+        });
+
+    this.cacheVerification(prep.operation.id, result.verification);
+    return this.buildOperationResponse(scopeId, prep.operation.id);
+  }
+
+  /**
+   * T16.86 — Scope-level policy operation status API exposing separate desired,
+   * applying, verified, degraded, failed, restoring, restored, and unresolved
+   * states for the UI.
+   */
+  async getScopeStatus(
+    actorUserId: string,
+    scopeId: string,
+  ): Promise<ScopePolicyStatusResponse> {
+    const scope = await this.leases.authorizeScopeRead(actorUserId, scopeId);
+
+    const activeLease = await this.db.policyLease.findFirst({
+      where: {
+        scopeId,
+        leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        policyVersion: { include: { profile: true } },
+        operations: { orderBy: { requestedAt: 'desc' }, take: 1 },
+      },
+    });
+
+    const latestLease =
+      activeLease ??
+      (await this.db.policyLease.findFirst({
+        where: { scopeId },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          policyVersion: { include: { profile: true } },
+          operations: { orderBy: { requestedAt: 'desc' }, take: 1 },
+        },
+      }));
+
+    // If there is no active lease, check whether an active classroom on this
+    // scope has a desired policy profile waiting to be applied.
+    const activeClassroom = await this.db.classroomSession.findFirst({
+      where: {
+        scopeId,
+        classroomState: { in: ['CREATED', 'OPEN', 'ENDING'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        policyProfile: {
+          include: {
+            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+          },
+        },
+      },
+    });
+
+    if (!latestLease) {
+      const desired =
+        activeClassroom?.policyProfile &&
+        activeClassroom.policyProfile.versions[0]
+          ? {
+              classroomSessionId: activeClassroom.id,
+              policyProfileId: activeClassroom.policyProfile.id,
+              policyProfileName: activeClassroom.policyProfile.name,
+              policyVersionId: activeClassroom.policyProfile.versions[0].id,
+              versionNumber:
+                activeClassroom.policyProfile.versions[0].versionNumber,
+              originalConfiguration: null,
+              ownedChanges: null,
+            }
+          : null;
+
+      const projection = derivePolicyStatus({
+        leaseState: null,
+        operation: null,
+        hasDesiredProfile: Boolean(desired),
+      });
+
+      return {
+        scopeId: scope.id,
+        scopeName: scope.name,
+        adapterType: scope.adapterType,
+        networkSelector: scope.networkSelector,
+        uiStatus: projection.uiStatus,
+        statusFlags: projection.statusFlags,
+        desired,
+        lease: null,
+        latestOperation: null,
+        verification: EMPTY_VERIFICATION,
+      };
+    }
+
+    const latestOpRow = latestLease.operations[0] ?? null;
+    const latestOperation = latestOpRow
+      ? this.toOperationRecord(latestOpRow)
+      : null;
+
+    // If the last lease was RESTORED for an earlier classroom, and a newer
+    // active classroom has a desired profile awaiting apply, surface DESIRED.
+    const hasNewDesiredClassroom =
+      latestLease.leaseState === 'RESTORED' &&
+      activeClassroom &&
+      activeClassroom.id !== latestLease.classroomSessionId &&
+      Boolean(activeClassroom.policyProfile?.versions[0]);
+
+    if (hasNewDesiredClassroom && activeClassroom?.policyProfile?.versions[0]) {
+      const desired: PolicyDesiredSummary = {
+        classroomSessionId: activeClassroom.id,
+        policyProfileId: activeClassroom.policyProfile.id,
+        policyProfileName: activeClassroom.policyProfile.name,
+        policyVersionId: activeClassroom.policyProfile.versions[0].id,
+        versionNumber: activeClassroom.policyProfile.versions[0].versionNumber,
+        originalConfiguration: null,
+        ownedChanges: null,
+      };
+      const projection = derivePolicyStatus({
+        leaseState: null,
+        operation: null,
+        hasDesiredProfile: true,
+      });
+      return {
+        scopeId: scope.id,
+        scopeName: scope.name,
+        adapterType: scope.adapterType,
+        networkSelector: scope.networkSelector,
+        uiStatus: projection.uiStatus,
+        statusFlags: projection.statusFlags,
+        desired,
+        lease: null,
+        latestOperation,
+        verification: EMPTY_VERIFICATION,
+      };
+    }
+
+    const projection = derivePolicyStatus({
+      leaseState: latestLease.leaseState,
+      operation: latestOperation,
+      hasDesiredProfile: true,
+    });
+
+    return {
+      scopeId: scope.id,
+      scopeName: scope.name,
+      adapterType: scope.adapterType,
+      networkSelector: scope.networkSelector,
+      uiStatus: projection.uiStatus,
+      statusFlags: projection.statusFlags,
+      desired: this.toDesiredSummary(latestLease),
+      lease: this.toLeaseSummary(latestLease),
+      latestOperation,
+      verification: latestOpRow
+        ? (this.verificationCache.get(latestOpRow.id) ?? EMPTY_VERIFICATION)
+        : EMPTY_VERIFICATION,
+    };
+  }
+
+  /**
+   * T16.86 — Fetch status for a specific `operationId` on a scope.
+   */
+  async getOperationStatus(
+    actorUserId: string,
+    scopeId: string,
+    operationId: string,
+  ): Promise<PolicyOperationStatusResponse> {
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    const op = await this.findExistingOperationOnScope(scopeId, operationId);
+    if (!op) {
+      throw new NotFoundException({
+        code: 'POLICY_OPERATION_NOT_FOUND',
+        message: 'Policy operation was not found on this scope',
+      });
+    }
+    return this.buildOperationResponse(scopeId, op.id);
+  }
+
+  private async findExistingOperationOnScope(
+    scopeId: string,
+    operationId: string,
+  ) {
+    return this.db.policyOperation.findFirst({
+      where: {
+        operationId,
+        policyLease: { scopeId },
+      },
+      orderBy: { requestedAt: 'desc' },
+    });
+  }
+
+  private async buildOperationResponse(
+    scopeId: string,
+    policyOperationRowId: string,
+  ): Promise<PolicyOperationStatusResponse> {
+    const op = await this.db.policyOperation.findUniqueOrThrow({
+      where: { id: policyOperationRowId },
+      include: {
+        policyLease: {
+          include: {
+            policyVersion: { include: { profile: true } },
+          },
+        },
+      },
+    });
+
+    const operation = this.toOperationRecord(op);
+    const projection = derivePolicyStatus({
+      leaseState: op.policyLease.leaseState,
+      operation,
+      hasDesiredProfile: true,
+    });
+
+    return {
+      scopeId,
+      uiStatus: projection.uiStatus,
+      statusFlags: projection.statusFlags,
+      desired: this.toDesiredSummary(op.policyLease),
+      lease: this.toLeaseSummary(op.policyLease),
+      operation,
+      verification: this.verificationCache.get(op.id) ?? EMPTY_VERIFICATION,
+    };
+  }
+
+  private toDesiredSummary(lease: {
+    classroomSessionId: string;
+    policyVersionId: string;
+    originalConfiguration: unknown;
+    ownedChanges: unknown;
+    policyVersion: {
+      versionNumber: number;
+      profile: { id: string; name: string };
+    };
+  }): PolicyDesiredSummary {
+    let originalConfiguration: ObservedConfiguration | null = null;
+    if (lease.originalConfiguration !== null) {
+      try {
+        originalConfiguration = validateObservedConfiguration(
+          lease.originalConfiguration,
+        );
+      } catch {
+        originalConfiguration = null;
+      }
+    }
+
+    let ownedChanges: OwnedChanges | null = null;
+    if (lease.ownedChanges !== null) {
+      try {
+        ownedChanges = validateOwnedChanges(lease.ownedChanges);
+      } catch {
+        ownedChanges = null;
+      }
+    }
+
+    return {
+      classroomSessionId: lease.classroomSessionId,
+      policyProfileId: lease.policyVersion.profile.id,
+      policyProfileName: lease.policyVersion.profile.name,
+      policyVersionId: lease.policyVersionId,
+      versionNumber: lease.policyVersion.versionNumber,
+      originalConfiguration,
+      ownedChanges,
+    };
+  }
+
+  private toLeaseSummary(lease: {
+    id: string;
+    classroomSessionId: string;
+    scopeId: string;
+    policyVersionId: string;
+    leaseState: string;
+    expiresAt: Date;
+    createdAt: Date;
+    updatedAt: Date;
+  }): PolicyLeaseSummary {
+    return {
+      id: lease.id,
+      classroomSessionId: lease.classroomSessionId,
+      scopeId: lease.scopeId,
+      policyVersionId: lease.policyVersionId,
+      leaseState: lease.leaseState,
+      expiresAt: lease.expiresAt.toISOString(),
+      createdAt: lease.createdAt.toISOString(),
+      updatedAt: lease.updatedAt.toISOString(),
+    };
+  }
+
+  private toOperationRecord(op: {
+    id: string;
+    policyLeaseId: string;
+    operationId: string;
+    action: string;
+    requestedState: string;
+    acceptedState: string | null;
+    observedState: string | null;
+    verifiedState: string | null;
+    resultState: string;
+    retryCount: number;
+    requestedAt: Date;
+    completedAt: Date | null;
+    verifiedAt: Date | null;
+    externalOperationReference: string | null;
+  }): PolicyOperationRecord {
+    return {
+      id: op.id,
+      policyLeaseId: op.policyLeaseId,
+      operationId: op.operationId,
+      action: op.action,
+      requestedState: op.requestedState,
+      acceptedState: op.acceptedState,
+      observedState: op.observedState,
+      verifiedState: op.verifiedState,
+      resultState: op.resultState,
+      retryCount: op.retryCount,
+      requestedAt: op.requestedAt.toISOString(),
+      completedAt: op.completedAt?.toISOString() ?? null,
+      verifiedAt: op.verifiedAt?.toISOString() ?? null,
+      externalOperationReference: op.externalOperationReference,
+    };
+  }
+
+  private cacheVerification(
+    operationRowId: string,
+    summary: PolicyVerificationSummary,
+  ): void {
+    if (this.verificationCache.size >= MAX_CACHED_VERIFICATIONS) {
+      const oldestKey = this.verificationCache.keys().next().value;
+      if (oldestKey) {
+        this.verificationCache.delete(oldestKey);
+      }
+    }
+    this.verificationCache.set(operationRowId, summary);
+  }
+}
