@@ -1,9 +1,8 @@
 import type { ClassroomSharingState } from '@classroomcast/shared';
-import { Mic, MicOff, MonitorUp, Pause, Play, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { en } from '@/shared/i18n/en';
 import { cn } from '@/shared/lib/utils';
-import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
+import { Card, CardContent } from '@/shared/ui';
 import {
   classifyMicError,
   detectSystemAudioCapability,
@@ -18,6 +17,9 @@ import {
   previousTrack,
   SharingDenied,
 } from '../teacher-publication';
+import { BroadcastControlsBar } from './broadcast-controls-bar';
+import { BroadcastStatusIndicator } from './broadcast-status-indicator';
+import { StopBroadcastDialog } from './stop-broadcast-dialog';
 
 type LocalCaptureStatus =
   | 'idle'
@@ -133,6 +135,7 @@ export function ScreenCapturePreview({
   const [hasAudioTrack, setHasAudioTrack] = useState(false);
   const [hasMicTrack, setHasMicTrack] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
+  const [stopDialogOpen, setStopDialogOpen] = useState(false);
   const [controlError, setControlError] = useState<string | null>(null);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
@@ -218,6 +221,7 @@ export function ScreenCapturePreview({
 
   async function finish(next: LocalCaptureStatus) {
     const attempt = ++generation.current;
+    setStopDialogOpen(false);
     setControlError(null);
     setAudioNotice(null);
     setMicError(null);
@@ -511,26 +515,15 @@ export function ScreenCapturePreview({
           >
             {copy.heading}
           </h2>
-          <div aria-live="polite" className="flex flex-wrap items-center gap-2">
-            <StatusChip
-              label={status === 'preview' ? copy.preview : sharingDisplay.label}
-              tone={sharingDisplay.tone}
-            />
-            {isActiveShare && (
-              <StatusChip
-                label={hasAudioTrack ? copy.audioOnChip : copy.audioOffChip}
-                tone={hasAudioTrack ? 'success' : 'neutral'}
-              />
-            )}
-            {isActiveShare && hasMicTrack && (
-              <StatusChip
-                label={
-                  micMuted || isPausedState ? copy.micMutedChip : copy.micOnChip
-                }
-                tone={micMuted || isPausedState ? 'neutral' : 'success'}
-              />
-            )}
-          </div>
+          <BroadcastStatusIndicator
+            hasMicTrack={hasMicTrack}
+            hasSystemAudio={hasAudioTrack}
+            isLocalPreview={status === 'preview'}
+            isPaused={isPausedState}
+            isStreamActive={isActiveShare}
+            micMuted={micMuted}
+            sharingState={toSharingState(status)}
+          />
         </div>
 
         {/* Dark #0D1117 stage per SKILL.md §5 */}
@@ -700,107 +693,45 @@ export function ScreenCapturePreview({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {status === 'unconfirmed' ? (
-            <Button onClick={() => void finish('stopped')}>
-              {copy.retryStop}
-            </Button>
-          ) : !isActiveShare ? (
-            <Button
-              loading={isPicking || status === 'stopping'}
-              onClick={() => void handleStartCapture()}
-              variant={hasHeroCta ? 'hero' : 'primary'}
-            >
-              {!isPicking && (
-                <MonitorUp
-                  aria-hidden="true"
-                  className="size-[18px]"
-                  strokeWidth={2}
-                />
-              )}
-              {status === 'stopping'
-                ? sharingDisplay.label
-                : isPicking
-                  ? copy.startingButton
-                  : copy.shareButton}
-            </Button>
-          ) : (
-            <>
-              {classroomId && (status === 'live' || status === 'pausing') && (
-                <Button
-                  loading={status === 'pausing'}
-                  onClick={() => void handlePause()}
-                  variant="secondary"
-                >
-                  {status !== 'pausing' && (
-                    <Pause
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                  )}
-                  {status === 'pausing' ? copy.pausingButton : copy.pauseButton}
-                </Button>
-              )}
-              {classroomId && isPausedState && (
-                <Button
-                  loading={status === 'resuming'}
-                  onClick={() => void handleResume()}
-                  variant="hero"
-                >
-                  {status !== 'resuming' && (
-                    <Play
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                  )}
-                  {status === 'resuming'
-                    ? copy.resumingButton
-                    : copy.resumeButton}
-                </Button>
-              )}
-              {!classroomId && (
-                <Button
-                  onClick={() => void handleStartCapture()}
-                  variant="secondary"
-                >
-                  <MonitorUp
-                    aria-hidden="true"
-                    className="size-[18px]"
-                    strokeWidth={2}
-                  />
-                  {copy.changeSourceButton}
-                </Button>
-              )}
-              <Button onClick={() => void finish('stopped')} variant="danger">
-                <Square aria-hidden="true" className="size-4" strokeWidth={2} />
-                {copy.stopButton}
-              </Button>
-              <Button
-                aria-pressed={hasMicTrack ? !micMuted : false}
-                onClick={() => void handleToggleMic()}
-                variant="secondary"
-              >
-                {hasMicTrack && !micMuted ? (
-                  <MicOff
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2}
-                  />
-                ) : (
-                  <Mic aria-hidden="true" className="size-4" strokeWidth={2} />
-                )}
-                {!hasMicTrack
-                  ? copy.micEnableButton
-                  : micMuted
-                    ? copy.micUnmuteButton
-                    : copy.micMuteButton}
-              </Button>
-            </>
-          )}
-        </div>
+        <BroadcastControlsBar
+          hasHeroCta={hasHeroCta}
+          hasMicTrack={hasMicTrack}
+          isLive={status === 'live'}
+          isLiveClass={Boolean(classroomId)}
+          isPaused={status === 'paused'}
+          isPausing={status === 'pausing'}
+          isPicking={isPicking}
+          isResuming={status === 'resuming'}
+          isStopping={status === 'stopping'}
+          isStreamActive={isActiveShare}
+          isUnconfirmed={status === 'unconfirmed'}
+          micMuted={micMuted}
+          onPause={() => {
+            void handlePause();
+          }}
+          onRequestStop={() => setStopDialogOpen(true)}
+          onResume={() => {
+            void handleResume();
+          }}
+          onRetryStop={() => {
+            void finish('stopped');
+          }}
+          onStartShare={() => {
+            void handleStartCapture();
+          }}
+          onToggleMic={() => {
+            void handleToggleMic();
+          }}
+        />
       </CardContent>
+
+      <StopBroadcastDialog
+        isLiveClass={Boolean(classroomId)}
+        onConfirm={() => finish('stopped')}
+        onOpenChange={setStopDialogOpen}
+        open={stopDialogOpen}
+        submitting={status === 'stopping'}
+      />
     </Card>
   );
 }
