@@ -53,7 +53,8 @@ BEGIN
     'broadcast_sessions', 'policy_profiles', 'policy_versions',
     'enforcement_scopes', 'user_scope_grants', 'policy_leases',
     'policy_operations', 'class_operations', 'audit_events',
-    'admission_requests', 'participant_sessions', 'media_grants']
+    'admission_requests', 'participant_sessions', 'media_grants',
+    'expected_roster', 'attendance_records']
   LOOP
     EXECUTE format('ALTER TABLE %I ALTER COLUMN id SET DEFAULT gen_random_uuid()', t);
   END LOOP;
@@ -399,6 +400,93 @@ SELECT pg_temp.expect_violation('initiator fields paired',
   $q$INSERT INTO audit_events (actor_kind, actor_reference, initiator_kind, action, outcome)
      VALUES ('SYSTEM', 'worker', 'USER', 'X', 'DENIED')$q$,
   'audit_event_initiator_pair_ck');
+
+-- expected roster (D32)
+SELECT pg_temp.expect_ok('roster entries with and without a reference',
+  $q$INSERT INTO expected_roster (id, classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000001001', '00000000-0000-4000-8000-000000000201', 'Bopha Heng', 'WPA-001', 'MANUAL', '00000000-0000-4000-8000-000000000002');
+     INSERT INTO expected_roster (id, classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000001002', '00000000-0000-4000-8000-000000000201', 'Pisey Lach', NULL, 'CSV', '00000000-0000-4000-8000-000000000002')$q$);
+SELECT pg_temp.expect_violation('roster name not blank',
+  $q$INSERT INTO expected_roster (classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000000201', '  ', NULL, 'MANUAL', '00000000-0000-4000-8000-000000000002')$q$,
+  'expected_roster_name_not_blank_ck');
+SELECT pg_temp.expect_violation('roster reference stored in upper case',
+  $q$INSERT INTO expected_roster (classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000000201', 'X', 'wpa-009', 'MANUAL', '00000000-0000-4000-8000-000000000002')$q$,
+  'expected_roster_reference_normalised_ck');
+SELECT pg_temp.expect_violation('roster reference not empty',
+  $q$INSERT INTO expected_roster (classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000000201', 'X', '', 'MANUAL', '00000000-0000-4000-8000-000000000002')$q$,
+  'expected_roster_reference_normalised_ck');
+SELECT pg_temp.expect_violation('roster source vocabulary',
+  $q$INSERT INTO expected_roster (classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000000201', 'X', NULL, 'XLSX', '00000000-0000-4000-8000-000000000002')$q$,
+  'expected_roster_source_ck');
+SELECT pg_temp.expect_violation('roster reference unique in one class',
+  $q$INSERT INTO expected_roster (classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000000201', 'Other', 'WPA-001', 'MANUAL', '00000000-0000-4000-8000-000000000002')$q$,
+  'expected_roster_reference_uq');
+SELECT pg_temp.expect_ok('same roster reference in another class',
+  $q$INSERT INTO expected_roster (id, classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000001003', '00000000-0000-4000-8000-000000000202', 'Bopha Heng', 'WPA-001', 'MANUAL', '00000000-0000-4000-8000-000000000002')$q$);
+SELECT pg_temp.expect_violation('roster removedBy and removedAt are paired',
+  $q$UPDATE expected_roster SET removed_at = now() WHERE id = '00000000-0000-4000-8000-000000001001'$q$,
+  'expected_roster_removal_pair_ck');
+
+-- attendance records (D32)
+SELECT pg_temp.expect_violation('attendance status vocabulary',
+  $q$INSERT INTO attendance_records (classroom_session_id, roster_entry_id, participant_id, first_requested_at, automatic_status)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000001001', NULL, NULL, 'EXCUSED')$q$,
+  'attendance_record_automatic_status_ck');
+SELECT pg_temp.expect_violation('present needs a matched guest and a time',
+  $q$INSERT INTO attendance_records (classroom_session_id, roster_entry_id, participant_id, first_requested_at, automatic_status)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000001001', NULL, NULL, 'PRESENT')$q$,
+  'attendance_record_attended_evidence_ck');
+SELECT pg_temp.expect_violation('attendance roster entry of another class',
+  $q$INSERT INTO attendance_records (classroom_session_id, roster_entry_id, participant_id, first_requested_at, automatic_status)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000001003', NULL, NULL, 'PENDING')$q$,
+  'attendance_record_class_roster_entry_fk');
+SELECT pg_temp.expect_violation('attendance guest of another class',
+  $q$INSERT INTO attendance_records (classroom_session_id, roster_entry_id, participant_id, first_requested_at, automatic_status)
+     VALUES ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000001003', '00000000-0000-4000-8000-000000000301', now(), 'PRESENT')$q$,
+  'attendance_record_class_participant_fk');
+SELECT pg_temp.expect_ok('present with a matched guest',
+  $q$INSERT INTO attendance_records (classroom_session_id, roster_entry_id, participant_id, first_requested_at, automatic_status)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000001001', '00000000-0000-4000-8000-000000000301', now(), 'PRESENT')$q$);
+SELECT pg_temp.expect_violation('one attendance record per roster entry',
+  $q$INSERT INTO attendance_records (classroom_session_id, roster_entry_id, participant_id, first_requested_at, automatic_status)
+     VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000001001', NULL, NULL, 'ABSENT')$q$,
+  'attendance_record_class_roster_entry_uq');
+SELECT pg_temp.expect_violation('correction needs a reason, a person and a time',
+  $q$UPDATE attendance_records SET corrected_status = 'LATE' WHERE roster_entry_id = '00000000-0000-4000-8000-000000001001'$q$,
+  'attendance_record_correction_complete_ck');
+SELECT pg_temp.expect_violation('correction reason not blank',
+  $q$UPDATE attendance_records SET corrected_status = 'LATE', correction_reason = ' ', corrected_by = '00000000-0000-4000-8000-000000000002', corrected_at = now() WHERE roster_entry_id = '00000000-0000-4000-8000-000000001001'$q$,
+  'attendance_record_correction_reason_not_blank_ck');
+SELECT pg_temp.expect_violation('a correction cannot be pending',
+  $q$UPDATE attendance_records SET corrected_status = 'PENDING', correction_reason = 'why', corrected_by = '00000000-0000-4000-8000-000000000002', corrected_at = now() WHERE roster_entry_id = '00000000-0000-4000-8000-000000001001'$q$,
+  'attendance_record_corrected_status_ck');
+SELECT pg_temp.expect_ok('correction beside the automatic status',
+  $q$UPDATE attendance_records SET corrected_status = 'LATE', correction_reason = 'Arrived late', corrected_by = '00000000-0000-4000-8000-000000000002', corrected_at = now() WHERE roster_entry_id = '00000000-0000-4000-8000-000000001001'$q$);
+SELECT pg_temp.expect_violation('cannot delete a roster entry with attendance',
+  $q$DELETE FROM expected_roster WHERE id = '00000000-0000-4000-8000-000000001001'$q$,
+  'attendance_record_class_roster_entry_fk');
+SELECT pg_temp.expect_ok('a removed entry keeps its attendance and frees its reference',
+  $q$UPDATE expected_roster SET removed_at = now(), removed_by = '00000000-0000-4000-8000-000000000002' WHERE id = '00000000-0000-4000-8000-000000001001';
+     INSERT INTO expected_roster (classroom_session_id, name, student_reference, source, created_by)
+     VALUES ('00000000-0000-4000-8000-000000000201', 'Bopha Heng', 'WPA-001', 'MANUAL', '00000000-0000-4000-8000-000000000002')$q$);
+
+-- class and guest fields for attendance (D32)
+SELECT pg_temp.expect_violation('finalised time and teacher are paired',
+  $q$UPDATE classroom_sessions SET attendance_finalised_at = now() WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
+  'classroom_attendance_finalised_pair_ck');
+SELECT pg_temp.expect_violation('guest reference stored in upper case',
+  $q$UPDATE participants SET student_reference = ' wpa-001' WHERE id = '00000000-0000-4000-8000-000000000301'$q$,
+  'participant_student_reference_normalised_ck');
+SELECT pg_temp.expect_ok('guest reference is optional',
+  $q$UPDATE participants SET student_reference = 'WPA-001' WHERE id = '00000000-0000-4000-8000-000000000301';
+     UPDATE participants SET student_reference = NULL WHERE id = '00000000-0000-4000-8000-000000000301'$q$);
 
 -- history is never cascaded away
 SELECT pg_temp.expect_violation('cannot delete classroom with participants',

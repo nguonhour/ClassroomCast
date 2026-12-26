@@ -1,6 +1,6 @@
 # CR-01: Schema change request for the V1.0 UI (roster, attendance and class details)
 
-**Version:** 0.1 · **Prepared:** 6 December 2026 · **Status:** Proposed for database review. Item 6 is approved and implemented as D30 except the start time; all other items are not approved and not implemented. It conflicts with D25, which leaves expected rosters and attendance out of the MVP.
+**Version:** 0.2 · **Prepared:** 6 December 2026 · **Updated:** 26 December 2026 · **Status:** Items 1–5 are approved as [D32](../project-management/decision-log.md) and item 6 as D30. Items 7 and 8 are not approved and not implemented. D32 adds the expected roster and attendance to the D25 inventory.
 
 ## Why
 
@@ -11,7 +11,7 @@ The V1.0 UI/UX prototype (https://claude.ai/artifact/BpCm4P45ejr1fAV2tVet58) fol
 - MVP-D06 Present within 15 minutes (exactly 15:00 counts as Present), Late after that, Pending → Absent when the teacher finalises
 - MVP-D08 a start without restrictions after a failed check needs a granted permission
 
-The prototype labels the screens that depend on this "Needs schema change · CR-01": UI09, UI20, UI21, UI22 and UI23. It doesn't add tables. This document collects what those screens need so the team can decide.
+The prototype labels the screens that depend on this "Needs schema change · CR-01": UI09, UI20, UI21, UI22 and UI23. This document collects what those screens need.
 
 ## Requested changes
 
@@ -35,6 +35,23 @@ The prototype labels the screens that depend on this "Needs schema change · CR-
 - Every correction, finalisation and override is written to `AuditEvent`.
 - No browsing history, screen recording or student account is stored.
 
-## Decision needed
+## Decision and progress
 
-Approve, change or reject each row. If rows 1–4 are rejected, the UI09 and UI20–UI23 screens drop out of V1.0. The UI then shows only who joined and when, from `Participant`.
+| #   | Decision       | Built                                                                                                                        |
+| --- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Approved (D32) | Table `expected_roster` and the roster API (T16.18, T16.20–T16.24)                                                           |
+| 2   | Approved (D32) | Table `attendance_records` (T16.19); nothing writes to it yet                                                                |
+| 3   | Approved (D32) | Columns `attendance_finalised_at` and `attendance_finalised_by`; not used yet                                                |
+| 4   | Approved (D32) | `attendance_records.participant_id` can hold a manual match; no API yet (T16.25)                                             |
+| 5   | Approved (D32) | Column `participants.student_reference`; the join form does not send it yet. `displayName` is still optional in the database |
+| 6   | Approved (D30) | Yes. D32 confirms that `openedAt` is the start time                                                                          |
+| 7   | Not approved   | No                                                                                                                           |
+| 8   | Not approved   | No                                                                                                                           |
+
+D32 also settles three rules:
+
+- The 15-minute window starts when the teacher opens the class.
+- A student who asks to join before the class starts counts as Present once admitted.
+- Taking a student off the roster takes them out of the attendance list. The roster row and its attendance record are kept.
+
+**Still open:** whether the roster can change after attendance is finalised (T16.28).

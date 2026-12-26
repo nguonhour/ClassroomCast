@@ -32,7 +32,7 @@ The repository scaffolding declares PostgreSQL and Prisma, but the canonical ent
 4. **[Historical database design review](database-design-review.md)** — retained rationale and earlier findings only.
 5. **[PostgreSQL physical design proposal](postgresql-physical-design.md)** — candidate PostgreSQL types, constraints, foreign-key actions, indexes, JSONB strategy, and Prisma compatibility; proposed for owner review, not approved or implemented.
 6. **[MVP database readiness review](mvp-database-readiness-review.md)** — implementation-readiness gaps and recommendations; not an approved physical schema.
-7. **[CR-01: roster and attendance change request](cr-01-roster-and-attendance.md)** — what the V1.0 UI needs beyond the 16 entities; proposed, not approved, conflicts with D25.
+7. **[CR-01: roster and attendance change request](cr-01-roster-and-attendance.md)** — what the V1.0 UI needs beyond the 16 entities; items 1–5 approved as D32 and item 6 as D30, items 7–8 not approved.
 8. **[CR-02: admission requests, participant sessions and media grants](cr-02-admission-requests-and-participant-sessions.md)** — three tables built for T13.36, T13.38 and T13.75 at the team member's instruction; implemented, not approved, conflicts with D25.
 9. **[What the database records when a student joins](student-join-records.md)** — the `participants` row written at each step of joining, what is not recorded, and the open decisions that affect it.
 
@@ -44,7 +44,7 @@ The [detailed design](detailed-database-design.md) is authoritative for entity a
 
 The 16 entities above form the MVP inventory. The detailed design identifies the decision status of each and separately records candidates outside that inventory.
 
-`AdmissionRequest` and `ParticipantSession` are not needed in the current MVP model because `Participant` stores admission/membership state and the MVP does not require independent per-device student sessions. Persistent `MediaGrant` is not needed: the backend issues short-lived SFU credentials after authorization checks. `MediaRevocation` is not needed because `ClassOperation` tracks revocation work and results. Attendance entities are out of scope. `SystemSetting` and `DiagnosticEvent` are recommended to be deferred absent concrete database-persistence requirements. Learning-management and school-management entities listed in the detailed design remain future proposals, not approved MVP scope.
+`AdmissionRequest` and `ParticipantSession` are not needed in the current MVP model because `Participant` stores admission/membership state and the MVP does not require independent per-device student sessions. Persistent `MediaGrant` is not needed: the backend issues short-lived SFU credentials after authorization checks. `MediaRevocation` is not needed because `ClassOperation` tracks revocation work and results. Expected roster and attendance entities were added later by D32. `SystemSetting` and `DiagnosticEvent` are recommended to be deferred absent concrete database-persistence requirements. Learning-management and school-management entities listed in the detailed design remain future proposals, not approved MVP scope.
 
 `UserRole` retains grant/revocation history and uses a UUID primary key, allowing later reassignment without erasing history. `UserScopeGrant` similarly retains revoked history. At most one active record per user/role or user/scope pair is the logical rule; exact index/check implementation is deferred. Disabling/deactivating, ending, removing, blocking, and revoking change lifecycle state; they are not physical deletion.
 
@@ -119,7 +119,7 @@ The detailed design's essential field matrix is authoritative. In particular, ac
 
 - **Included (16):** the inventory table above.
 - **Not needed in MVP:** `AdmissionRequest`, `ParticipantSession`, `MediaGrant`, and `MediaRevocation`; existing participant state, short-lived SFU credentials, and `ClassOperation` cover the current responsibilities.
-- **Excluded from current scope:** `ExpectedRoster` and `AttendanceRecord`.
+- **Added by D32 (26 December 2026):** `ExpectedRosterEntry` and `AttendanceRecord`, outside the original 16.
 - **Recommended defer:** `SystemSetting` unless database-managed settings are required beyond environment/application configuration; `DiagnosticEvent` unless queryable application-database diagnostics become a concrete requirement. Use application/infrastructure logs initially.
 - **Future proposals, not approved MVP entities:** `Exam`, `ExamQuestion`, `ExamAttempt`, `ExamAnswer`, `ExamResult`, `Quiz`, `Poll`, `Question`, `StudentGroup`, `Enrollment`, and other learning-/school-management entities.
 
@@ -127,4 +127,4 @@ The detailed design's essential field matrix is authoritative. In particular, ac
 
 The detailed design is canonical for entity definitions and status. The ERD is canonical for diagram presentation. The historical review and the supplied comparison PDF are context only; neither overrides the maintained design or establishes implementation.
 
-The comparison PDF is an external proposal, not repository documentation, and `ClassroomCast_Data_Design_and_Future_Comparison.pdf` was not found in the repository during this review. Its proposed entities do not become MVP requirements by appearing in prior notes. Attendance and expected rosters are excluded. Nothing in this documentation claims that authentication or authorization is implemented.
+The comparison PDF is an external proposal, not repository documentation, and `ClassroomCast_Data_Design_and_Future_Comparison.pdf` was not found in the repository during this review. Its proposed entities do not become MVP requirements by appearing in prior notes. Expected rosters and attendance were added separately by D32. Nothing in this documentation claims that authentication or authorization is implemented.

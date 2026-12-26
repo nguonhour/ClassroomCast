@@ -67,7 +67,7 @@ A browser that has lost the cookie later (cleared data, private window, another 
 - **Connection history:** `participant_sessions` exists (CR-02) but nothing writes to it. Only the last connect or disconnect time is kept.
 - **Audit:** no `audit_events` for joining, admitting or rejecting a student. Audit is written only for the teacher's broadcast and media-closing operations.
 - **Remove and block:** the teacher can only approve or reject. The columns and states exist, but no endpoint sets them.
-- **Attendance:** no attendance or roster. That needs [CR-01](cr-01-roster-and-attendance.md).
+- **Attendance:** the tables exist (D32) but joining does not write to them yet. See [CR-01](cr-01-roster-and-attendance.md).
 
 ## What this lets us answer after a class
 
@@ -89,5 +89,5 @@ A browser that has lost the cookie later (cleared data, private window, another 
 - **D02 — admission timeout:** waiting requests never expire yet.
 - **D13 — logging and retention:** how long participant rows are kept and when they are anonymised.
 - **CR-02:** whether `admission_requests` and `participant_sessions` stay and start being written, which would give join and connection history.
-- **CR-01:** roster and attendance.
+- **D32:** roster matching and attendance (T16.25–T16.29) are approved but not built.
 - **Wording conflict:** [roles and permissions](../requirements/roles-and-permissions.md) says "no automatic admission" for requesting admission, but MVP-D03 and the code admit students straight away in an `AUTO` class.

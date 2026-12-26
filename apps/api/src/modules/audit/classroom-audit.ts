@@ -8,7 +8,11 @@ type LifecycleAction =
   | 'START_CLASSROOM'
   | 'BEGIN_CLASSROOM_CLOSURE'
   | 'END_CLASSROOM'
-  | 'CANCEL_CLASSROOM';
+  | 'CANCEL_CLASSROOM'
+  | 'ADD_ROSTER_ENTRY'
+  | 'EDIT_ROSTER_ENTRY'
+  | 'REMOVE_ROSTER_ENTRY'
+  | 'IMPORT_ROSTER';
 
 // Use the caller's transaction so a failed write cannot leave an unaudited change.
 export async function auditClassroom(

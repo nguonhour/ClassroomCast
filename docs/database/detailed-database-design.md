@@ -92,7 +92,7 @@ The design covers class lifecycle, participant admission and connectivity, broad
 | `ParticipantSession`                                                                                                                                                    | Not needed in current MVP                  | Student membership remains on `Participant`; no independent per-device student session/credential lifecycle is required.                                                                                                                                                                      |
 | Persistent `MediaGrant`                                                                                                                                                 | Not needed in current MVP                  | The backend issues short-lived SFU credentials after checking current admission, classroom, broadcast, and authorization state.                                                                                                                                                               |
 | `MediaRevocation`                                                                                                                                                       | Not needed in current MVP                  | `ClassOperation` tracks immediate revocation work, verification, and outcome; a separate entity would duplicate operation responsibility.                                                                                                                                                     |
-| `ExpectedRoster`, `AttendanceRecord`                                                                                                                                    | Excluded from MVP                          | Expected rosters and attendance are out of scope.                                                                                                                                                                                                                                             |
+| `ExpectedRosterEntry`, `AttendanceRecord`                                                                                                                               | Added by D32                               | Approved on 26 December 2026 from CR-01 items 1–5, outside the original 16 entities.                                                                                                                                                                                                          |
 | `SystemSetting`                                                                                                                                                         | Recommended defer                          | Application/environment configuration covers current needs; no MVP requirement for database-managed settings is established. Include only if a concrete runtime-editable setting cannot reasonably be handled through application configuration.                                              |
 | `DiagnosticEvent`                                                                                                                                                       | Recommended defer                          | Structured application/infrastructure logs cover transient service diagnostics; `AuditEvent`, `ClassOperation`, and `PolicyOperation` cover durable security/business history and recoverable work. Include only if queryable application-database diagnostics become a concrete requirement. |
 | `Exam`, `ExamQuestion`, `ExamAttempt`, `ExamAnswer`, `ExamResult`, `Quiz`, `Poll`, `Question`, `StudentGroup`, `Enrollment`, other learning-/school-management entities | Future proposals; not approved or included | No current MVP requirement justifies these entities. Preserve historical proposals; do not model them in the MVP ERD.                                                                                                                                                                         |
@@ -244,7 +244,7 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 
 **Trade-off:** A separate `AdmissionRequest` could preserve multiple requests, cancellations, rejection reasons, and review history independently of membership. It is not necessary for the current MVP; reconsider only if that separate history becomes a concrete requirement.
 
-**Identity limitation:** Reconnect/block matching after browser storage is cleared remains unresolved. `identityReference` is an opaque classroom-scoped key, not verified identity. Do not add a claimed student ID, permanent student identity, or global blocklist to the MVP without an approved requirement.
+**Identity limitation:** Reconnect/block matching after browser storage is cleared remains unresolved. `identityReference` is an opaque classroom-scoped key, not verified identity. Do not add a claimed student ID, permanent student identity, or global blocklist to the MVP without an approved requirement. D32 approves one exception: an optional `studentReference` that the student types, used only to match the expected roster. It is never proof of identity.
 
 **State dimensions:** Admission: `PENDING`, `ADMITTED`, `REJECTED`, `REMOVED`, `BLOCKED`. Connection: `CONNECTED`, `DISCONNECTED`. These remain independent; e.g. a blocked participant may remain connected while SFU revocation is pending.
 
@@ -257,6 +257,18 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 **MVP decision:** Do not include a separate `ParticipantSession` entity. The current model needs classroom-scoped participant membership, not independently tracked student devices/sessions. Check participant admission/block state before reconnect and SFU credential renewal.
 
 **Reconsideration:** A separate per-device entity may be justified by an approved requirement for concurrent devices or independently expired/revoked/audited student connections. It is not part of this MVP inventory.
+
+### `ExpectedRosterEntry` and `AttendanceRecord` — added by D32
+
+**Purpose:** `ExpectedRosterEntry` is one student the teacher expects in one class. `AttendanceRecord` is that student's attendance result. Neither gives access to the class or acts as an account.
+
+**Roster entry fields:** `id`, `classroomSessionId`, `name` (required, max 200), `studentReference` (optional, such as `WPA-051`), `source` (`MANUAL` or `CSV`), `createdBy`, `removedAt` and `removedBy` (set together), `createdAt`, `updatedAt`.
+
+**Attendance fields:** `id`, `classroomSessionId`, `rosterEntryId`, `participantId` (optional until matched), `firstRequestedAt`, `automaticStatus` (`PRESENT`, `LATE`, `PENDING`, `ABSENT`), then `correctedStatus` (`PRESENT`, `LATE`, `ABSENT`), `correctionReason`, `correctedBy` and `correctedAt` (set together), `createdAt`, `updatedAt`.
+
+**Relationships:** A classroom has zero or many roster entries. An entry has zero or one attendance record. A record may point to one participant of the same classroom.
+
+**Business rules:** A student reference is unique among the active entries of one class. A repeated name needs a reference. Taking a student off the list sets `removedAt` and keeps the entry and its record. The automatic and corrected results are kept side by side. `ClassroomSession.attendanceFinalisedAt` and `attendanceFinalisedBy` record finalisation. One participant must not count for two active entries; the application checks this when matching (T16.25).
 
 ### `BroadcastSession`
 
@@ -519,7 +531,7 @@ The PDF proposes a persistent diagnostic-event table. It is recommended to defer
 
 **Media boundary:** `BroadcastSession` stores each broadcasting period and its lifecycle/SFU references. Live audio/video and short-lived SFU credentials remain outside relational persistence.
 
-**Not in the MVP ERD:** `AdmissionRequest`, `ParticipantSession`, `ClassOperationStep`, `MediaGrant`, `MediaRevocation`, `SystemSetting`, `DiagnosticEvent`, and attendance/expected-roster entities.
+**Not in the MVP ERD:** `AdmissionRequest`, `ParticipantSession`, `ClassOperationStep`, `MediaGrant`, `MediaRevocation`, `SystemSetting`, and `DiagnosticEvent`. `ExpectedRosterEntry` and `AttendanceRecord` were added by D32.
 
 ## 5.1 Essential business constraints
 
@@ -872,7 +884,7 @@ No duration is assumed. The database design adds no generic retention-management
 | `AuditEvent`                                             | NAC11, BR14, F10/F13/F14/F15; historical actor/action/outcome, not operation progress                                                                                  |
 | Lifecycle states and retention categories                | Preserve ended, removed, blocked, disabled, inactive, and unresolved records; category durations remain unset                                                          |
 | Class, broadcast, media-credential, and policy lifecycle | BR03–BR12, F05–F15; block/removal/end media-access handling and independent restoration outcome                                                                        |
-| Excluded attendance entities                             | Attendance/expected roster is out of current MVP scope and is not modeled                                                                                              |
+| Attendance entities (D32)                                | MVP-D04–MVP-D06; UI09, UI20–UI23                                                                                                                                       |
 
 ## 12. Change Summary
 
@@ -906,7 +918,7 @@ No duration is assumed. The database design adds no generic retention-management
 - `ClassOperationStep`: deferred.
 - `DiagnosticEvent`: recommended defer; use structured logs and monitoring.
 - `SystemSetting`: recommended defer absent a concrete database-managed setting requirement.
-- Attendance and expected-roster entities: excluded from MVP.
+- Attendance and expected-roster entities: first excluded, then added by D32.
 
 ### Unresolved design details
 
