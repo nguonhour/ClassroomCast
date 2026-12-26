@@ -112,3 +112,99 @@ test('reports a secret mismatch without printing the secret', () => {
   assert.match(problems[0], /LIVEKIT_API_SECRET differs/);
   assert.doesNotMatch(problems[0], /first-secret|second-secret/);
 });
+
+test('hostname mode keeps HTTPS and signaling on the same hostname', () => {
+  const env = lanEnvironment('classroomcast.test', 'token');
+  assert.equal(env.WEB_ORIGIN, 'https://classroomcast.test');
+  assert.equal(env.DEV_PUBLIC_HOST, 'classroomcast.test');
+  assert.equal(env.LIVEKIT_PUBLIC_URL, 'wss://classroomcast.test/livekit');
+  assert.equal(env.VITE_LIVEKIT_URL, 'wss://classroomcast.test/livekit');
+});
+
+test('macOS style Wi-Fi and virtual interfaces use the shared candidate filter', () => {
+  const mac = {
+    en0: v4('192.0.2.20'),
+    utun4: v4('10.2.0.2'),
+    bridge0: v4('192.0.2.1'),
+  };
+  assert.deepEqual(chooseAddress(mac), { name: 'en0', address: '192.0.2.20' });
+  assert.throws(() => chooseAddress(mac, '10.2.0.2'), /not an address/);
+});
+
+test('certificate validation requires the hostname SAN', async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { certificateProblem, requestStatus } = await import('./dev-lan.mjs');
+  const { createServer } = await import('node:https');
+  const { once } = await import('node:events');
+  const dir = mkdtempSync(join(tmpdir(), 'classroomcast-cert-test-'));
+  try {
+    const cert = join(dir, 'cert.pem');
+    const key = join(dir, 'key.pem');
+    const created = spawnSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-keyout',
+        key,
+        '-out',
+        cert,
+        '-days',
+        '1',
+        '-subj',
+        '/CN=classroomcast.test',
+        '-addext',
+        'subjectAltName=DNS:classroomcast.test',
+      ],
+      { stdio: 'ignore' },
+    );
+    assert.equal(created.status, 0, 'openssl must create the test certificate');
+    const pem = readFileSync(cert);
+    assert.equal(certificateProblem(pem, pem, 'classroomcast.test'), null);
+    assert.match(certificateProblem(pem, pem, '192.0.2.2'), /does not cover/);
+    assert.match(certificateProblem(pem, pem, 'other.test'), /does not cover/);
+    let receivedHost;
+    const server = createServer(
+      { key: readFileSync(key), cert: pem },
+      (request, response) => {
+        receivedHost = request.headers.host;
+        response.writeHead(200).end();
+      },
+    );
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      assert.equal(
+        await requestStatus(
+          '127.0.0.1',
+          server.address().port,
+          '/',
+          pem,
+          'classroomcast.test',
+        ),
+        '200',
+      );
+      assert.equal(receivedHost, 'classroomcast.test');
+      assert.notEqual(
+        await requestStatus(
+          '127.0.0.1',
+          server.address().port,
+          '/',
+          pem,
+          'other.test',
+        ),
+        '200',
+      );
+    } finally {
+      server.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
