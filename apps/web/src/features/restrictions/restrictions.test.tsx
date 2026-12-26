@@ -773,7 +773,7 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
     expect(
       screen.getAllByText('Restore failed (keeps retrying)').length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText('Not confirmed')).toBeInTheDocument();
+    expect(await screen.findByText('Not confirmed')).toBeInTheDocument();
 
     // Retry restore succeeds and shows verified baseline restoration
     await user.click(screen.getByRole('button', { name: 'Retry restore' }));
