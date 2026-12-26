@@ -8,7 +8,7 @@ Teacher, administrator and guest UI, frontend integration and UX
 
 ## Current position
 
-In progress (25 December 2026). Participant management UI (`T16.09–T16.13`) is merged into `develop` (PR #63). Teacher broadcast controls UI (`T16.44–T16.47`) is implemented and tested locally on `feat/broadcast-controls-ui` on top of merged PR #60 (`feat/broadcast-controls-audio`). Restriction profiles & policy enforcement APIs (PR #61, PR #66, PR #67) are now merged on `develop` and ready for UI integration (`T16.65–T16.70`, `T16.93–T16.95`).
+In progress (27 December 2026). Participant management UI (`T16.09–T16.13`, PR #63) and Teacher broadcast controls UI (`T16.44–T16.47`, PR #72) are merged into `develop`. Restriction profiles & policy enforcement status UI (`T16.65–T16.70`, `T16.93–T16.95`) is implemented, rebased onto latest `develop`, and tested locally on `feat/restriction-profiles-ui` against merged PR #61, PR #66, PR #67, and PR #71.
 
 ## Participant management
 
@@ -55,24 +55,24 @@ Prerequisite from the roadmap — Basic broadcast verified.
 
 Prerequisite from the roadmap — Policy authority confirmed.
 
-| Task   | Deliverable                 | What you do                                                                             | Size / priority | Status  | Evidence |
-| ------ | --------------------------- | --------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.65 | Create profile list         | Show profiles available to the user and whether each can be selected or edited.         | S / Must        | Planned | —        |
-| T16.66 | Create profile editor       | Let authorized staff create or change a profile’s name, blocked domains and exceptions. | S / Must        | Planned | —        |
-| T16.67 | Create blocked domain input | Collect the domains a profile should restrict and flag invalid entries.                 | S / Must        | Planned | —        |
-| T16.68 | Create exception input      | Collect domains that must stay reachable as approved exceptions to the profile.         | S / Must        | Planned | —        |
-| T16.69 | Create validation messages  | Show validation feedback next to the affected rule so the user can correct it.          | S / Must        | Planned | —        |
-| T16.70 | Add profile selector        | Let the teacher choose an available restriction profile for the classroom.              | M / Must        | Planned | —        |
+| Task   | Deliverable                 | What you do                                                                             | Size / priority | Status         | Evidence                                                                                                                                                                             |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------- | --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T16.65 | Create profile list         | Show profiles available to the user and whether each can be selected or edited.         | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `features/restrictions/pages/admin-profiles-page.tsx` (`UI11`), `teacher-restrictions-page.tsx` (`UI10`), `restrictions.test.tsx`                    |
+| T16.66 | Create profile editor       | Let authorized staff create or change a profile’s name, blocked domains and exceptions. | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `features/restrictions/pages/admin-profile-editor-page.tsx`, `components/archive-profile-dialog.tsx`, `restrictions-api.ts`, `restrictions.test.tsx` |
+| T16.67 | Create blocked domain input | Collect the domains a profile should restrict and flag invalid entries.                 | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `components/domain-rule-list-input.tsx`, `policy-rule-validation.ts`, `restrictions.test.tsx`                                                        |
+| T16.68 | Create exception input      | Collect domains that must stay reachable as approved exceptions to the profile.         | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `components/domain-rule-list-input.tsx`, `policy-rule-validation.ts`, `restrictions.test.tsx`                                                        |
+| T16.69 | Create validation messages  | Show validation feedback next to the affected rule so the user can correct it.          | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `policy-rule-validation.ts`, `domain-rule-list-input.tsx` (client + server `INVALID_POLICY_RULES` per-rule mapping), `restrictions.test.tsx`         |
+| T16.70 | Add profile selector        | Let the teacher choose an available restriction profile for the classroom.              | M / Must        | Tested locally | `feat/restriction-profiles-ui`: `components/profile-selector-preview.tsx`, `create-classroom-page.tsx`, `edit-classroom-dialog.tsx`, `restrictions.test.tsx`                         |
 
 ## Policy apply and restore
 
 Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
-| Task   | Deliverable               | What you do                                                                                       | Size / priority | Status  | Evidence |
-| ------ | ------------------------- | ------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.93 | Create policy status UI   | Show the teacher whether the requested policy is applying, verified, failed or awaiting recovery. | S / Must        | Planned | —        |
-| T16.94 | Create failure warning    | Explain a failed enforcement check and indicate which part of classroom operation is affected.    | S / Must        | Planned | —        |
-| T16.95 | Create restoration status | Show restoration progress and whether the previous network behavior has been verified.            | S / Must        | Planned | —        |
+| Task   | Deliverable               | What you do                                                                                       | Size / priority | Status         | Evidence                                                                                                                                                                                  |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------- | --------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T16.93 | Create policy status UI   | Show the teacher whether the requested policy is applying, verified, failed or awaiting recovery. | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `components/policy-status-panel.tsx`, `pages/teacher-restrictions-page.tsx`, `teacher-live-page.tsx`, `policy-status-helpers.ts`, `restrictions.test.tsx` |
+| T16.94 | Create failure warning    | Explain a failed enforcement check and indicate which part of classroom operation is affected.    | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `components/policy-status-panel.tsx` (degraded/failed/unresolved banners + safe `Retry check`), `teacher-live-page.tsx`, `restrictions.test.tsx`          |
+| T16.95 | Create restoration status | Show restoration progress and whether the previous network behavior has been verified.            | S / Must        | Tested locally | `feat/restriction-profiles-ui`: `classroom-detail-page.tsx` (`UI14` track 2), `components/policy-status-panel.tsx` (baseline match + safe `Retry restore`), `restrictions.test.tsx`       |
 
 ## Administration
 
@@ -107,7 +107,10 @@ Prerequisite from the roadmap — Integrated core features.
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
-- **Teacher broadcast controls UI (T16.44–T16.47), 25 December 2026.** Rebased onto `develop` (`c4634d5`, including PR #60) on `feat/broadcast-controls-ui`. Restores `RealtimeModule` deduplication, `RealtimeServer.notifyBroadcastState`, and `'broadcast:state'` in `packages/shared/src/realtime.ts` (dropped during merge commit `7dc83f0`), and adds `StopBroadcastDialog` (`T16.46`), `BroadcastStatusIndicator` (`T16.47`), `BroadcastControlsBar`, and browser detection on UI07 `ScreenSharePage`.
+- **Restriction profiles & policy enforcement status UI (T16.65–T16.70, T16.93–T16.95), 25–27 December 2026.** Built on `feat/restriction-profiles-ui` and rebased onto `develop` (`025f798`) against merged PR #61 (`RestrictionProfilesController`), PR #66, and PR #67 (`PolicyEnforcementController`). Adds `features/restrictions/` (`pages/`, `components/`, `routes.tsx`, `restrictions-api.ts`, `policy-rule-validation.ts`, `policy-status-helpers.ts`, `restrictions.test.tsx`), enables `/sys/profiles`, `/net/profiles`, and `/teacher/restrictions`, upgrades classroom profile selection (`T16.70`), and integrates live verification, failure warnings, and restoration status (`T16.93–T16.95`) into `TeacherRestrictionsPage`, `TeacherLivePage`, and `ClassroomDetailPage`.
+  - **D07 / D15 / D24 / D27 pending:** Precedence validation mirrors backend `policy-rule-validator.ts` (`TODO(D07)`); both SYS and NET can manage profiles pending `TODO(D15)`; archiving preserves immutable version history (`D24`); state vocabulary follows `PolicyUiStatus` mapped to exact `SKILL.md §4` labels (`TODO(D27)`).
+  - **T16.96 backend note:** `ClassroomManagementService.start()` on `develop` still blocks starting a class with a profile selected until `T16.96` wires automatic apply/verify on start and restore on end.
+- **Teacher broadcast controls UI (T16.44–T16.47), 25 December 2026.** Merged into `develop` via PR #72 (`484ca7d`), restoring `RealtimeModule` deduplication, `RealtimeServer.notifyBroadcastState`, and `'broadcast:state'` in `packages/shared/src/realtime.ts` (dropped during merge commit `7dc83f0`), and adding `StopBroadcastDialog` (`T16.46`), `BroadcastStatusIndicator` (`T16.47`), `BroadcastControlsBar`, and browser detection on UI07 `ScreenSharePage`.
   - **D08 / D09 pending:** Pause mutes video, screen audio, and mic while keeping the class open (`TODO(D08)`); browser audio warnings follow UI07 `ScreenShare.dc.html` (`TODO(D09)`).
 - **Participant management UI (T16.09–T16.13), 22 December 2026.** Merged into `develop` via PR #63 (`1340876`), integrated directly with `@classroomcast/shared`, PR #53, and PR #54.
   - **CR-01 boundary:** Attendance and expected-roster columns from UI08 remain omitted until `CR-01` is approved.
