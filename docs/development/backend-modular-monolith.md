@@ -14,7 +14,7 @@ flowchart TD
   Admission --> AdmissionCore & Auth & Participants & Realtime & LiveKit
   AdmissionCore --> ClassroomCode & Participants
   Realtime --> Auth & Participants & AdmissionCore
-  Broadcast --> Auth & Participants & LiveKit
+  Broadcast --> Auth & Participants & LiveKit & Realtime
   Broadcast -.-> Audit[Audit helper]
 ```
 
@@ -24,6 +24,7 @@ flowchart TD
 - AdmissionCoreModule exposes admission services to HTTP and realtime. The HTTP controllers can publish events without making realtime depend on the controllers. ClassroomCodeModule similarly isolates code checks from classroom orchestration.
 - Classroom owns the existing HTTP routes, transactions and capacity rules. NetworkScopes supplies the teacher grant filter. RestrictionProfiles validates selections on the caller's transaction. Admission owns seat allocation and the teacher's participant reads, removal and blocking; removal asks LiveKit to disconnect the student.
 - Broadcast owns media authorization, locking, streaming and closure. The audit helper uses the caller's transaction. LiveKit room operations, token issuance and health probes live under adapters. Health aggregates dependency status.
+- Broadcast state notices go to the classroom's admitted-guest room and its owner's staff room. Staff session, role, and ownership are checked before delivery; clients reconcile notices with API state.
 - Future feature directories are omitted until they own code. AdGuard remains outside this API.
 
 ## Migration inventory

@@ -68,8 +68,12 @@ changes, preserving the mounted `conf/` and `work/` directories. A repeated run
 with the same configuration normally leaves the container in place. Docker may
 still recreate it if other Compose configuration changes.
 
-The command waits for local DNS responses over UDP and TCP. This is a transport
-check, not proof that upstream resolution, filtering or another device works.
+Set `ADGUARD_USERNAME` and `ADGUARD_PASSWORD` in the ignored server-only
+`apps/api/.env`, or supply them in the process environment. The command authenticates
+to the local management API, creates or updates one `classroomcast.test` rewrite,
+and verifies that exact address over UDP and TCP. It stops on duplicate or incompatible
+records and preserves unrelated rewrites. The rewrite remains after shutdown. This
+local check does not prove that upstream resolution, filtering or another device works.
 Before first use, complete the setup below. Setup and admin ports stay bound to
 localhost; the command does not change the firewall, router or DNS settings.
 The command uses `.env` for optional admin port overrides when present and falls
@@ -147,11 +151,10 @@ their access.
 
 ## Local DNS and filtering
 
-If needed, add an AdGuard Home DNS rewrite for a local ClassroomCast hostname to the
-mini PC's stable LAN address. `classroomcast.home.arpa` is an illustrative name only;
-the actual hostname and certificate trust method are unresolved under D10. A DNS rewrite
-only makes a name resolve. It does not configure the reverse proxy, issue a trusted TLS
-certificate, or make HTTPS work on student devices.
+The development command manages `classroomcast.test`; production hostname and certificate
+trust remain unresolved under D10. A DNS rewrite only makes a name resolve. It does not
+configure the reverse proxy, issue a trusted TLS certificate, or make HTTPS work on
+student devices. See the [development HTTPS guide](../../docs/development/development-https.md).
 
 For filtering tests, use a harmless domain that currently resolves and is safe to block
 on the isolated test LAN. Record its baseline answer, add a narrowly scoped test rule,

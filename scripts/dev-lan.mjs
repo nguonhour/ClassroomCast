@@ -13,6 +13,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import {
   DATABASE_VOLUME,
@@ -35,10 +36,11 @@ const READY_TIMEOUT_MS = 90_000;
 
 const HELP = `Usage: pnpm dev:lan [options]
 
-Runs ClassroomCast at https://<this computer's LAN address>.
+Runs ClassroomCast at https://classroomcast.test (or use --ip-mode).
 
   --ip <address>   Use this address when several networks are connected
-  --renew-cert     Create a certificate for the current address with mkcert
+  --ip-mode        Use the existing IP-based LAN workflow
+  --renew-cert     Create a certificate when needed with mkcert
   --help           Show this help`;
 
 // Containers, virtual machines and VPNs: phones cannot reach these.
@@ -68,7 +70,7 @@ export function chooseAddress(interfaces, requested) {
     items.map(({ name, address }) => `  ${address}  (${name})`).join('\n');
 
   if (requested !== undefined) {
-    const match = ipv4Addresses(interfaces).find(
+    const match = lanCandidates(interfaces).find(
       ({ address }) => address === requested,
     );
     if (isIPv4(requested) && match) return match;
@@ -87,6 +89,35 @@ export function chooseAddress(interfaces, requested) {
   throw new SetupError(
     `Several networks are connected:\n${list(candidates)}\nChoose the one your phone uses, for example:\n  pnpm dev:lan --ip ${candidates[0].address}`,
   );
+}
+
+export async function selectAddress(
+  interfaces,
+  requested,
+  input = process.stdin,
+  output = process.stdout,
+) {
+  const candidates = lanCandidates(interfaces);
+  if (
+    requested !== undefined ||
+    candidates.length <= 1 ||
+    !input.isTTY ||
+    !output.isTTY
+  )
+    return chooseAddress(interfaces, requested);
+  output.write(
+    `Choose the LAN used by your devices:\n${candidates.map((item, i) => `  ${i + 1}. ${item.address} (${item.name})`).join('\n')}\n`,
+  );
+  const prompt = createInterface({ input, output });
+  try {
+    const answer = await prompt.question('Number: ');
+    const index = Number(answer);
+    if (!Number.isInteger(index) || index < 1 || index > candidates.length)
+      throw new SetupError('Invalid network selection.');
+    return candidates[index - 1];
+  } finally {
+    prompt.close();
+  }
 }
 
 /** Everything that depends on the address, in one place. */
@@ -119,7 +150,11 @@ export function certificateProblem(certPem, caPem, address, now = new Date()) {
   if (new Date(certificate.validTo) <= now) {
     return 'The certificate has expired.';
   }
-  if (!certificate.checkIP(address)) {
+  if (
+    !(isIPv4(address)
+      ? certificate.checkIP(address)
+      : certificate.checkHost(address, { subject: 'never' }))
+  ) {
     return `The certificate does not cover ${address}.`;
   }
   return null;
@@ -306,13 +341,16 @@ function restoreLocalServices(proxyToken) {
 
 // ----------------------------------------------------------------- Checks
 
-function requestStatus(address, port, path, ca) {
+export function requestStatus(address, port, path, ca, publicHost) {
   return new Promise((resolve) => {
     const request = get(
       {
         // The LAN address, not loopback: it is what phones use, and Docker can
         // answer on 127.0.0.1 while refusing the LAN address.
         host: address,
+        ...(isIPv4(publicHost)
+          ? {}
+          : { servername: publicHost, headers: { Host: publicHost } }),
         port,
         path,
         ca,
@@ -329,7 +367,7 @@ function requestStatus(address, port, path, ca) {
   });
 }
 
-async function waitUntilReady(address, ca, stopped) {
+async function waitUntilReady(address, ca, stopped, publicHost = address) {
   const deadline = Date.now() + READY_TIMEOUT_MS;
   while (!(await isPortOpen(4000))) {
     if (stopped()) return false;
@@ -349,7 +387,9 @@ async function waitUntilReady(address, ca, stopped) {
   ];
   while (pending.length > 0) {
     const results = await Promise.all(
-      pending.map(([, path]) => requestStatus(address, PUBLIC_PORT, path, ca)),
+      pending.map(([, path]) =>
+        requestStatus(address, PUBLIC_PORT, path, ca, publicHost),
+      ),
     );
     if (stopped()) return false;
     pending = pending.filter((_, index) => results[index] !== '200');
@@ -371,13 +411,14 @@ async function waitUntilReady(address, ca, stopped) {
   return true;
 }
 
-function printReady(address, name, caPath) {
+function printReady(address, name, caPath, publicHost = address) {
   const portSuffix = PUBLIC_PORT === 443 ? '' : `:${PUBLIC_PORT}`;
   console.log(`
 ────────────────────────────────────────────────────────────
-  ClassroomCast is ready:  https://${address}${portSuffix}   (${name})
+  ClassroomCast is ready:  https://${publicHost}${portSuffix}   (LAN IP ${address}, ${name})
 
-  Use this address on every device, including this computer.
+  ${isIPv4(publicHost) ? 'Use this address on every device.' : `Use this URL on devices configured to use AdGuard DNS at ${address}.`}
+  DNS settings and router DHCP are not changed by this command.
 
   On a phone:
   1. Join the same network as this computer.
@@ -399,14 +440,14 @@ function printReady(address, name, caPath) {
 
 // ------------------------------------------------------------------- Main
 
-function startApps(address, proxyToken) {
+function startApps(publicHost, proxyToken) {
   // Turborepo hides undeclared variables from tasks unless env mode is loose.
   const child = spawn(
     'pnpm',
     ['exec', 'turbo', 'run', 'dev', '--env-mode=loose', '--ui=stream'],
     {
       cwd: ROOT,
-      env: { ...process.env, ...lanEnvironment(address, proxyToken) },
+      env: { ...process.env, ...lanEnvironment(publicHost, proxyToken) },
       stdio: ['ignore', 'inherit', 'inherit'],
       shell: process.platform === 'win32',
       // Own process group, so that stop() can signal pnpm and Turborepo
@@ -448,6 +489,7 @@ async function main() {
     options: {
       ip: { type: 'string' },
       'renew-cert': { type: 'boolean', default: false },
+      'ip-mode': { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
   });
@@ -455,41 +497,59 @@ async function main() {
     console.log(HELP);
     return 0;
   }
-  const { address, name } = chooseAddress(networkInterfaces(), values.ip);
+  const { address, name } = await selectAddress(networkInterfaces(), values.ip);
   console.log(`✓ LAN address ${address} (${name})`);
   await checkComputer();
-  const { ca, caPath } = prepareCertificate(address, values);
-  const proxyToken = randomBytes(32).toString('hex');
-  console.log(`✓ Certificate covers ${address}`);
-
-  let apps;
-  let interrupted = false;
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(signal, () => {
-      interrupted = true;
-      apps?.stop();
-    });
-  }
-
+  const publicHost = values['ip-mode'] ? address : 'classroomcast.test';
+  let adguard;
   try {
-    console.log('… Starting Docker services');
-    startServices(address, proxyToken);
-    console.log(`✓ LiveKit advertises ${address}`);
-    // Let a Ctrl+C received during the Docker step run its handler.
-    await sleep(0);
-    if (interrupted) return 0;
-
-    apps = startApps(address, proxyToken);
-    const ready = await waitUntilReady(address, ca, () => apps.exited);
-    if (ready && !interrupted) printReady(address, name, caPath);
-    const code = await apps.done;
-    return interrupted ? 0 : code;
-  } finally {
-    if (apps && !apps.exited) {
-      apps.stop();
-      await apps.done;
+    if (!values['ip-mode']) {
+      const { startAdguard } = await import('./adguard-dev.mjs');
+      adguard = await startAdguard(address);
     }
-    restoreLocalServices(proxyToken);
+    const { ca, caPath } = prepareCertificate(publicHost, {
+      ...values,
+      'renew-cert': values['renew-cert'] || !values['ip-mode'],
+    });
+    const proxyToken = randomBytes(32).toString('hex');
+    console.log(`✓ Certificate covers ${publicHost}`);
+
+    let apps;
+    let interrupted = false;
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      process.on(signal, () => {
+        interrupted = true;
+        apps?.stop();
+      });
+    }
+
+    try {
+      console.log('… Starting Docker services');
+      startServices(address, proxyToken);
+      console.log(`✓ LiveKit advertises ${address}`);
+      // Let a Ctrl+C received during the Docker step run its handler.
+      await sleep(0);
+      if (interrupted) return 0;
+
+      apps = startApps(publicHost, proxyToken);
+      const ready = await waitUntilReady(
+        address,
+        ca,
+        () => apps.exited,
+        publicHost,
+      );
+      if (ready && !interrupted) printReady(address, name, caPath, publicHost);
+      const code = await apps.done;
+      return interrupted ? 0 : code;
+    } finally {
+      if (apps && !apps.exited) {
+        apps.stop();
+        await apps.done;
+      }
+      restoreLocalServices(proxyToken);
+    }
+  } finally {
+    adguard?.stopIfStarted();
   }
 }
 

@@ -7,7 +7,13 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { lanCandidates } from './dev-lan.mjs';
+import { lanCandidates, selectAddress } from './dev-lan.mjs';
+import {
+  createRewriteClient,
+  LAN_HOSTNAME,
+  reconcileRewrite,
+  verifyDns,
+} from './adguard-rewrite.mjs';
 import { ROOT, SetupError, readEnvFile, run } from './dev-env.mjs';
 
 const DIR = 'infrastructure/adguard';
@@ -130,19 +136,14 @@ export async function waitForDns(address, probe = probeDns, timeout = 30000) {
   );
 }
 
-async function main() {
-  const { values } = parseArgs({
-    args: process.argv.slice(2).filter((arg) => arg !== '--'),
-    options: { ip: { type: 'string' }, help: { type: 'boolean' } },
-  });
-  if (values.help) {
-    console.log('Usage: pnpm adguard:dev [--ip <local LAN IPv4>]');
-    return;
-  }
-  const { name, address } = chooseAdguardAddress(
-    networkInterfaces(),
-    values.ip,
-  );
+export async function startAdguard(address) {
+  const apiEnv = readEnvFile('apps/api') ?? {};
+  const fileEnv = readEnvFile(DIR) ?? {};
+  const username = process.env.ADGUARD_USERNAME || apiEnv.ADGUARD_USERNAME;
+  const password = process.env.ADGUARD_PASSWORD || apiEnv.ADGUARD_PASSWORD;
+  const port =
+    process.env.ADGUARD_ADMIN_PORT || fileEnv.ADGUARD_ADMIN_PORT || '8080';
+  const request = createRewriteClient({ port, username, password });
   const docker = run('docker', ['info', '--format', '{{.ServerVersion}}']);
   if (!docker.ok)
     throw new SetupError(
@@ -154,6 +155,15 @@ async function main() {
     ? `${DIR}/.env`
     : `${DIR}/.env.example`;
   const { args, env } = composeOptions(address, process.env, envFile);
+  const prefix = args.slice(0, -4);
+  const status = run(
+    'docker',
+    [...prefix, 'ps', '--status', 'running', '-q', SERVICE],
+    { env },
+  );
+  if (!status.ok)
+    throw new SetupError('Could not inspect the AdGuard container status.');
+  const alreadyRunning = Boolean(status.stdout.trim());
   const result = run('docker', args, { env });
   if (!result.ok) {
     const detail = result.stderr.trim();
@@ -164,13 +174,52 @@ async function main() {
       : 'Check Docker and AdGuard logs. Existing configuration and data were not removed.';
     throw new SetupError(`Docker could not start AdGuard. ${hint}\n${detail}`);
   }
-  console.log(`AdGuard container started. Checking DNS on ${address}:53…`);
-  await waitForDns(address);
-  const fileEnv = readEnvFile(DIR) ?? {};
-  const adminPort =
-    process.env.ADGUARD_ADMIN_PORT || fileEnv.ADGUARD_ADMIN_PORT || '8080';
+  const stop = () => {
+    const stopped = run('docker', [...prefix, 'stop', SERVICE], { env });
+    if (!stopped.ok)
+      console.error(
+        'Could not stop the AdGuard container started by this workflow.',
+      );
+  };
+  try {
+    await waitForDns(address);
+    const action = await reconcileRewrite(request, address);
+    const deadline = Date.now() + 10000;
+    do {
+      const [udp, tcp] = await Promise.all([
+        verifyDns(address, 'udp'),
+        verifyDns(address, 'tcp'),
+      ]);
+      if (udp && tcp)
+        return {
+          port,
+          action,
+          stopIfStarted: alreadyRunning ? () => {} : stop,
+        };
+      await sleep(500);
+    } while (Date.now() < deadline);
+    throw new SetupError(
+      `AdGuard did not resolve ${LAN_HOSTNAME} to ${address} over both UDP and TCP. Check rewrite settings and DNS filters.`,
+    );
+  } catch (error) {
+    if (!alreadyRunning) stop();
+    throw error;
+  }
+}
+
+async function main() {
+  const { values } = parseArgs({
+    args: process.argv.slice(2).filter((arg) => arg !== '--'),
+    options: { ip: { type: 'string' }, help: { type: 'boolean' } },
+  });
+  if (values.help) {
+    console.log('Usage: pnpm adguard:dev [--ip <local LAN IPv4>]');
+    return;
+  }
+  const { name, address } = await selectAddress(networkInterfaces(), values.ip);
+  const { port, action } = await startAdguard(address);
   console.log(
-    `\nAdGuard Home responded to UDP and TCP DNS queries.\n\nInterface: ${name}\nLAN IP: ${address}\nDNS: ${address}:53\nAdmin: http://localhost:${adminPort}\n\nVerify DNS from a second device; this check ran on the host.`,
+    `\nAdGuard DNS rewrite ${action} and verified locally over UDP and TCP.\n\nInterface: ${name}\nLAN IP: ${address}\nDNS: ${address}:53\nHostname: ${LAN_HOSTNAME}\nAdmin: http://localhost:${port}\n\nVerify DNS from a second device; this check ran on the host.`,
   );
 }
 
