@@ -34,6 +34,7 @@ export interface RealtimeEvents {
   'participant:disconnected': (notice: AdmissionNotice) => void;
   'participant:removed': (notice: AdmissionNotice) => void;
   'participant:blocked': (notice: AdmissionNotice) => void;
+  'broadcast:state': (notice: BroadcastStateNotice) => void;
   'session:ready': (session: RealtimeHandshake) => void;
   'session:expired': () => void;
 }
