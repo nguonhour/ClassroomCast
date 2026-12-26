@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "turbo run dev",
     "dev:lan": "node scripts/dev-lan.mjs",
+    "adguard:dev": "node scripts/adguard-dev.mjs",
     "dev:setup": "node scripts/dev-setup.mjs",
     "build": "turbo run build",
     "lint": "turbo run lint",
-    "test:scripts": "node --test scripts/dev-scripts.test.mjs",
+    "test:scripts": "node --test scripts/dev-scripts.test.mjs scripts/adguard-dev.test.mjs",
     "test:e2e": "playwright test",
     "test:api": "playwright test -c playwright.api.config.ts",
     "typecheck": "turbo run typecheck && tsc -p tests/e2e/tsconfig.json",
