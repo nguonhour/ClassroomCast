@@ -48,6 +48,18 @@ The HTML report is generated locally at `playwright-report/classroom-api/index.h
 
 Start with the strategy, then the relevant test/evaluation plan and catalogue. Use traceability to connect requirements to planned checks. Record execution results only when supported by actual evidence.
 
+## Policy PostgreSQL integration tests
+
+The policy lease and enforcement integration suites create a separate PostgreSQL schema for each test, apply the repository migrations to that schema, verify the final lease and ownership state, and remove only that disposable schema. They use a fake AdGuard adapter and do not modify AdGuard Home. Supply `DATABASE_URL` for an authorized local development or test database; the database user needs permission to create and drop schemas. The suites reject non-local database hosts and require `POLICY_E2E_ALLOW_SCHEMA_DDL=1` explicitly.
+
+From `apps/api`, run:
+
+```sh
+POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/jest/policy/policy-lease-snapshots.e2e-spec.ts test/jest/policy/policy-enforcement.e2e-spec.ts
+```
+
+An unresolved target is checked before its isolated schema is removed; the tests never clear ownership in a shared schema. These checks do not establish live AdGuard or LAN client behavior.
+
 ## Guest playback (T13.83)
 
 Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. These tests use a browser on the same computer, so `LIVEKIT_NODE_IP=127.0.0.1` in `infrastructure/docker/.env` is enough. A passing HTTP health check alone does not verify WebRTC connectivity.

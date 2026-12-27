@@ -39,6 +39,8 @@ import {
   validateOwnedChanges,
 } from './policy-snapshot.validator';
 import { derivePolicyStatus } from './policy-status.mapper';
+import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
+import { policyRequestFingerprint } from './policy-request-fingerprint';
 
 const EMPTY_VERIFICATION: PolicyVerificationSummary = {
   readBack: null,
@@ -70,12 +72,24 @@ export class PolicyOperationService {
     private readonly dnsVerifier: DnsVerificationService,
     private readonly leases: PolicyLeaseService,
     private readonly reconciliation: PolicyReconciliationService,
+    private readonly ownership: PolicyTargetOwnershipService,
   ) {}
 
   /**
    * T16.78 + T16.80 + T16.81 + T16.83 + T16.84 + T16.90
    */
   async applyPolicy(
+    actorUserId: string,
+    scopeId: string,
+    input: ApplyScopePolicyRequest,
+  ): Promise<PolicyOperationStatusResponse> {
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    return this.ownership.run(() =>
+      this.applyOwned(actorUserId, scopeId, input),
+    );
+  }
+
+  private async applyOwned(
     actorUserId: string,
     scopeId: string,
     input: ApplyScopePolicyRequest,
@@ -134,6 +148,12 @@ export class PolicyOperationService {
 
     const version = profile.versions[0];
     const operationId = input.operationId?.trim() || `apply-${randomUUID()}`;
+    const requestFingerprint = policyRequestFingerprint(
+      'APPLY',
+      actorUserId,
+      scopeId,
+      input,
+    );
     const leaseDurationMinutes =
       this.config.get<number>('POLICY_LEASE_DURATION_MINUTES') ?? 120;
     const expiresAt = input.expiresAt
@@ -155,7 +175,10 @@ export class PolicyOperationService {
       operationId,
     );
     if (existingOp) {
-      if (existingOp.action !== 'APPLY') {
+      if (
+        existingOp.action !== 'APPLY' ||
+        existingOp.requestFingerprint !== requestFingerprint
+      ) {
         throw new ConflictException({
           code: 'OPERATION_ID_REUSED',
           message:
@@ -165,6 +188,7 @@ export class PolicyOperationService {
       if (existingOp.resultState === 'COMPLETED') {
         return this.buildOperationResponse(scopeId, existingOp.id);
       }
+      throw new ConflictException({ code: 'POLICY_OPERATION_NOT_REPLAYABLE' });
     }
 
     // T16.78: Read live baseline configuration BEFORE acquiring lease & mutating.
@@ -200,6 +224,7 @@ export class PolicyOperationService {
       classroomSessionId: classroom.id,
       policyVersionId: version.id,
       operationId,
+      requestFingerprint,
       requestedState: `ENFORCE_VERSION_${version.versionNumber}`,
       originalConfiguration: baseline,
       baselineReadStartedAt,
@@ -225,8 +250,9 @@ export class PolicyOperationService {
           validateOwnedChanges(acquired.lease.ownedChanges),
         );
       }
+      await this.ownership.beforeMutation();
       await this.adapter.applyOwnedChanges(ownedChanges);
-      await this.db.policyOperation.update({
+      await this.ownership.updateOperation({
         where: { id: opRowId },
         data: {
           acceptedState: 'ACCEPTED',
@@ -234,9 +260,10 @@ export class PolicyOperationService {
         },
       });
     } catch (error) {
-      if (error instanceof AdGuardProtectionDisabledError) {
+      {
         const now = new Date();
         await this.db.$transaction(async (tx) => {
+          await this.ownership.assertCurrentOwner(tx);
           await tx.policyLease.update({
             where: { id: leaseId },
             data: { leaseState: 'UNRESOLVED' },
@@ -244,7 +271,10 @@ export class PolicyOperationService {
           await tx.policyOperation.update({
             where: { id: opRowId },
             data: {
-              acceptedState: 'REJECTED',
+              acceptedState:
+                error instanceof AdGuardProtectionDisabledError
+                  ? 'REJECTED'
+                  : null,
               resultState: 'UNRESOLVED',
               completedAt: now,
               verifiedAt: null,
@@ -261,19 +291,6 @@ export class PolicyOperationService {
         });
         return this.buildOperationResponse(scopeId, opRowId);
       }
-
-      // Mid-operation apply failure -> T16.90 safe reconciliation.
-      const reconciled = await this.reconciliation.reconcileFailedApply({
-        leaseId,
-        policyOperationRowId: opRowId,
-        operationId,
-        actorUserId,
-        retry: true,
-        blockedVerifyDomain: input.blockedVerifyDomain,
-        allowedVerifyDomain: input.allowedVerifyDomain,
-      });
-      this.cacheVerification(opRowId, reconciled.verification);
-      return this.buildOperationResponse(scopeId, opRowId);
     }
 
     // T16.81: Read back configuration from AdGuard Home.
@@ -315,7 +332,7 @@ export class PolicyOperationService {
       return this.buildOperationResponse(scopeId, opRowId);
     }
 
-    await this.db.policyOperation.update({
+    await this.ownership.updateOperation({
       where: { id: opRowId },
       data: { observedState: 'OBSERVED' },
     });
@@ -349,6 +366,7 @@ export class PolicyOperationService {
 
     if (allChecksPassed) {
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: leaseId },
           data: { leaseState: 'VERIFIED' },
@@ -373,6 +391,7 @@ export class PolicyOperationService {
       });
     } else {
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: leaseId },
           data: { leaseState: 'DEGRADED' },
@@ -409,9 +428,45 @@ export class PolicyOperationService {
     scopeId: string,
     input: RestoreScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    return this.ownership.run(() =>
+      this.restoreOwned(actorUserId, scopeId, input),
+    );
+  }
+
+  private async restoreOwned(
+    actorUserId: string,
+    scopeId: string,
+    input: RestoreScopePolicyRequest,
+  ): Promise<PolicyOperationStatusResponse> {
     const operationId = input.operationId?.trim() || `restore-${randomUUID()}`;
+    const requestFingerprint = policyRequestFingerprint(
+      'RESTORE',
+      actorUserId,
+      scopeId,
+      input,
+    );
+    const previous = await this.findExistingOperationOnScope(
+      scopeId,
+      operationId,
+    );
+    if (previous) {
+      if (
+        previous.action !== 'RESTORE' ||
+        previous.requestFingerprint !== requestFingerprint
+      ) {
+        throw new ConflictException({ code: 'OPERATION_ID_REUSED' });
+      }
+      if (previous.resultState !== 'COMPLETED') {
+        throw new ConflictException({
+          code: 'POLICY_OPERATION_NOT_REPLAYABLE',
+        });
+      }
+      return this.buildOperationResponse(scopeId, previous.id);
+    }
 
     const prep = await this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
       const scope = await this.leases.lockAndAuthorizeScope(
         tx,
         actorUserId,
@@ -440,6 +495,13 @@ export class PolicyOperationService {
         });
       }
 
+      if (lease.leaseState === 'UNRESOLVED') {
+        throw new ConflictException({
+          code: 'ADGUARD_TARGET_UNRESOLVED',
+          message: 'The AdGuard target requires authorized emergency recovery',
+        });
+      }
+
       const existingOp = await tx.policyOperation.findUnique({
         where: {
           policyLeaseId_operationId: {
@@ -449,11 +511,19 @@ export class PolicyOperationService {
         },
       });
       if (existingOp) {
-        if (existingOp.action !== 'RESTORE') {
+        if (
+          existingOp.action !== 'RESTORE' ||
+          existingOp.requestFingerprint !== requestFingerprint
+        ) {
           throw new ConflictException({
             code: 'OPERATION_ID_REUSED',
             message:
               'Operation ID was already used for a different policy action',
+          });
+        }
+        if (existingOp.resultState !== 'COMPLETED') {
+          throw new ConflictException({
+            code: 'POLICY_OPERATION_NOT_REPLAYABLE',
           });
         }
         return {
@@ -483,6 +553,7 @@ export class PolicyOperationService {
         data: {
           policyLeaseId: lease.id,
           operationId,
+          requestFingerprint,
           action: 'RESTORE',
           requestedState: 'RESTORE_BASELINE',
           resultState: 'PENDING',
@@ -523,8 +594,9 @@ export class PolicyOperationService {
 
     // T16.88: Remove only ClassroomCast's recorded ownedChanges.
     try {
+      await this.ownership.beforeMutation();
       await this.adapter.restoreOwnedChanges(ownedChanges);
-      await this.db.policyOperation.update({
+      await this.ownership.updateOperation({
         where: { id: opRowId },
         data: {
           acceptedState: 'ACCEPTED',
@@ -532,17 +604,28 @@ export class PolicyOperationService {
         },
       });
     } catch {
-      const reconciled = await this.reconciliation.reconcileFailedRestore({
-        leaseId,
-        policyOperationRowId: opRowId,
-        operationId,
-        actorUserId,
-        retry: true,
-        blockedVerifyDomain: input.blockedVerifyDomain,
-        allowedVerifyDomain: input.allowedVerifyDomain,
-      });
-      this.cacheVerification(opRowId, reconciled.verification);
-      return this.buildOperationResponse(scopeId, opRowId);
+      {
+        await this.db.$transaction(async (tx) => {
+          await this.ownership.assertCurrentOwner(tx);
+          await tx.policyLease.update({
+            where: { id: leaseId },
+            data: { leaseState: 'UNRESOLVED' },
+          });
+          await tx.policyOperation.update({
+            where: { id: opRowId },
+            data: { resultState: 'UNRESOLVED', verifiedAt: null },
+          });
+          await auditPolicyEvent(tx, {
+            actorUserId,
+            action: 'RESTORE_POLICY',
+            outcome: 'UNRESOLVED',
+            classroomSessionId: prep.lease.classroomSessionId,
+            scopeId,
+            operationId,
+          });
+        });
+        return this.buildOperationResponse(scopeId, opRowId);
+      }
     }
 
     // T16.89: Read back and verify target matches pre-class baseline (preserving IT rules).
@@ -585,7 +668,7 @@ export class PolicyOperationService {
       return this.buildOperationResponse(scopeId, opRowId);
     }
 
-    await this.db.policyOperation.update({
+    await this.ownership.updateOperation({
       where: { id: opRowId },
       data: { observedState: 'OBSERVED' },
     });
@@ -623,6 +706,7 @@ export class PolicyOperationService {
 
     if (restoreVerified) {
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: leaseId },
           data: { leaseState: 'RESTORED' },
@@ -670,11 +754,47 @@ export class PolicyOperationService {
     scopeId: string,
     input: ReconcileScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    return this.ownership.run(() =>
+      this.reconcileOwned(actorUserId, scopeId, input),
+    );
+  }
+
+  private async reconcileOwned(
+    actorUserId: string,
+    scopeId: string,
+    input: ReconcileScopePolicyRequest,
+  ): Promise<PolicyOperationStatusResponse> {
     const operationId =
       input.operationId?.trim() || `reconcile-${randomUUID()}`;
     const retry = input.retry ?? true;
+    const requestFingerprint = policyRequestFingerprint(
+      'RECONCILE',
+      actorUserId,
+      scopeId,
+      input,
+    );
+    const previous = await this.findExistingOperationOnScope(
+      scopeId,
+      operationId,
+    );
+    if (previous) {
+      if (
+        !previous.action.startsWith('RECONCILE_') ||
+        previous.requestFingerprint !== requestFingerprint
+      ) {
+        throw new ConflictException({ code: 'OPERATION_ID_REUSED' });
+      }
+      if (previous.resultState !== 'COMPLETED') {
+        throw new ConflictException({
+          code: 'POLICY_OPERATION_NOT_REPLAYABLE',
+        });
+      }
+      return this.buildOperationResponse(scopeId, previous.id);
+    }
 
     const prep = await this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
       await this.leases.lockAndAuthorizeScope(tx, actorUserId, scopeId, {
         allowInactiveForRecovery: true,
       });
@@ -704,6 +824,13 @@ export class PolicyOperationService {
         });
       }
 
+      if (lease.leaseState === 'UNRESOLVED') {
+        throw new ConflictException({
+          code: 'ADGUARD_TARGET_UNRESOLVED',
+          message: 'The AdGuard target requires authorized emergency recovery',
+        });
+      }
+
       // Once a lease has entered restoration, reconciliation always completes restoration.
       const isRestoreFlow =
         lease.leaseState === 'RESTORING' ||
@@ -721,11 +848,19 @@ export class PolicyOperationService {
         },
       });
       if (existingOp) {
-        if (existingOp.action !== action) {
+        if (
+          existingOp.action !== action ||
+          existingOp.requestFingerprint !== requestFingerprint
+        ) {
           throw new ConflictException({
             code: 'OPERATION_ID_REUSED',
             message:
               'Operation ID was already used for a different policy action',
+          });
+        }
+        if (existingOp.resultState !== 'COMPLETED') {
+          throw new ConflictException({
+            code: 'POLICY_OPERATION_NOT_REPLAYABLE',
           });
         }
         return {
@@ -740,6 +875,7 @@ export class PolicyOperationService {
         data: {
           policyLeaseId: lease.id,
           operationId,
+          requestFingerprint,
           action,
           requestedState: isRestoreFlow
             ? 'RECONCILE_RESTORE_BASELINE'

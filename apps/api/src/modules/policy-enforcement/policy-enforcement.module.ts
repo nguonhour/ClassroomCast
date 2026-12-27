@@ -8,6 +8,7 @@ import { PolicyEnforcementController } from './policy-enforcement.controller';
 import { PolicyLeaseService } from './policy-lease.service';
 import { PolicyOperationService } from './policy-operation.service';
 import { PolicyReconciliationService } from './policy-reconciliation.service';
+import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { PolicyReconciliationService } from './policy-reconciliation.service';
   controllers: [PolicyEnforcementController],
   providers: [
     PolicyLeaseService,
+    PolicyTargetOwnershipService,
     PolicyReconciliationService,
     PolicyOperationService,
   ],

@@ -15,6 +15,7 @@ import { JoinCodeService } from '../../../src/modules/classroom/join-code.servic
 import { PolicyOperationService } from '../../../src/modules/policy-enforcement/policy-operation.service';
 import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 import { FakeAdGuardServer } from '../../fixtures/fake-adguard-server';
+import { IsolatedPolicySchema } from '../../fixtures/isolated-policy-schema';
 
 const CAMPUS_RULES = ['@@||school.local^', '||preexisting-malware.test^'];
 
@@ -27,6 +28,8 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
   const fakeAdGuard = new FakeAdGuardServer();
   const profileIds: string[] = [];
   const scopeIds: string[] = [];
+  let isolated: IsolatedPolicySchema;
+  let expectedTargetState: 'UNRESOLVED' | null;
 
   async function startApi(): Promise<INestApplication<App>> {
     const mod = await Test.createTestingModule({ imports: [AppModule] })
@@ -93,7 +96,13 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
     return lease.originalConfiguration as unknown as ObservedConfiguration;
   }
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    isolated = new IsolatedPolicySchema();
+    await isolated.create();
+    expectedTargetState = null;
+    fakeAdGuard.reset();
+    profileIds.length = 0;
+    scopeIds.length = 0;
     process.env.ADGUARD_DNS_HOST = '127.0.0.1';
     process.env.POLICY_MAX_AUTO_RETRIES = '1';
     app = await startApi();
@@ -101,56 +110,150 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
     policy = app.get(PolicyOperationService);
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
     userId = await fixtures.createTeacher();
-  });
+    expect(await db.policyTargetOwnership.count()).toBe(0);
+    expect(await db.policyLease.count()).toBe(0);
+  }, 30000);
 
-  beforeEach(() => fakeAdGuard.reset());
-
-  afterAll(async () => {
+  afterEach(async () => {
     try {
       if (db) {
-        const scopeId = { in: scopeIds };
-        await db.auditEvent.deleteMany({ where: { scopeId } });
-        await db.policyOperation.deleteMany({
-          where: { policyLease: { scopeId } },
+        const owners = await db.policyTargetOwnership.findMany();
+        expect(owners.map((owner) => owner.state)).toEqual(
+          expectedTargetState ? [expectedTargetState] : [],
+        );
+        const pending = await db.policyLease.findMany({
+          where: {
+            leaseState: {
+              in: [
+                'APPLYING',
+                'VERIFIED',
+                'DEGRADED',
+                'RESTORING',
+                'UNRESOLVED',
+              ],
+            },
+          },
+          select: { leaseState: true },
         });
-        await db.policyLease.deleteMany({ where: { scopeId } });
-        await db.userScopeGrant.deleteMany({ where: { scopeId } });
-        await fixtures.cleanup();
-        const profileId = { in: profileIds };
-        await db.policyVersion.deleteMany({ where: { profileId } });
-        await db.policyProfile.deleteMany({ where: { id: profileId } });
+        expect(pending.map((lease) => lease.leaseState)).toEqual(
+          expectedTargetState ? ['UNRESOLVED'] : [],
+        );
       }
     } finally {
       await app?.close();
+      await isolated?.dispose();
     }
-  });
+  }, 30000);
 
   describe('exclusive lease (T16.77)', () => {
+    it('coordinates two different scopes through one real PostgreSQL target', async () => {
+      const firstScope = await createScope();
+      const secondScope = await createScope();
+      const firstClass = await createClass(firstScope, {
+        blockedDomains: ['first-scope.test'],
+      });
+      const secondClass = await createClass(secondScope, {
+        blockedDomains: ['second-scope.test'],
+      });
+      let signalStarted!: () => void;
+      let releaseWrite!: () => void;
+      const started = new Promise<void>((resolve) => {
+        signalStarted = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        releaseWrite = resolve;
+      });
+      fakeAdGuard.beforeNextSetRules = async () => {
+        signalStarted();
+        await released;
+      };
+      const firstApply = policy.applyPolicy(userId, firstScope, {
+        classroomSessionId: firstClass,
+        operationId: 'shared-target-first',
+      });
+      await started;
+      try {
+        await expect(
+          policy.applyPolicy(userId, secondScope, {
+            classroomSessionId: secondClass,
+            operationId: 'shared-target-second',
+          }),
+        ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      } finally {
+        releaseWrite();
+        await firstApply;
+      }
+      await expect(
+        policy.applyPolicy(userId, secondScope, {
+          classroomSessionId: secondClass,
+          operationId: 'shared-target-second',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'SCOPE_LEASE_CONFLICT' } });
+      await policy.restorePolicy(userId, firstScope);
+      const second = await policy.applyPolicy(userId, secondScope, {
+        classroomSessionId: secondClass,
+        operationId: 'shared-target-second',
+      });
+      expect(second.lease.leaseState).toBe('VERIFIED');
+      expect(
+        (await policy.restorePolicy(userId, secondScope)).lease.leaseState,
+      ).toBe('RESTORED');
+    });
+
     it('grants one lease when several applies compete for a scope', async () => {
       const scopeId = await createScope();
       const classroomSessionId = await createClass(scopeId, {
         blockedDomains: ['race.test'],
       });
 
-      const results = await Promise.allSettled(
-        Array.from({ length: 5 }, () =>
-          policy.applyPolicy(userId, scopeId, {
-            classroomSessionId,
-            operationId: randomUUID(),
-          }),
-        ),
-      );
-
-      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-      for (const result of results) {
-        if (result.status === 'rejected') {
-          expect(result.reason).toMatchObject({
-            response: { code: 'SCOPE_LEASE_CONFLICT' },
-          });
+      let signalStarted!: () => void;
+      let releaseWrite!: () => void;
+      const started = new Promise<void>((resolve) => {
+        signalStarted = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        releaseWrite = resolve;
+      });
+      fakeAdGuard.beforeNextSetRules = async () => {
+        signalStarted();
+        await released;
+      };
+      const first = policy.applyPolicy(userId, scopeId, {
+        classroomSessionId,
+        operationId: randomUUID(),
+      });
+      await started;
+      try {
+        const results = await Promise.allSettled(
+          Array.from({ length: 4 }, () =>
+            policy.applyPolicy(userId, scopeId, {
+              classroomSessionId,
+              operationId: randomUUID(),
+            }),
+          ),
+        );
+        expect(results).toHaveLength(4);
+        for (const result of results) {
+          expect(result.status).toBe('rejected');
+          if (result.status === 'rejected') {
+            expect(result.reason).toMatchObject({
+              status: 409,
+              response: {
+                code: 'ADGUARD_TARGET_BUSY',
+                message: 'The AdGuard target is owned or requires recovery',
+              },
+            });
+          }
         }
+      } finally {
+        releaseWrite();
+        await first;
       }
       expect(await db.policyLease.count({ where: { scopeId } })).toBe(1);
       expect(fakeAdGuard.userRules).toEqual([...CAMPUS_RULES, '||race.test^']);
+      expect(
+        (await policy.restorePolicy(userId, scopeId)).lease.leaseState,
+      ).toBe('RESTORED');
     });
 
     it('refuses the next class while the previous restore is unresolved', async () => {
@@ -162,6 +265,7 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
       fakeAdGuard.failNextSetRulesCount = 5;
       const failed = await policy.restorePolicy(userId, scopeId);
       expect(failed.lease.leaseState).toBe('UNRESOLVED');
+      expectedTargetState = 'UNRESOLVED';
       await endClass(first);
       fakeAdGuard.failNextSetRulesCount = 0;
 
@@ -170,23 +274,34 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
       });
       await expect(
         policy.applyPolicy(userId, scopeId, { classroomSessionId: second }),
-      ).rejects.toMatchObject({ response: { code: 'SCOPE_LEASE_CONFLICT' } });
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
       expect(fakeAdGuard.userRules).not.toContain('||second.test^');
     });
 
-    it('lets different scopes hold leases at the same time', async () => {
+    it('requires restoration before another authorized scope can apply', async () => {
       const [a, b] = [await createScope(), await createScope()];
+      const aClass = await createClass(a, { blockedDomains: ['a.test'] });
+      const bClass = await createClass(b, { blockedDomains: ['b.test'] });
+      const ungranted = await fixtures.createTeacher();
+      await expect(
+        policy.applyPolicy(ungranted, b, { classroomSessionId: bClass }),
+      ).rejects.toMatchObject({ response: { code: 'SCOPE_ACCESS_DENIED' } });
       await policy.applyPolicy(userId, a, {
-        classroomSessionId: await createClass(a, {
-          blockedDomains: ['a.test'],
-        }),
+        classroomSessionId: aClass,
       });
+      await expect(
+        policy.applyPolicy(userId, b, { classroomSessionId: bClass }),
+      ).rejects.toMatchObject({ response: { code: 'SCOPE_LEASE_CONFLICT' } });
+      expect((await policy.restorePolicy(userId, a)).lease.leaseState).toBe(
+        'RESTORED',
+      );
       const other = await policy.applyPolicy(userId, b, {
-        classroomSessionId: await createClass(b, {
-          blockedDomains: ['b.test'],
-        }),
+        classroomSessionId: bClass,
       });
       expect(other.lease.leaseState).toBe('VERIFIED');
+      expect((await policy.restorePolicy(userId, b)).lease.leaseState).toBe(
+        'RESTORED',
+      );
     });
   });
 
@@ -213,32 +328,47 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
           ],
         },
       });
+      expect(
+        (await policy.restorePolicy(userId, scopeId)).lease.leaseState,
+      ).toBe('RESTORED');
     });
 
-    it('restores the original settings from a new API process after a crash mid-apply', async () => {
+    it('keeps ownership after a write until the first API process finishes', async () => {
       const scopeId = await createScope();
       const classroomSessionId = await createClass(scopeId, {
         blockedDomains: ['crash.test'],
       });
-      // The write lands, then the first process never gets any further.
-      await new Promise<void>((landed) => {
-        fakeAdGuard.afterNextSetRules = () => {
-          landed();
-          return new Promise<void>(() => undefined);
-        };
-        void policy.applyPolicy(userId, scopeId, { classroomSessionId });
+      let signalLanded!: () => void;
+      let releaseWrite!: () => void;
+      const landed = new Promise<void>((resolve) => {
+        signalLanded = resolve;
       });
+      const released = new Promise<void>((resolve) => {
+        releaseWrite = resolve;
+      });
+      fakeAdGuard.afterNextSetRules = async () => {
+        signalLanded();
+        await released;
+      };
+      const applying = policy.applyPolicy(userId, scopeId, {
+        classroomSessionId,
+      });
+      await landed;
       expect(fakeAdGuard.userRules).toContain('||crash.test^');
 
       const restarted = await startApi();
       try {
-        const restored = await restarted
-          .get(PolicyOperationService)
-          .restorePolicy(userId, scopeId);
-        expect(restored.lease.leaseState).toBe('RESTORED');
+        await expect(
+          restarted.get(PolicyOperationService).restorePolicy(userId, scopeId),
+        ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
       } finally {
+        releaseWrite();
+        await applying;
         await restarted.close();
       }
+      expect(
+        (await policy.restorePolicy(userId, scopeId)).lease.leaseState,
+      ).toBe('RESTORED');
       expect(fakeAdGuard.userRules).toEqual(CAMPUS_RULES);
     });
 
@@ -253,17 +383,18 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
         blockedDomains: ['second-only.test', 'shared.test'],
       });
 
-      // The second class reads AdGuard, and the first class's restore finishes
-      // before that slow read returns.
+      // Restoration is blocked while the new apply is reading its baseline.
       fakeAdGuard.duringNextRulesRead = async () => {
-        const restored = await policy.restorePolicy(userId, scopeId);
-        expect(restored.lease.leaseState).toBe('RESTORED');
+        await expect(
+          policy.restorePolicy(userId, scopeId),
+        ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
       };
       await expect(
         policy.applyPolicy(userId, scopeId, { classroomSessionId: second }),
       ).rejects.toMatchObject({
-        response: { code: 'SCOPE_CHANGED_DURING_APPLY' },
+        response: { code: 'SCOPE_LEASE_CONFLICT' },
       });
+      await policy.restorePolicy(userId, scopeId);
       expect(fakeAdGuard.userRules).toEqual(CAMPUS_RULES);
 
       // Trying again reads the real original settings.
@@ -275,6 +406,7 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
         CAMPUS_RULES,
       );
       expect(fakeAdGuard.userRules).toContain('||shared.test^');
+      await policy.restorePolicy(userId, scopeId);
     });
   });
 
@@ -294,9 +426,12 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
         { kind: 'USER_RULE', value: '||ours.test^', applied: true },
         { kind: 'BLOCKED_SERVICE', value: 'youtube', applied: true },
       ]);
+      expect(
+        (await policy.restorePolicy(userId, scopeId)).lease.leaseState,
+      ).toBe('RESTORED');
     });
 
-    it('still removes our rules when a repeated apply lands but is never confirmed', async () => {
+    it('keeps an ambiguous apply quarantined and refuses replay or reconciliation', async () => {
       const scopeId = await createScope();
       const classroomSessionId = await createClass(scopeId, {
         blockedDomains: ['repeat.test'],
@@ -304,28 +439,24 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
       const operationId = randomUUID();
       const request = { classroomSessionId, operationId };
 
-      // The first try fails, and a check records that nothing was applied.
       fakeAdGuard.failNextSetRulesCount = 5;
       const failed = await policy.applyPolicy(userId, scopeId, request);
       const leaseId = failed.lease.id;
-      await policy.reconcilePolicy(userId, scopeId, { retry: false });
-      expect((await savedChanges(leaseId))[0].applied).toBe(false);
-
-      // The same request is repeated. The write lands, then AdGuard goes away.
+      expect(failed.lease.leaseState).toBe('UNRESOLVED');
+      expectedTargetState = 'UNRESOLVED';
+      expect((await savedChanges(leaseId))[0].applied).toBeNull();
+      const calls = fakeAdGuard.setRulesCalls;
       fakeAdGuard.failNextSetRulesCount = 0;
-      fakeAdGuard.afterNextSetRules = () => {
-        fakeAdGuard.unreachable = true;
-        return Promise.resolve();
-      };
-      await policy.applyPolicy(userId, scopeId, request);
-      expect(fakeAdGuard.userRules).toContain('||repeat.test^');
+      await expect(
+        policy.reconcilePolicy(userId, scopeId, { retry: false }),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      await expect(
+        policy.applyPolicy(userId, scopeId, request),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      expect(fakeAdGuard.setRulesCalls).toBe(calls);
+      expect(fakeAdGuard.userRules).not.toContain('||repeat.test^');
       expect((await savedChanges(leaseId))[0].applied).toBeNull();
       expect((await savedBaseline(leaseId)).userRules).toEqual(CAMPUS_RULES);
-
-      fakeAdGuard.unreachable = false;
-      const restored = await policy.restorePolicy(userId, scopeId);
-      expect(restored.lease.leaseState).toBe('RESTORED');
-      expect(fakeAdGuard.userRules).toEqual(CAMPUS_RULES);
     });
   });
 });

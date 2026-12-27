@@ -426,6 +426,8 @@ model PolicyOperation {
   id                         String    @id @default(uuid()) @db.Uuid
   policyLeaseId              String    @map("policy_lease_id") @db.Uuid
   operationId                String    @map("operation_id") @db.Text
+  // NULL identifies legacy operations whose request cannot be safely replayed.
+  requestFingerprint         String?   @map("request_fingerprint") @db.Text
   action                     String    @db.VarChar(64)
   requestedState             String    @map("requested_state") @db.Text
   acceptedState              String?   @map("accepted_state") @db.Text
@@ -443,6 +445,18 @@ model PolicyOperation {
 
   @@unique([policyLeaseId, operationId], map: "policy_operation_lease_key_uq")
   @@map("policy_operations")
+}
+
+// One row represents an owned or quarantined effective enforcement target.
+// Rows are removed only by the current owner after successful completion.
+model PolicyTargetOwnership {
+  targetKey         String   @id @map("target_key") @db.Text
+  ownerToken        String   @map("owner_token") @db.Text
+  state             String   @db.Text
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("policy_target_ownership")
 }
 
 // ─── Operations and audit ───────────────────────────────────────────────────

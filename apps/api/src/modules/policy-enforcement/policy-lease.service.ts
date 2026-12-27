@@ -12,6 +12,8 @@ import type {
 } from '@classroomcast/shared';
 import { PrismaService } from '../../common/database/prisma.service';
 import { auditPolicyEvent } from '../audit/policy-audit';
+import { ADGUARD_MVP_TARGET } from './policy-target';
+import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 import {
   assertOwnedChangesIdentityUnchanged,
   validateObservedConfiguration,
@@ -43,6 +45,7 @@ export interface AcquireLeaseInput {
   classroomSessionId: string;
   policyVersionId: string;
   operationId: string;
+  requestFingerprint: string;
   requestedState: string;
   originalConfiguration: ObservedConfiguration;
   /** Taken just before `originalConfiguration` was read. */
@@ -53,7 +56,10 @@ export interface AcquireLeaseInput {
 
 @Injectable()
 export class PolicyLeaseService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly ownership: PolicyTargetOwnershipService,
+  ) {}
 
   /**
    * Serializes policy mutations on a scope with `SELECT ... FOR UPDATE` and
@@ -155,12 +161,19 @@ export class PolicyLeaseService {
     const validOwned = validateOwnedChanges(input.ownedChanges);
 
     return this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
       await this.lockAndAuthorizeScope(tx, input.actorUserId, input.scopeId);
 
-      // Check for an existing active lease on the scope (D06 exclusivity).
+      // Distinct scope rows still share the same global AdGuard configuration.
+      // A transaction-scoped advisory lock coordinates lease acquisition across
+      // API processes without exposing the configured URL or credentials.
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${ADGUARD_MVP_TARGET}))::text
+      `;
+
+      // Every policy lease in this MVP uses the single configured target.
       const existingActive = await tx.policyLease.findFirst({
         where: {
-          scopeId: input.scopeId,
           leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
         },
         include: {
@@ -176,7 +189,9 @@ export class PolicyLeaseService {
         // on the same classroom & lease, surface it instead of failing conflict.
         const matchingOp = existingActive.operations[0];
         if (
+          existingActive.leaseState !== 'UNRESOLVED' &&
           matchingOp &&
+          existingActive.scopeId === input.scopeId &&
           existingActive.classroomSessionId === input.classroomSessionId
         ) {
           if (matchingOp.action !== 'APPLY') {
@@ -196,7 +211,7 @@ export class PolicyLeaseService {
         throw new ConflictException({
           code: 'SCOPE_LEASE_CONFLICT',
           message:
-            'This enforcement scope already has an active or unresolved policy lease',
+            'The AdGuard target already has an active or unresolved policy lease',
           activeLeaseId: existingActive.id,
           activeLeaseState: existingActive.leaseState,
         });
@@ -207,7 +222,6 @@ export class PolicyLeaseService {
       // them as the network's own settings.
       const changedSinceRead = await tx.policyLease.findFirst({
         where: {
-          scopeId: input.scopeId,
           updatedAt: { gte: input.baselineReadStartedAt },
         },
         select: { id: true },
@@ -237,6 +251,7 @@ export class PolicyLeaseService {
         data: {
           policyLeaseId: lease.id,
           operationId: input.operationId,
+          requestFingerprint: input.requestFingerprint,
           action: 'APPLY',
           requestedState: input.requestedState,
           resultState: 'PENDING',
@@ -287,19 +302,22 @@ export class PolicyLeaseService {
     nextOwnedChanges: OwnedChanges,
   ): Promise<OwnedChanges> {
     const validatedNext = validateOwnedChanges(nextOwnedChanges);
-    const lease = await this.db.policyLease.findUniqueOrThrow({
-      where: { id: leaseId },
-      select: { ownedChanges: true },
-    });
-    if (lease.ownedChanges !== null) {
-      const existing = validateOwnedChanges(lease.ownedChanges);
-      assertOwnedChangesIdentityUnchanged(existing, validatedNext);
-    }
-    await this.db.policyLease.update({
-      where: { id: leaseId },
-      data: {
-        ownedChanges: validatedNext as unknown as Prisma.InputJsonObject,
-      },
+    await this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
+      const lease = await tx.policyLease.findUniqueOrThrow({
+        where: { id: leaseId },
+        select: { ownedChanges: true },
+      });
+      if (lease.ownedChanges !== null) {
+        const existing = validateOwnedChanges(lease.ownedChanges);
+        assertOwnedChangesIdentityUnchanged(existing, validatedNext);
+      }
+      await tx.policyLease.update({
+        where: { id: leaseId },
+        data: {
+          ownedChanges: validatedNext as unknown as Prisma.InputJsonObject,
+        },
+      });
     });
     return validatedNext;
   }
