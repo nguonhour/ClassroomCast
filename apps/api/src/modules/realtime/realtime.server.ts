@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -137,6 +138,49 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
+  /** Attendance remains editable after a class ends, outside its live room. */
+  async notifyAttendance(classroomSessionId: string) {
+    if (!this.io) return;
+    const peers = [...this.io.sockets.sockets.values()].filter(
+      (peer) => peer.data.scope.kind === 'staff' && peer.data.sessionId,
+    );
+    if (!peers.length) return;
+    try {
+      const sessions = await this.db.authSession.findMany({
+        where: {
+          id: { in: peers.map((peer) => peer.data.sessionId!) },
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          user: {
+            accountStatus: 'ACTIVE',
+            classroomSessions: { some: { id: classroomSessionId } },
+            roleAssignments: {
+              some: {
+                revokedAt: null,
+                role: { code: 'TCH', status: 'ACTIVE' },
+              },
+            },
+          },
+        },
+        select: { id: true },
+      });
+      const allowed = new Set(sessions.map(({ id }) => id));
+      for (const peer of peers) {
+        if (
+          peer.connected &&
+          allowed.has(peer.data.sessionId!) &&
+          (peer.data.expiresAt ?? 0) > Date.now()
+        )
+          peer.emit('attendance:changed', { classroomSessionId });
+      }
+    } catch {
+      Logger.warn(
+        'Attendance notification could not verify staff sessions',
+        'RealtimeServer',
+      );
+    }
+  }
+
   async notifyAdmission(
     event:
       | 'admission:requested'
@@ -150,6 +194,8 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
   ) {
     const io = this.io;
     if (!io) return;
+    if (event === 'admission:approved')
+      await this.notifyAttendance(classroomSessionId);
     // Build an allowlisted payload. Join results also contain private credentials.
     const notice = { classroomSessionId, participantId };
     if (event.startsWith('participant:')) {
@@ -267,7 +313,8 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async updateTeacherRooms(socket: Peer) {
     const { sessionId, subjectId, expiresAt } = socket.data;
-    if (!sessionId || !expiresAt) return void socket.disconnect(true);
+    if (!sessionId || !expiresAt || expiresAt <= Date.now())
+      return void socket.disconnect(true);
     const ownedClassrooms = {
       where: {
         classroomState: { in: ['CREATED', 'OPEN'] },

@@ -132,6 +132,8 @@ A student counts once let in, using the time they first asked. Removing or block
 
 `POST /api/sessions/join` accepts an optional `studentReference`, in any letter case and with or without the dash. A malformed one is 400 INVALID_REFERENCE. Asking again without the field keeps the earlier reference; a blank one clears it.
 
+After a committed attendance change, the owning teacher’s authorized staff sockets receive `attendance:changed` with `{ classroomSessionId }`. An attendance screen should refetch its class’s attendance on this notice and on reconnect. Corrections and finalisation can also trigger this notice after the class ends.
+
 Audit events: MATCH_ATTENDANCE, FINALISE_ATTENDANCE, CORRECT_ATTENDANCE and UNDO_ATTENDANCE_CORRECTION, provisional under D27. Each new correction event stores the roster entry ID, previous and new effective statuses, and the submitted reason. Undo records the return to the automatic status and preserves the reason for the correction being removed. Earlier events have no correction details.
 
 ## 3. Shared request and response semantics

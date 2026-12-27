@@ -9,6 +9,7 @@ import type {
   RosterEntry,
   StudentAttendance,
 } from '@classroomcast/shared';
+import { io } from 'socket.io-client';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../../../src/app.module';
@@ -181,7 +182,7 @@ describe('/api/sessions/:id/attendance (HTTP and PostgreSQL, T16.25–T16.29, T1
     }).compile();
     app = mod.createNestApplication();
     app.setGlobalPrefix('api');
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     db = app.get(PrismaService);
     webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
@@ -549,6 +550,47 @@ describe('/api/sessions/:id/attendance (HTTP and PostgreSQL, T16.25–T16.29, T1
   });
 
   describe('corrections (T16.29)', () => {
+    it('notifies two teacher sockets after a correction commits (T16.36)', async () => {
+      const room = await openClass([['Attendance guest']]);
+      const url = await app.getUrl();
+      const clients = Array.from({ length: 2 }, () =>
+        io(url, {
+          path: '/api/sessions/socket.io',
+          auth: { kind: 'staff' },
+          extraHeaders: { Origin: webOrigin, Cookie: teacher.cookie },
+          transports: ['websocket'],
+          autoConnect: false,
+          forceNew: true,
+          reconnection: false,
+        }),
+      );
+      try {
+        await Promise.all(
+          clients.map(
+            (client) =>
+              new Promise<void>((resolve, reject) => {
+                client.once('session:ready', () => resolve());
+                client.once('connect_error', reject);
+                client.connect();
+              }),
+          ),
+        );
+        const notices = clients.map(
+          (client) =>
+            new Promise<unknown>((resolve) =>
+              client.once('attendance:changed', resolve),
+            ),
+        );
+        await correct(room, 'Attendance guest', 'PRESENT').expect(200);
+        expect(await Promise.all(notices)).toEqual(
+          clients.map(() => ({ classroomSessionId: room.id })),
+        );
+        expect(await statuses(room)).toEqual({ 'Attendance guest': 'PRESENT' });
+      } finally {
+        for (const client of clients) client.disconnect();
+      }
+    });
+
     it('keeps the automatic result beside the correction, and can go back to it', async () => {
       const room = await openClass([['Kanha Prak']]);
       await letIn(room, 'Kanha Prak', 20);

@@ -14,6 +14,7 @@ import type {
 } from '@classroomcast/shared';
 import type { Prisma } from '@prisma/client';
 import { classStateOf } from '../admission/class-state';
+import { RealtimeServer } from '../realtime/realtime.server';
 import { PrismaService } from '../../common/database/prisma.service';
 import { auditClassroom } from '../audit/classroom-audit';
 import { ON_TIME_MS, rosterEntryFor } from './attendance-rules';
@@ -142,7 +143,10 @@ async function readAttendance(
  */
 @Injectable()
 export class AttendanceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeServer,
+  ) {}
 
   async list(params: OwnClass): Promise<AttendanceResponse> {
     const classroom = await this.prisma.classroomSession.findUnique({
@@ -167,7 +171,7 @@ export class AttendanceService {
       if (!guest.admittedAt) {
         throw new ConflictException(attendanceError('NOT_ADMITTED'));
       }
-      if (student.participantId === participantId) return;
+      if (student.participantId === participantId) return false;
       const guestIsMatched = await tx.attendanceRecord.count({
         where: {
           classroomSessionId,
@@ -193,6 +197,7 @@ export class AttendanceService {
         classroomSessionId,
         'MATCH_ATTENDANCE',
       );
+      return true;
     });
   }
 
@@ -231,7 +236,10 @@ export class AttendanceService {
           'FINALISE_ATTENDANCE',
         );
       }
-      return readAttendance(tx, classroomSessionId);
+      return {
+        value: await readAttendance(tx, classroomSessionId),
+        changed: !classroom.attendanceFinalisedAt,
+      };
     });
   }
 
@@ -243,7 +251,7 @@ export class AttendanceService {
     return this.withStudent(params, async (tx, student) => {
       if (student.status === input.status) {
         // The same request again, such as a double click.
-        if (student.correction?.reason === input.reason) return;
+        if (student.correction?.reason === input.reason) return false;
         throw new ConflictException(attendanceError('STATUS_UNCHANGED'));
       }
       const key = { classroomSessionId, rosterEntryId };
@@ -276,6 +284,7 @@ export class AttendanceService {
           reason: input.reason,
         },
       );
+      return true;
     });
   }
 
@@ -283,7 +292,7 @@ export class AttendanceService {
   undoCorrection(params: OwnStudent): Promise<StudentAttendance> {
     const { teacherId, classroomSessionId, rosterEntryId } = params;
     return this.withStudent(params, async (tx, student) => {
-      if (!student.correction) return;
+      if (!student.correction) return false;
       await tx.attendanceRecord.update({
         where: {
           classroomSessionId_rosterEntryId: {
@@ -310,6 +319,7 @@ export class AttendanceService {
           reason: student.correction.reason,
         },
       );
+      return true;
     });
   }
 
@@ -319,7 +329,7 @@ export class AttendanceService {
     change: (
       tx: Prisma.TransactionClient,
       student: StudentAttendance,
-    ) => Promise<void>,
+    ) => Promise<boolean>,
   ): Promise<StudentAttendance> {
     return this.withClass(params, async (tx) => {
       const find = async () =>
@@ -328,8 +338,8 @@ export class AttendanceService {
         );
       const student = await find();
       if (!student) throw new NotFoundException(attendanceError('NOT_FOUND'));
-      await change(tx, student);
-      return (await find())!;
+      const changed = await change(tx, student);
+      return { value: changed ? (await find())! : student, changed };
     });
   }
 
@@ -337,16 +347,21 @@ export class AttendanceService {
    * Runs a change with the teacher's class row locked until commit, the lock
    * admission and the roster use too, so changes run one after another.
    */
-  private withClass<T>(
+  private async withClass<T>(
     { teacherId, classroomSessionId }: OwnClass,
-    change: (tx: Prisma.TransactionClient) => Promise<T>,
+    change: (
+      tx: Prisma.TransactionClient,
+    ) => Promise<{ value: T; changed: boolean }>,
   ): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const [classroom] = await tx.$queryRaw<{ teacher_id: string }[]>`
         SELECT teacher_id FROM classroom_sessions
         WHERE id = ${classroomSessionId}::uuid FOR UPDATE`;
       checkOwner(classroom?.teacher_id, teacherId);
       return change(tx);
     });
+    if (result.changed)
+      await this.realtime.notifyAttendance(classroomSessionId);
+    return result.value;
   }
 }
