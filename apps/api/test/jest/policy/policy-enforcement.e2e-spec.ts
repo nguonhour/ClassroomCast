@@ -378,6 +378,49 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     });
   });
 
+  it.each([
+    { failures: 0, networkState: 'RESTORED', leaseState: 'RESTORED' },
+    { failures: 5, networkState: 'RESTORE_FAILED', leaseState: 'UNRESOLVED' },
+  ])(
+    'T16.97: closes media independently when network state is $networkState',
+    async ({ failures, networkState, leaseState }) => {
+      const { scopeId, classroom } = await createScopeProfileAndClassroom();
+      const teacher = await createStaffAndLogin('TCH');
+      await db.classroomSession.update({
+        where: { id: classroom.id },
+        data: { teacherId: teacher.id },
+      });
+      await db.userScopeGrant.create({
+        data: { userId: teacher.id, scopeId, grantedBy: netUserId },
+      });
+
+      const applied = await http()
+        .post(`/api/scopes/${scopeId}/policy-operations`)
+        .set('Origin', webOrigin)
+        .set('Cookie', netCookie)
+        .send({ classroomSessionId: classroom.id })
+        .expect(200);
+      const { lease } = applied.body as PolicyOperationStatusResponse;
+      leaseIds.push(lease.id);
+      expect(lease.leaseState).toBe('VERIFIED');
+
+      fakeAdGuard.failNextSetRulesCount = failures;
+      const ended = await http()
+        .post(`/api/sessions/${classroom.id}/end`)
+        .set('Origin', webOrigin)
+        .set('Cookie', teacher.cookie)
+        .expect(200);
+      expect(ended.body).toMatchObject({
+        classroomState: 'ENDED',
+        mediaClosureUnresolved: false,
+        networkState,
+      });
+      expect(
+        await db.policyLease.findUnique({ where: { id: lease.id } }),
+      ).toMatchObject({ leaseState });
+    },
+  );
+
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom();
 

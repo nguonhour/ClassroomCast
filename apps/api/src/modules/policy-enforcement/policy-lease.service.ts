@@ -66,6 +66,9 @@ export class PolicyLeaseService implements OnApplicationBootstrap {
           OR: [
             { leaseState: { in: ['APPLYING', 'RESTORING'] } },
             { operations: { some: { resultState: 'PENDING' } } },
+            {
+              classroomSession: { classroomState: { in: ['ENDING', 'ENDED'] } },
+            },
           ],
         },
         select: { id: true },
@@ -100,23 +103,7 @@ export class PolicyLeaseService implements OnApplicationBootstrap {
     scopeId: string,
     options: { allowInactiveForRecovery?: boolean } = {},
   ): Promise<LockedScopeRow> {
-    const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
-      SELECT
-        id,
-        name,
-        adapter_type AS "adapterType",
-        network_selector AS "networkSelector",
-        status
-      FROM enforcement_scopes
-      WHERE id = ${scopeId}::uuid
-      FOR UPDATE
-    `;
-    if (!scope) {
-      throw new NotFoundException({
-        code: 'SCOPE_NOT_FOUND',
-        message: 'Enforcement scope not found',
-      });
-    }
+    const scope = await this.lockScope(tx, scopeId);
 
     const grant = await tx.userScopeGrant.findFirst({
       where: { userId, scopeId, revokedAt: null },
@@ -133,6 +120,31 @@ export class PolicyLeaseService implements OnApplicationBootstrap {
       throw new ConflictException({
         code: 'SCOPE_INACTIVE',
         message: 'Enforcement scope is inactive',
+      });
+    }
+
+    return scope;
+  }
+
+  async lockScope(
+    tx: Prisma.TransactionClient,
+    scopeId: string,
+  ): Promise<LockedScopeRow> {
+    const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
+      SELECT
+        id,
+        name,
+        adapter_type AS "adapterType",
+        network_selector AS "networkSelector",
+        status
+      FROM enforcement_scopes
+      WHERE id = ${scopeId}::uuid
+      FOR UPDATE
+    `;
+    if (!scope) {
+      throw new NotFoundException({
+        code: 'SCOPE_NOT_FOUND',
+        message: 'Enforcement scope not found',
       });
     }
 
@@ -190,6 +202,22 @@ export class PolicyLeaseService implements OnApplicationBootstrap {
 
     return this.db.$transaction(async (tx) => {
       await this.lockAndAuthorizeScope(tx, input.actorUserId, input.scopeId);
+
+      const classroom = await tx.classroomSession.findUnique({
+        where: { id: input.classroomSessionId },
+        select: { scopeId: true, classroomState: true },
+      });
+      if (
+        !classroom ||
+        classroom.scopeId !== input.scopeId ||
+        ['ENDING', 'ENDED'].includes(classroom.classroomState)
+      ) {
+        throw new ConflictException({
+          code: 'CLASSROOM_ENDED',
+          message:
+            'Policy can only be acquired for a class on this scope that is not closing',
+        });
+      }
 
       // Check for an existing active lease on the scope (D06 exclusivity).
       const existingActive = await tx.policyLease.findFirst({

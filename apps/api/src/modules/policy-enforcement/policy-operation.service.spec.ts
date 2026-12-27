@@ -168,7 +168,10 @@ function createHarness() {
                   where.leaseState.in.includes(l.leaseState)),
             );
           if (!found) return Promise.resolve(null);
-          const hydrated = hydrateLease(found);
+          const hydrated = {
+            ...hydrateLease(found),
+            classroomSession: classroom,
+          };
           const opIdFilter = include?.operations?.where?.operationId;
           if (opIdFilter) {
             return Promise.resolve({
