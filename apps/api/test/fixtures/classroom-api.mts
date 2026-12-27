@@ -61,7 +61,16 @@ export async function classroomFixture() {
           id: profileId,
           name: profileName,
           status: 'ACTIVE',
-          versions: { create: { versionNumber: 1, content: {} } },
+          versions: {
+            create: {
+              versionNumber: 1,
+              content: {
+                defaultMode: 'ALLOW_ALL',
+                blockedDomains: [],
+                allowedDomains: [],
+              },
+            },
+          },
         },
       });
       await tx.policyProfile.create({

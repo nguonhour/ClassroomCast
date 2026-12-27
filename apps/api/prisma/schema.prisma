@@ -56,6 +56,7 @@ model User {
   rosterEntriesCreated    ExpectedRosterEntry[] @relation("RosterEntryCreatedBy")
   rosterEntriesRemoved    ExpectedRosterEntry[] @relation("RosterEntryRemovedBy")
   attendanceCorrections   AttendanceRecord[]    @relation("AttendanceCorrectedBy")
+  settingsUpdates         SystemSetting[]       @relation("SystemSettingUpdatedBy")
 
   @@map("users")
 }
@@ -444,8 +445,11 @@ model PolicyVersion {
   id            String   @id @default(uuid()) @db.Uuid
   profileId     String   @map("profile_id") @db.Uuid
   versionNumber Int      @map("version_number")
-  // TODO(D07): the policy-rule document contract is unresolved; validate in
-  // application code before writing.
+  // The complete rules (D34): defaultMode ALLOW_ALL or BLOCK_ALL, and the
+  // blockedDomains and allowedDomains lists; CHECK
+  // policy_version_content_shape_ck. There is no separate rules table.
+  // Application code checks the domains before writing.
+  // TODO(D07): which rule wins is unresolved.
   content       Json     @db.JsonB
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -569,6 +573,28 @@ model ClassOperation {
 
   @@unique([classroomSessionId, operationId], map: "class_operation_class_key_uq")
   @@map("class_operations")
+}
+
+// T16.104 (D33): defaults for new classes that an administrator can change on
+// the settings screen (UI28). Always exactly one row, made by the migration
+// (CHECK system_settings_single_row_ck). A change does not affect classes that
+// already exist. Nothing reads or writes it yet; the API is T16.107.
+model SystemSetting {
+  id                   Int      @id @default(1) @db.SmallInt
+  // Seats, 1-150 (CHECK).
+  defaultCapacity      Int      @default(60) @map("default_capacity")
+  // AUTO or MANUAL (CHECK).
+  defaultAdmissionMode String   @default("MANUAL") @map("default_admission_mode") @db.Text
+  // Whether the join form asks for a student reference (D32).
+  askStudentReference  Boolean  @default(false) @map("ask_student_reference")
+  // Who changed the settings last; NULL until someone does.
+  updatedBy            String?  @map("updated_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updatedByUser User? @relation("SystemSettingUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "system_settings_updated_by_fk")
+
+  @@map("system_settings")
 }
 
 // Append-only in ordinary operation. Actor consistency CHECKs are in

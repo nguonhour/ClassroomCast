@@ -44,7 +44,7 @@ The [detailed design](detailed-database-design.md) is authoritative for entity a
 
 The 16 entities above form the MVP inventory. The detailed design identifies the decision status of each and separately records candidates outside that inventory.
 
-`AdmissionRequest` and `ParticipantSession` are not needed in the current MVP model because `Participant` stores admission/membership state and the MVP does not require independent per-device student sessions. Persistent `MediaGrant` is not needed: the backend issues short-lived SFU credentials after authorization checks. `MediaRevocation` is not needed because `ClassOperation` tracks revocation work and results. Expected roster and attendance entities were added later by D32. `SystemSetting` and `DiagnosticEvent` are recommended to be deferred absent concrete database-persistence requirements. Learning-management and school-management entities listed in the detailed design remain future proposals, not approved MVP scope.
+`AdmissionRequest` and `ParticipantSession` are not needed in the current MVP model because `Participant` stores admission/membership state and the MVP does not require independent per-device student sessions. Persistent `MediaGrant` is not needed: the backend issues short-lived SFU credentials after authorization checks. `MediaRevocation` is not needed because `ClassOperation` tracks revocation work and results. Expected roster and attendance entities were added later by D32, and `SystemSetting` by D33. `DiagnosticEvent` is recommended to be deferred absent concrete database-persistence requirements. Learning-management and school-management entities listed in the detailed design remain future proposals, not approved MVP scope.
 
 `UserRole` retains grant/revocation history and uses a UUID primary key, allowing later reassignment without erasing history. `UserScopeGrant` similarly retains revoked history. At most one active record per user/role or user/scope pair is the logical rule; exact index/check implementation is deferred. Disabling/deactivating, ending, removing, blocking, and revoking change lifecycle state; they are not physical deletion.
 
@@ -102,10 +102,9 @@ The detailed design's essential field matrix is authoritative. In particular, ac
 - Which predefined role codes are in the MVP; the PDF proposes SYS/TCH/NET, while requirements also describe STU.
 - Participant reconnect identity after browser storage is cleared, which affects how blocked membership is matched.
 - Provider-specific SFU revocation verification/correlation and safe retry evidence for `ClassOperation`.
-- Policy-rule document shape for immutable `PolicyVersion.content`; the selected version reference is fixed, while its payload representation belongs in physical design.
 - Canonical uniqueness identity for `EnforcementScope` selectors.
 - Whether the predefined role catalog includes `STU`; role codes remain unapproved.
-- Policy-version rule-content storage, while JSONB for lease baseline/owned-change snapshots is confirmed.
+- Which policy rule wins, and how subdomains match (D07). Where rules are stored is settled by D34.
 - SFU integration evidence and safe-retry behavior for confirmed immediate revocation when a participant is removed/blocked or a classroom ends.
 - Lease-state transitions and physical active-lease predicate must reflect the rule that restoration is verified before releasing a scope.
 - Whether screen and audio publishing are controlled together or independently; the baseline remains one current classroom publication.
@@ -120,7 +119,8 @@ The detailed design's essential field matrix is authoritative. In particular, ac
 - **Included (16):** the inventory table above.
 - **Not needed in MVP:** `AdmissionRequest`, `ParticipantSession`, `MediaGrant`, and `MediaRevocation`; existing participant state, short-lived SFU credentials, and `ClassOperation` cover the current responsibilities.
 - **Added by D32 (26 December 2026):** `ExpectedRosterEntry` and `AttendanceRecord`, outside the original 16.
-- **Recommended defer:** `SystemSetting` unless database-managed settings are required beyond environment/application configuration; `DiagnosticEvent` unless queryable application-database diagnostics become a concrete requirement. Use application/infrastructure logs initially.
+- **Added by D33 (27 December 2026):** `SystemSetting`, one row with the defaults for new classes.
+- **Recommended defer:** `DiagnosticEvent` unless queryable application-database diagnostics become a concrete requirement. Use application/infrastructure logs initially.
 - **Future proposals, not approved MVP entities:** `Exam`, `ExamQuestion`, `ExamAttempt`, `ExamAnswer`, `ExamResult`, `Quiz`, `Poll`, `Question`, `StudentGroup`, `Enrollment`, and other learning-/school-management entities.
 
 ## Authority and change rule

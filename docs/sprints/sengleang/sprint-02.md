@@ -8,19 +8,19 @@ Database, REST APIs, admission and attendance
 
 ## Current position
 
-Scheduled for a later sprint. Confirm carry-over and dependencies at planning.
+All 30 individual tasks are built (27 December 2026). Participant management and the policy tables are merged. The rest are tested locally; attendance, the profile rules check and the settings table are on `feat/t16-25-29-attendance` and still need review.
 
 ## Participant management
 
 Prerequisite from the roadmap — Admission and media grants.
 
-| Task   | Deliverable                    | What you do                                                                               | Size / priority | Status    | Evidence                                                     |
-| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------- | --------- | ------------------------------------------------------------ |
-| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
-| T16.02 | Implement detail API           | Return one participant’s identity and current classroom status to an authorized caller.   | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
-| T16.03 | Implement remove API           | Let the teacher remove a participant and end their current classroom access.              | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
-| T16.04 | Implement block API            | Let the teacher block a participant from joining this classroom again.                    | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
-| T16.05 | Enforce class-scoped block     | Apply the block to the affected class whenever that guest tries to join or reconnect.     | M / Must        | In review | [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| Task   | Deliverable                    | What you do                                                                               | Size / priority | Status | Evidence                                                               |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------- | ------ | ---------------------------------------------------------------------- |
+| T16.01 | Implement participant list API | Return the participants in the selected classroom to a teacher authorized to manage them. | M / Must        | Done   | Merged in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.02 | Implement detail API           | Return one participant’s identity and current classroom status to an authorized caller.   | M / Must        | Done   | Merged in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.03 | Implement remove API           | Let the teacher remove a participant and end their current classroom access.              | M / Must        | Done   | Merged in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.04 | Implement block API            | Let the teacher block a participant from joining this classroom again.                    | M / Must        | Done   | Merged in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
+| T16.05 | Enforce class-scoped block     | Apply the block to the affected class whenever that guest tries to join or reconnect.     | M / Must        | Done   | Merged in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) |
 
 ## Attendance
 
@@ -47,10 +47,10 @@ Prerequisite from the roadmap — Confirmed attendance rules; admission.
 
 Prerequisite from the roadmap — Policy authority confirmed.
 
-| Task   | Deliverable                    | What you do                                                                                    | Size / priority | Status  | Evidence |
-| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.55 | Finalize profile schema        | Confirm how restriction profiles and their versions are stored and referenced by classrooms.   | M / Must        | Planned | —        |
-| T16.56 | Create restriction_rules table | Store each domain rule with its profile and whether it blocks a domain or allows an exception. | S / Must        | Planned | —        |
+| Task   | Deliverable                    | What you do                                                                                    | Size / priority | Status         | Evidence                                                                                                                                                                             |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------- | --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T16.55 | Finalize profile schema        | Confirm how restriction profiles and their versions are stored and referenced by classrooms.   | M / Must        | Tested locally | [constraints.test.sql](../../../apps/api/prisma/tests/constraints.test.sql), [restriction-profiles.e2e-spec.ts](../../../apps/api/test/jest/policy/restriction-profiles.e2e-spec.ts) |
+| T16.56 | Create restriction_rules table | Store each domain rule with its profile and whether it blocks a domain or allows an exception. | S / Must        | Tested locally | No separate table (D34); [constraints.test.sql](../../../apps/api/prisma/tests/constraints.test.sql)                                                                                 |
 
 ## Policy apply and restore
 
@@ -68,9 +68,9 @@ Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
 Prerequisite from the roadmap — Auth and audit schema.
 
-| Task    | Deliverable           | What you do                                                                | Size / priority | Status  | Evidence |
-| ------- | --------------------- | -------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.104 | Create settings table | Store supported application settings so changes survive a service restart. | S / Must        | Planned | —        |
+| Task    | Deliverable           | What you do                                                                | Size / priority | Status         | Evidence                                                                    |
+| ------- | --------------------- | -------------------------------------------------------------------------- | --------------- | -------------- | --------------------------------------------------------------------------- |
+| T16.104 | Create settings table | Store supported application settings so changes survive a service restart. | S / Must        | Tested locally | [constraints.test.sql](../../../apps/api/prisma/tests/constraints.test.sql) |
 
 ## Integration tests
 
@@ -93,7 +93,7 @@ Prerequisite from the roadmap — Integrated core features.
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
-- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) (`feat/participant-management`), open for review against `develop`. To demonstrate them, run `pnpm --filter @classroomcast/api demo:participants` with the API running ([script](../../../apps/api/scripts/participant-management-demo.ts)). Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
+- **Participant management (T16.01–T16.05), 17 December 2026.** List, detail, remove and block are in [PR #53](https://github.com/nguonhour/ClassroomCast/pull/53) (`feat/participant-management`), merged on 20 December 2026. To demonstrate them, run `pnpm --filter @classroomcast/api demo:participants` with the API running ([script](../../../apps/api/scripts/participant-management-demo.ts)). Design: [participant management API](../../superpowers/specs/2026-12-17-participant-management-design.md).
   - **D03 still pending.** A block covers one browser in one class. Clearing browser data or using another device makes a new request the teacher can decline, as the UI08 copy says. Marked `TODO(D03)`.
   - **Media revocation.** Remove and block already ask LiveKit to disconnect the student and record the result as a class operation. Dyhengmesa's T16.06–T16.08 should add retries and stream verification on top of this, not a second revoke path.
   - **Open sockets.** The existing realtime recheck closes a removed or blocked student's open socket within about 30 seconds, and reconnecting is refused. Closing it immediately belongs with Nguonhour's T16.16.
@@ -125,5 +125,12 @@ Record blockers, decisions, owner acceptance and any task moving to another spri
   - **For Nguonhour (T16.36).** No attendance event is sent yet. Attendance can change when a student is let in, the roster changes, the teacher matches or corrects, or attendance is finalised.
   - **Gap: no undo for a match.** The prototype has none either. A teacher who matches the wrong guest can correct the result, but the real guest stays unmatched.
   - **Gap: correction history.** Audit events have no field for the student or the reason, so a replaced or undone correction loses its reason. This needs a schema change.
+- **Restriction rules (T16.55, T16.56), 27 December 2026.** Decided as [D34](../../project-management/decision-log.md): rules stay inside each immutable profile version, so there is no `restriction_rules` table. The database now refuses a new version without a default mode, a blocked list and an allowed list. An existing test shows that an edit leaves the old version, and the lease using it, unchanged.
+  - **Still open.** Which rule wins, and how subdomains match (D07).
+  - **For Dyhengmesa.** Four policy test fixtures stored other shapes and now use the real one. One profile test failed at random when other files ran beside it, because it counted every profile; it now counts only its own.
+- **Settings table (T16.104), 27 December 2026.** Decided as D33: one row with the default seats (60), default admission (teacher approval) and whether to ask for a student number (off). The database refuses a second row and values out of range.
+  - **For Nguonhour (T16.107).** The settings API can use the table now. Nothing reads it yet, so new classes do not use the defaults.
+  - **Not included.** Sign-out time and password length from UI28: D22 fixes sessions at eight hours.
+  - **Gap: per-class choice.** UI28 lets a teacher turn off the student number question for one class. No field stores that.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

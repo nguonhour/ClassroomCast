@@ -14,7 +14,7 @@ This document uses a domain overview and separate logical ERD diagrams to distin
 - `USER_SCOPE_GRANT` is included in the MVP inventory for exact-scope authorization; only one grant per user/scope pair is active, with revoked history retained. Persistent media-grant records do not appear in the MVP ERD.
 - `AUTH_SESSION_TOKEN` is included as confirmed hash-only refresh-token-generation history; it supports confirmed rotation, expiry, reuse detection, and safe concurrent refresh behavior.
 - `ADMISSION_REQUEST`, `PARTICIPANT_SESSION`, `MEDIA_GRANT`, and `MEDIA_REVOCATION` are not needed in the current MVP direction; their responsibilities are handled by `Participant`, short-lived SFU credentials, and `ClassOperation`.
-- `SYSTEM_SETTING` and `DIAGNOSTIC_EVENT` are recommended to be deferred absent concrete database-persistence requirements. `CLASS_OPERATION_STEP` is deferred. `EXPECTED_ROSTER_ENTRY` and `ATTENDANCE_RECORD` were added by D32. Learning-management entities are outside the MVP.
+- `DIAGNOSTIC_EVENT` is recommended to be deferred absent concrete database-persistence requirements. `SYSTEM_SETTING` was added by D33 as a single row; only `updatedBy` links it to `USER`. `CLASS_OPERATION_STEP` is deferred. `EXPECTED_ROSTER_ENTRY` and `ATTENDANCE_RECORD` were added by D32. Learning-management entities are outside the MVP.
 - No live media, credentials, or browsing-history data is modeled.
 
 ## 1. Conceptual ERD
@@ -172,6 +172,16 @@ erDiagram
         uuid createdBy FK
         datetime removedAt "optional"
         uuid removedBy FK "optional"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    SYSTEM_SETTING {
+        int id PK "always 1"
+        int defaultCapacity "1-150"
+        string defaultAdmissionMode "AUTO or MANUAL"
+        boolean askStudentReference
+        uuid updatedBy FK "optional"
         datetime createdAt
         datetime updatedAt
     }
@@ -339,6 +349,7 @@ erDiagram
     POLICY_PROFILE ||--o{ POLICY_VERSION : has
     USER ||--o{ USER_SCOPE_GRANT : receives
     USER ||--o{ USER_SCOPE_GRANT : grants
+    USER |o--o| SYSTEM_SETTING : updates
     USER o|--o{ USER_SCOPE_GRANT : revokes
     ENFORCEMENT_SCOPE ||--o{ USER_SCOPE_GRANT : authorizes
     ENFORCEMENT_SCOPE ||--o{ POLICY_LEASE : scopes

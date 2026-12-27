@@ -1,7 +1,7 @@
 # ClassroomCast PostgreSQL physical design proposal
 
 **Status:** Approved physical mapping (project owner instruction, 6 December 2026; see [D28](../project-management/decision-log.md)). Implemented in part by the initial migration `apps/api/prisma/migrations/20261206090000_init_mvp_schema`; items still unresolved below are not implemented.  
-**Scope:** PostgreSQL design for the confirmed 16-entity MVP logical model, plus the expected roster and attendance (D32). This document does not define Prisma models or executable SQL.
+**Scope:** PostgreSQL design for the confirmed 16-entity MVP logical model, plus the expected roster and attendance (D32) and application settings (D33). This document does not define Prisma models or executable SQL.
 
 ## 1. Purpose and authority
 
@@ -20,8 +20,8 @@ The logical design is not a physical schema. No database implementation, Prisma 
 
 ## 2. PostgreSQL design principles
 
-- Keep exactly the approved MVP entities: `User`, `Role`, `UserRole`, `AuthSession`, `AuthSessionToken`, `ClassroomSession`, `Participant`, `BroadcastSession`, `PolicyProfile`, `PolicyVersion`, `EnforcementScope`, `UserScopeGrant`, `PolicyLease`, `PolicyOperation`, `ClassOperation`, and `AuditEvent`.
-- Use `uuid` for all primary and foreign keys. A required logical FK maps to `NOT NULL`; a conditional or optional logical FK maps to nullable only where its condition permits.
+- Keep exactly the approved MVP entities: `User`, `Role`, `UserRole`, `AuthSession`, `AuthSessionToken`, `ClassroomSession`, `Participant`, `BroadcastSession`, `PolicyProfile`, `PolicyVersion`, `EnforcementScope`, `UserScopeGrant`, `PolicyLease`, `PolicyOperation`, `ClassOperation`, and `AuditEvent`. Later decisions add `ExpectedRosterEntry` and `AttendanceRecord` (D32) and `SystemSetting` (D33).
+- Use `uuid` for all primary and foreign keys, except the single `system_settings` row. A required logical FK maps to `NOT NULL`; a conditional or optional logical FK maps to nullable only where its condition permits.
 - Use `timestamptz` for instants. Application logic treats them as UTC instants; PostgreSQL stores the instant and renders it using the connection's timezone.
 - Prefer `text` for descriptive or provider-defined values and `varchar(n)` only where a stable bounded contract exists. Proposed length limits in this document are implementation recommendations, not new business rules.
 - Use `jsonb` only for documented structured values. Validate them at the application boundary and keep credentials, network secrets, personal data not required for the workflow, and raw media out.
@@ -207,6 +207,18 @@ Use conditional timestamp/state validation only after transition rules are final
 | `createdAt`          | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP`           | Record creation.                                                                                                                       |
 | `updatedAt`          | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP` on insert | Application/Prisma maintains on updates.                                                                                               |
 
+#### `SystemSetting` (table `system_settings`, D33)
+
+| Field                  | PostgreSQL type | Nullability / default                     | Constraints, index, and notes                                          |
+| ---------------------- | --------------- | ----------------------------------------- | ---------------------------------------------------------------------- |
+| `id`                   | `smallint`      | `NOT NULL`; `1`                           | `PK`; always 1 (`system_settings_single_row_ck`), so there is one row. |
+| `defaultCapacity`      | `integer`       | `NOT NULL`; `60`                          | 1–150 (`system_settings_default_capacity_ck`).                         |
+| `defaultAdmissionMode` | `text`          | `NOT NULL`; `MANUAL`                      | `AUTO`, `MANUAL` (`system_settings_default_admission_mode_ck`).        |
+| `askStudentReference`  | `boolean`       | `NOT NULL`; `false`                       | Whether the join form asks for a student reference.                    |
+| `updatedBy`            | `uuid`          | `NULL`; no default                        | `FK User(id)`; `NULL` until someone changes a setting.                 |
+| `createdAt`            | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP`           | Record creation.                                                       |
+| `updatedAt`            | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP` on insert | Application/Prisma maintains on updates.                               |
+
 #### `BroadcastSession`
 
 | Field                  | PostgreSQL type | Nullability / default                     | Constraints, index, and notes                                                                                                           |
@@ -240,30 +252,25 @@ Inactive profiles cannot be selected for new classrooms, but their versions and 
 
 #### `PolicyVersion`
 
-| Field           | PostgreSQL type       | Nullability / default                     | Constraints, index, and notes                                                 |
-| --------------- | --------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `id`            | `uuid`                | `NOT NULL`; application-generated UUID v4 | `PK`.                                                                         |
-| `profileId`     | `uuid`                | `NOT NULL`; no default                    | `FK PolicyProfile(id)`.                                                       |
-| `versionNumber` | `integer`             | `NOT NULL`; application-supplied          | Positive integer; `UQ(profileId, versionNumber)`.                             |
-| `content`       | `jsonb` (recommended) | `NOT NULL`; no default                    | Immutable policy-rule document; exact shape and validation remain unresolved. |
-| `createdAt`     | `timestamptz`         | `NOT NULL`; `CURRENT_TIMESTAMP`           | Version creation instant.                                                     |
+| Field           | PostgreSQL type       | Nullability / default                     | Constraints, index, and notes                                                                                                                    |
+| --------------- | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`            | `uuid`                | `NOT NULL`; application-generated UUID v4 | `PK`.                                                                                                                                            |
+| `profileId`     | `uuid`                | `NOT NULL`; no default                    | `FK PolicyProfile(id)`.                                                                                                                          |
+| `versionNumber` | `integer`             | `NOT NULL`; application-supplied          | Positive integer; `UQ(profileId, versionNumber)`.                                                                                                |
+| `content`       | `jsonb` (recommended) | `NOT NULL`; no default                    | Immutable rules: `defaultMode`, `blockedDomains`, `allowedDomains` (`policy_version_content_shape_ck`, D34). The application checks the domains. |
+| `createdAt`     | `timestamptz`         | `NOT NULL`; `CURRENT_TIMESTAMP`           | Version creation instant.                                                                                                                        |
 
-**Proposed content example only** (not an approved policy schema):
+**Content (D34):**
 
 ```json
 {
-  "schemaVersion": 1,
-  "rules": [
-    {
-      "effect": "BLOCK",
-      "target": "example.invalid",
-      "matchMode": "EXACT"
-    }
-  ]
+  "defaultMode": "ALLOW_ALL",
+  "blockedDomains": ["example.com"],
+  "allowedDomains": ["docs.example.com"]
 }
 ```
 
-Required structure, vocabulary, domain normalization, precedence, subdomain matching, and validation are unresolved. Validate the complete document in application code against an explicitly versioned contract. A database `CHECK` can require top-level JSON types/keys but is not a substitute for semantic validation. Do not update an existing version; insert the next version. Enforce immutability through restricted database privileges and application policy; a trigger is an optional additional safeguard if there are non-application writers.
+`policy_version_content_shape_ck` requires these three keys: `defaultMode` is `ALLOW_ALL` or `BLOCK_ALL`, and the other two are lists. Other keys are allowed. The check is `NOT VALID`, so it applies to new versions and leaves older development rows alone. The application normalises and checks each domain, because a database check cannot. Which rule wins and how subdomains match are unresolved (D07). Do not update an existing version; insert the next version. A trigger is an optional additional safeguard if there are non-application writers.
 
 #### `EnforcementScope`
 
@@ -552,12 +559,12 @@ Avoid standalone indexes on low-selectivity status fields absent a measured quer
 
 ## 9. JSONB content, snapshots, and metadata
 
-| Field                               | Recommendation and shape                                                                                                                                                      | Validation / sensitivity                                                                                                                                                                              |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PolicyVersion.content`             | Recommend `jsonb` for a versioned immutable policy-rule document. Example in §4.3 is illustrative only.                                                                       | A schema version and rules array may be practical, but exact keys, matching semantics, and rule precedence are unresolved. Validate in application code; keep immutable; exclude credentials/secrets. |
-| `PolicyLease.originalConfiguration` | Confirmed JSONB direction for the observed baseline. Example in §4.3 illustrates safe, minimal rule state only.                                                               | Adapter-specific schema and evidence completeness unresolved. Capture before mutation. Redact secret configuration fields at source.                                                                  |
-| `PolicyLease.ownedChanges`          | Confirmed JSONB direction for changes attributable to ClassroomCast. Example in §4.3 is illustrative.                                                                         | Must distinguish owned changes from independent admin changes; never restore by blindly replacing the whole configuration. Validate ownership evidence before adapter action.                         |
-| `AuditEvent.metadata`               | Not a field in the current logical baseline; no JSONB column is proposed. If a concrete requirement emerges, submit a narrowly scoped allow-listed JSONB addition for review. | Example in §4.4 is illustrative, not an accepted field. Never store tokens, passwords, network secrets, join codes, browsing history, or unnecessary student data.                                    |
+| Field                               | Recommendation and shape                                                                                                                                                      | Validation / sensitivity                                                                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PolicyVersion.content`             | `jsonb` with `defaultMode`, `blockedDomains` and `allowedDomains` (D34).                                                                                                      | Shape checked by the database and domains by the application. Keep immutable; exclude credentials/secrets. Rule precedence is unresolved (D07).                               |
+| `PolicyLease.originalConfiguration` | Confirmed JSONB direction for the observed baseline. Example in §4.3 illustrates safe, minimal rule state only.                                                               | Adapter-specific schema and evidence completeness unresolved. Capture before mutation. Redact secret configuration fields at source.                                          |
+| `PolicyLease.ownedChanges`          | Confirmed JSONB direction for changes attributable to ClassroomCast. Example in §4.3 is illustrative.                                                                         | Must distinguish owned changes from independent admin changes; never restore by blindly replacing the whole configuration. Validate ownership evidence before adapter action. |
+| `AuditEvent.metadata`               | Not a field in the current logical baseline; no JSONB column is proposed. If a concrete requirement emerges, submit a narrowly scoped allow-listed JSONB addition for review. | Example in §4.4 is illustrative, not an accepted field. Never store tokens, passwords, network secrets, join codes, browsing history, or unnecessary student data.            |
 
 For JSONB, add a database check only for stable envelope invariants that PostgreSQL can enforce cheaply (object/array type, required top-level key, schema version). Do not encode the entire policy language in opaque SQL checks. Application validation should be deterministic, versioned, and testable; failures must prevent external mutation.
 
@@ -606,7 +613,7 @@ Potential migrations needing custom SQL: partial unique predicates; target XOR c
 
 | Question                                          | Known decision                                                                            | Recommendation                                                                                                          | Remaining uncertainty                                                                  | Blocks                                                                                          |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `PolicyVersion.content` representation/contract   | Immutable version; representation open.                                                   | Use JSONB with explicit schema version and application validation.                                                      | Rule schema, precedence, normalization, size, migration strategy.                      | Must settle before policy-version implementation/migration.                                     |
+| `PolicyVersion.content` representation/contract   | Immutable version; stored as `jsonb` (D34).                                               | `defaultMode`, `blockedDomains`, `allowedDomains`.                                                                      | Precedence and subdomain matching (D07).                                               | Storage is settled and implemented; D07 is needed before the rule tests.                        |
 | External network drift                            | Preserve baseline and owned changes; do not overwrite unrelated changes.                  | Store safe, adapter-defined JSONB snapshots and ownership evidence; preserve conflict outcomes in policy operations.    | Canonical selector, ownership markers, sanitized verification evidence.                | Must settle before network adapter implementation.                                              |
 | SFU revocation verification                       | Immediate revoke, verify, retain unresolved/recoverable operation confirmed.              | Use provider-neutral external reference and verified timestamp/result; never store credentials.                         | Selected provider/API, result semantics, idempotency and retry behavior.               | Must settle before claiming revocation success; field additions depend on evidence contract.    |
 | Participant reconnect after browser storage clear | Opaque classroom-scoped reference proposed; identity limitation unresolved.               | Use minimal opaque per-class reference; do not treat display name/claimed ID as verified identity.                      | Recovery/block behavior if client loses its reference.                                 | Product behavior decision before promising reconnect/block guarantees.                          |

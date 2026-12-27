@@ -84,7 +84,8 @@ INSERT INTO participants (id, classroom_session_id, identity_reference, admissio
 INSERT INTO broadcast_sessions (id, classroom_session_id, sfu_room_reference, broadcast_state, publication_version) VALUES
   ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000201', 'room-1', 'STARTING', 1);
 INSERT INTO policy_versions (id, profile_id, version_number, content) VALUES
-  ('00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000601', 1, '{"schemaVersion": 1, "rules": []}');
+  ('00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000601', 1,
+   '{"defaultMode": "ALLOW_ALL", "blockedDomains": ["example.com"], "allowedDomains": []}');
 INSERT INTO policy_leases (id, classroom_session_id, scope_id, policy_version_id, lease_state, expires_at) VALUES
   ('00000000-0000-4000-8000-000000000801', '00000000-0000-4000-8000-000000000201',
    '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000701', 'APPLYING', now() + interval '1 hour');
@@ -341,12 +342,26 @@ SELECT pg_temp.expect_violation('profile status vocabulary',
   'policy_profile_status_ck');
 SELECT pg_temp.expect_violation('version number positive',
   $q$INSERT INTO policy_versions (profile_id, version_number, content)
-     VALUES ('00000000-0000-4000-8000-000000000601', 0, '{}')$q$,
+     VALUES ('00000000-0000-4000-8000-000000000601', 0, '{"defaultMode": "ALLOW_ALL", "blockedDomains": [], "allowedDomains": []}')$q$,
   'policy_version_number_positive_ck');
 SELECT pg_temp.expect_violation('version number unique per profile',
   $q$INSERT INTO policy_versions (profile_id, version_number, content)
-     VALUES ('00000000-0000-4000-8000-000000000601', 1, '{}')$q$,
+     VALUES ('00000000-0000-4000-8000-000000000601', 1, '{"defaultMode": "ALLOW_ALL", "blockedDomains": [], "allowedDomains": []}')$q$,
   'policy_version_profile_number_uq');
+SELECT pg_temp.expect_ok('version may hold extra keys',
+  $q$INSERT INTO policy_versions (profile_id, version_number, content)
+     VALUES ('00000000-0000-4000-8000-000000000601', 2, '{"defaultMode": "BLOCK_ALL", "blockedDomains": [], "allowedDomains": ["example.com"], "blockedServices": ["youtube"]}')$q$);
+SELECT pg_temp.expect_violation('version content needs its rules: ' || content,
+  format($q$INSERT INTO policy_versions (profile_id, version_number, content)
+     VALUES ('00000000-0000-4000-8000-000000000601', 3, %L)$q$, content),
+  'policy_version_content_shape_ck')
+FROM (VALUES
+  ('{}'),
+  ('[]'),
+  ('{"defaultMode": "ALLOW", "blockedDomains": [], "allowedDomains": []}'),
+  ('{"defaultMode": "ALLOW_ALL", "blockedDomains": []}'),
+  ('{"defaultMode": "ALLOW_ALL", "blockedDomains": "example.com", "allowedDomains": []}')
+) AS wrong (content);
 SELECT pg_temp.expect_violation('scope status vocabulary',
   $q$UPDATE enforcement_scopes SET status = 'PAUSED'$q$,
   'enforcement_scope_status_ck');
@@ -487,6 +502,30 @@ SELECT pg_temp.expect_violation('guest reference stored in upper case',
 SELECT pg_temp.expect_ok('guest reference is optional',
   $q$UPDATE participants SET student_reference = 'WPA-001' WHERE id = '00000000-0000-4000-8000-000000000301';
      UPDATE participants SET student_reference = NULL WHERE id = '00000000-0000-4000-8000-000000000301'$q$);
+
+-- application settings (D33)
+SELECT pg_temp.expect_ok('settings row exists after migrating',
+  $q$DO $do$ BEGIN
+       IF (SELECT count(*) FROM system_settings) <> 1 THEN RAISE EXCEPTION 'expected one row'; END IF;
+     END $do$$q$);
+SELECT pg_temp.expect_violation('only one settings row',
+  $q$INSERT INTO system_settings (id) VALUES (2)$q$,
+  'system_settings_single_row_ck');
+SELECT pg_temp.expect_ok('settings can change',
+  $q$UPDATE system_settings SET default_capacity = 150, default_admission_mode = 'AUTO',
+       ask_student_reference = true, updated_by = '00000000-0000-4000-8000-000000000001'$q$);
+SELECT pg_temp.expect_violation('default seats at least 1',
+  $q$UPDATE system_settings SET default_capacity = 0$q$,
+  'system_settings_default_capacity_ck');
+SELECT pg_temp.expect_violation('default seats at most 150',
+  $q$UPDATE system_settings SET default_capacity = 151$q$,
+  'system_settings_default_capacity_ck');
+SELECT pg_temp.expect_violation('default admission vocabulary',
+  $q$UPDATE system_settings SET default_admission_mode = 'OPEN'$q$,
+  'system_settings_default_admission_mode_ck');
+SELECT pg_temp.expect_violation('settings changed by a real user',
+  $q$UPDATE system_settings SET updated_by = gen_random_uuid()$q$,
+  'system_settings_updated_by_fk');
 
 -- history is never cascaded away
 SELECT pg_temp.expect_violation('cannot delete classroom with participants',

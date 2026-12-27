@@ -93,12 +93,12 @@ The design covers class lifecycle, participant admission and connectivity, broad
 | Persistent `MediaGrant`                                                                                                                                                 | Not needed in current MVP                  | The backend issues short-lived SFU credentials after checking current admission, classroom, broadcast, and authorization state.                                                                                                                                                               |
 | `MediaRevocation`                                                                                                                                                       | Not needed in current MVP                  | `ClassOperation` tracks immediate revocation work, verification, and outcome; a separate entity would duplicate operation responsibility.                                                                                                                                                     |
 | `ExpectedRosterEntry`, `AttendanceRecord`                                                                                                                               | Added by D32                               | Approved on 26 December 2026 from CR-01 items 1–5, outside the original 16 entities.                                                                                                                                                                                                          |
-| `SystemSetting`                                                                                                                                                         | Recommended defer                          | Application/environment configuration covers current needs; no MVP requirement for database-managed settings is established. Include only if a concrete runtime-editable setting cannot reasonably be handled through application configuration.                                              |
+| `SystemSetting`                                                                                                                                                         | Added by D33                               | Approved on 27 December 2026 for T16.104: one row with the defaults for new classes. Other settings stay in environment/application configuration.                                                                                                                                            |
 | `DiagnosticEvent`                                                                                                                                                       | Recommended defer                          | Structured application/infrastructure logs cover transient service diagnostics; `AuditEvent`, `ClassOperation`, and `PolicyOperation` cover durable security/business history and recoverable work. Include only if queryable application-database diagnostics become a concrete requirement. |
 | `Exam`, `ExamQuestion`, `ExamAttempt`, `ExamAnswer`, `ExamResult`, `Quiz`, `Poll`, `Question`, `StudentGroup`, `Enrollment`, other learning-/school-management entities | Future proposals; not approved or included | No current MVP requirement justifies these entities. Preserve historical proposals; do not model them in the MVP ERD.                                                                                                                                                                         |
 | `ClassOperationStep`                                                                                                                                                    | Deferred                                   | Overall operation progress/result is represented by `ClassOperation`; separate durable step records are not currently required.                                                                                                                                                               |
 
-The recommendations to defer `SystemSetting` and `DiagnosticEvent` do not establish that they are prohibited forever. They stay outside the 16-entity MVP inventory unless a concrete requirement and owner approval justify adding them.
+The recommendation to defer `DiagnosticEvent` does not establish that it is prohibited forever. It stays outside the 16-entity MVP inventory unless a concrete requirement and owner approval justify adding it.
 
 ## 3.1 Essential logical field contract
 
@@ -270,6 +270,14 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 
 **Business rules:** A student reference is unique among the active entries of one class. A repeated name needs a reference. Taking a student off the list sets `removedAt` and keeps the entry and its record. The automatic and corrected results are kept side by side. `ClassroomSession.attendanceFinalisedAt` and `attendanceFinalisedBy` record finalisation, which locks the roster. One participant must not count for two active entries; the application checks this under the classroom row lock when matching. An entry with no record is Pending.
 
+### `SystemSetting` — added by D33
+
+**Purpose:** The defaults for new classes that a System Administrator can change on the settings screen (UI28).
+
+**Fields:** `id` (always 1), `defaultCapacity` (1–150, starts at 60), `defaultAdmissionMode` (`AUTO` or `MANUAL`, starts at `MANUAL`), `askStudentReference` (starts off), `updatedBy` (optional), `createdAt`, `updatedAt`.
+
+**Business rules:** There is always exactly one row, made by the migration. A change applies to classes created afterwards; existing classes keep their own values. Nothing reads or writes it yet (T16.107).
+
 ### `BroadcastSession`
 
 **Purpose:** Represents one screen/audio broadcast lifecycle and its SFU room/publication references, independently from classroom admission and classroom lifecycle.
@@ -318,13 +326,13 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 
 **Real-world example:** Exam Mode Version 1 remains attached to Classroom 1 after Version 2 is created.
 
-| Attribute       | Meaning                                 | Example                   | Required? | Notes                                                                                                                                                                                |
-| --------------- | --------------------------------------- | ------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`            | Immutable version key                   | `exam-v1`                 | Yes       | Primary key.                                                                                                                                                                         |
-| `profileId`     | Owning profile                          | `exam-policy`             | Yes       | Foreign key.                                                                                                                                                                         |
-| `versionNumber` | Human/order identifier                  | `1`                       | Yes       | Unique within the profile.                                                                                                                                                           |
-| `content`       | Complete immutable policy-rule document | Structured policy content | Yes       | Logical content is required. JSONB is a physical representation recommendation for the next design stage; do not duplicate `defaultAction` outside the document absent a query need. |
-| `createdAt`     | Creation timestamp                      | Timestamp                 | Yes       | Immutable history evidence.                                                                                                                                                          |
+| Attribute       | Meaning                                 | Example                   | Required? | Notes                                                                                                               |
+| --------------- | --------------------------------------- | ------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`            | Immutable version key                   | `exam-v1`                 | Yes       | Primary key.                                                                                                        |
+| `profileId`     | Owning profile                          | `exam-policy`             | Yes       | Foreign key.                                                                                                        |
+| `versionNumber` | Human/order identifier                  | `1`                       | Yes       | Unique within the profile.                                                                                          |
+| `content`       | Complete immutable policy-rule document | Structured policy content | Yes       | JSONB with `defaultMode`, `blockedDomains` and `allowedDomains` (D34). The rules are not repeated in another table. |
+| `createdAt`     | Creation timestamp                      | Timestamp                 | Yes       | Immutable history evidence.                                                                                         |
 
 **Relationships:** Belongs to one profile and may be selected by policy leases.
 
@@ -531,7 +539,7 @@ The PDF proposes a persistent diagnostic-event table. It is recommended to defer
 
 **Media boundary:** `BroadcastSession` stores each broadcasting period and its lifecycle/SFU references. Live audio/video and short-lived SFU credentials remain outside relational persistence.
 
-**Not in the MVP ERD:** `AdmissionRequest`, `ParticipantSession`, `ClassOperationStep`, `MediaGrant`, `MediaRevocation`, `SystemSetting`, and `DiagnosticEvent`. `ExpectedRosterEntry` and `AttendanceRecord` were added by D32.
+**Not in the MVP ERD:** `AdmissionRequest`, `ParticipantSession`, `ClassOperationStep`, `MediaGrant`, `MediaRevocation`, and `DiagnosticEvent`. `ExpectedRosterEntry` and `AttendanceRecord` were added by D32, and `SystemSetting` by D33.
 
 ## 5.1 Essential business constraints
 
@@ -917,7 +925,7 @@ No duration is assumed. The database design adds no generic retention-management
 - `ParticipantSession`: deferred unless per-device or independently revocable guest sessions are required.
 - `ClassOperationStep`: deferred.
 - `DiagnosticEvent`: recommended defer; use structured logs and monitoring.
-- `SystemSetting`: recommended defer absent a concrete database-managed setting requirement.
+- `SystemSetting`: first deferred, then added by D33.
 - Attendance and expected-roster entities: first excluded, then added by D32.
 
 ### Unresolved design details
