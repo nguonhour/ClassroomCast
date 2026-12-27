@@ -187,6 +187,10 @@ For every endpoint agree input schema, response/error schema, caller permission,
 
 `PUT /api/admin/staff/:id/roles` requires an active SYS account and trusted Origin. The body is `{ roles }`: the TCH and NET roles the account should hold, which may be empty. SYS is never granted or removed here, so SYS cannot be lost or gained through this API (D14 pending). Removed roles are revoked and kept as history; added roles are new assignments. It returns 200 with the account, 400 INVALID_REQUEST for any other role, 404 STAFF_NOT_FOUND and 409 STAFF_ROLE_UNAVAILABLE for an inactive role. A change writes one CHANGE_STAFF_ROLES audit event, and `user_roles` records which roles changed, by whom and when. NET membership does not grant network scope access.
 
+### Audit writing (T16.105)
+
+All audit events are written by `recordAudit` in `apps/api/src/modules/audit/audit.service.ts`, inside the transaction that makes the change. Action and outcome names are typed there and remain provisional (D27). A record holds the actor, action, outcome, time and the related classroom, scope or operation; only attendance corrections carry extra details. Sign-in, sign-out and session revocation go to the security log, not to audit events. Retention is undecided (D13).
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply

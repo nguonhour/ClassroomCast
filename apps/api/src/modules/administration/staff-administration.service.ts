@@ -15,6 +15,7 @@ import type {
 } from '@classroomcast/shared';
 import { PrismaService } from '../../common/database/prisma.service';
 import { RealtimeServer } from '../realtime/realtime.server';
+import { recordAudit } from '../audit/audit.service';
 
 const STAFF_ACCOUNT = {
   id: true,
@@ -101,14 +102,12 @@ export class StaffAdministrationService {
           data: { fullName: input.fullName, email: input.email },
           select: STAFF_ACCOUNT,
         });
-        await tx.auditEvent.create({
-          data: {
-            actorKind: 'USER',
-            actorUserId,
-            action: 'EDIT_STAFF',
-            outcome: 'CONFIRMED',
-            operationId: staffId,
-          },
+        await recordAudit(tx, {
+          actorKind: 'USER',
+          actorUserId,
+          action: 'EDIT_STAFF',
+          outcome: 'CONFIRMED',
+          operationId: staffId,
         });
         return toStaffAccount(user);
       });
@@ -154,14 +153,12 @@ export class StaffAdministrationService {
         where: { authSession: { userId: staffId }, revokedAt: null },
         data: { revokedAt: now },
       });
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId,
-          action: 'DISABLE_STAFF',
-          outcome: 'CONFIRMED',
-          operationId: staffId,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId,
+        action: 'DISABLE_STAFF',
+        outcome: 'CONFIRMED',
+        operationId: staffId,
       });
       return toStaffAccount(user);
     });
@@ -225,14 +222,12 @@ export class StaffAdministrationService {
           assignedBy: actorUserId,
         })),
       });
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId,
-          action: 'CHANGE_STAFF_ROLES',
-          outcome: 'CONFIRMED',
-          operationId: staffId,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId,
+        action: 'CHANGE_STAFF_ROLES',
+        outcome: 'CONFIRMED',
+        operationId: staffId,
       });
       const user = await tx.user.findUniqueOrThrow({
         where: { id: staffId },
@@ -288,14 +283,12 @@ export class StaffAdministrationService {
             accountStatus: true,
           },
         });
-        await tx.auditEvent.create({
-          data: {
-            actorKind: 'USER',
-            actorUserId,
-            action: 'CREATE_STAFF',
-            outcome: 'CONFIRMED',
-            operationId: user.id,
-          },
+        await recordAudit(tx, {
+          actorKind: 'USER',
+          actorUserId,
+          action: 'CREATE_STAFF',
+          outcome: 'CONFIRMED',
+          operationId: user.id,
         });
         return {
           ...user,

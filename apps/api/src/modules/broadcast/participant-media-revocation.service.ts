@@ -14,6 +14,7 @@ import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
 import { withClassroomLock } from './with-classroom-lock';
+import { recordAudit } from '../audit/audit.service';
 
 export const REVOKE_ACTION = 'REVOKE_PARTICIPANT_MEDIA';
 const MAX_OPERATION_ID_LENGTH = 128;
@@ -370,16 +371,14 @@ export class ParticipantMediaRevocationService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: REVOKE_ACTION,
-          outcome: resultState,
-          classroomSessionId: classroom.id,
-          operationId,
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: REVOKE_ACTION,
+        outcome: resultState,
+        classroomSessionId: classroom.id,
+        operationId,
+        occurredAt: now,
       });
 
       return {
