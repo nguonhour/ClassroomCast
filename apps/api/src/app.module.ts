@@ -14,6 +14,8 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
 
 import { StaffAdministrationModule } from './modules/administration/staff-administration.module';
 
+import { AuditLogModule } from './modules/audit/audit-log.module';
+
 @Module({
   imports: [
     ConfigurationModule,
@@ -29,6 +31,7 @@ import { StaffAdministrationModule } from './modules/administration/staff-admini
     RosterModule,
     AttendanceModule,
     StaffAdministrationModule,
+    AuditLogModule,
   ],
 })
 export class AppModule {}

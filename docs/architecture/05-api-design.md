@@ -191,6 +191,10 @@ For every endpoint agree input schema, response/error schema, caller permission,
 
 All audit events are written by `recordAudit` in `apps/api/src/modules/audit/audit.service.ts`, inside the transaction that makes the change. Action and outcome names are typed there and remain provisional (D27). A record holds the actor, action, outcome, time and the related classroom, scope or operation; only attendance corrections carry extra details. Sign-in, sign-out and session revocation go to the security log, not to audit events. Retention is undecided (D13).
 
+### Audit list (T16.106)
+
+`GET /api/audit-logs` returns audit records newest first. SYS sees every record; TCH sees records of their own classes; NET sees records of scopes with an unrevoked grant to them. Several roles combine. `correctionDetails` is returned only to the teacher of that class. `limit` is 1 to 100 (default 50) and `cursor` takes the previous response's `nextCursor`, which is `null` on the last page. There is no search, filter or export yet. It returns 401 when signed out, 403 without SYS, TCH or NET, and 400 for any other query parameter.
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
