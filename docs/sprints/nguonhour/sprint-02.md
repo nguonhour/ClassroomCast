@@ -31,9 +31,9 @@ Prerequisite from the roadmap — Confirmed attendance rules; admission.
 
 Prerequisite from the roadmap — Basic broadcast verified.
 
-| Task   | Deliverable                        | What you do                                                                                      | Size / priority | Status  | Evidence |
-| ------ | ---------------------------------- | ------------------------------------------------------------------------------------------------ | --------------- | ------- | -------- |
-| T16.53 | Verify authorization during resume | Before restarting publication, check that the caller still has permission and the class is open. | M / Must        | Planned | —        |
+| Task   | Deliverable                        | What you do                                                                                      | Size / priority | Status         | Evidence                                                                                                                                                                                                       |
+| ------ | ---------------------------------- | ------------------------------------------------------------------------------------------------ | --------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T16.53 | Verify authorization during resume | Before restarting publication, check that the caller still has permission and the class is open. | M / Must        | Tested locally | [Broadcast integration suite](../../../apps/api/test/jest/broadcast/broadcast-controls-realtime.e2e-spec.ts) passed all 5 tests, including authorized resume and four denials that preserved the paused state. |
 
 ## Restriction profiles
 
