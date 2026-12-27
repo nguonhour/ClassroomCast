@@ -16,3 +16,13 @@ export interface CreatedStaffRecord {
   accountStatus: 'ACTIVE';
   roles: InitialStaffRole[];
 }
+
+export interface StaffAccountRecord {
+  id: string;
+  username: string | null;
+  fullName: string;
+  email: string | null;
+  accountStatus: 'ACTIVE' | 'DISABLED';
+  // TODO(D01): the role catalog is unresolved, so this stays string[].
+  roles: string[];
+}

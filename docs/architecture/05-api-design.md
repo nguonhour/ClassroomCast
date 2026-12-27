@@ -171,6 +171,10 @@ Session status is derived from revocation and expiry state. Terminal session row
 For every endpoint agree input schema, response/error schema, caller permission, resource check, state transition, idempotency/concurrency rule, audit fields, failure path and test references. Use TC-AUTH, TC-ADM01–07 and source-specific TC IDs before freezing the contract.
 
 
+### Staff account list (T16.100)
+
+`GET /api/admin/staff` requires an active SYS account. It returns every staff account, ordered by full name, with `id`, `username`, `fullName`, `email`, `accountStatus` (`ACTIVE` or `DISABLED`) and `roles`. `username` and `email` can be `null`. `roles` holds unrevoked assignments of active roles. Credentials are never returned. The list is not paginated, and it does not yet include network scopes or the last sign-in time.
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply

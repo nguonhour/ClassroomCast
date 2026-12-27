@@ -126,6 +126,10 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
     const cookie = (await loginForExpiryTest()).accessCookie;
     const createStaff = () => post('/api/admin/staff').set('Cookie', cookie);
     await createStaff().send(input).expect(403);
+    await request(app.getHttpServer())
+      .get('/api/admin/staff')
+      .set('Cookie', cookie)
+      .expect(403);
 
     for (const code of ['SYS', 'TCH', 'NET']) {
       await db.role.upsert({
@@ -169,6 +173,41 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
         }),
       ).toBe(1);
       await createStaff().send(input).expect(409);
+
+      // T16.100: SYS lists accounts with current status and roles only.
+      const listStaff = () =>
+        request(app.getHttpServer())
+          .get('/api/admin/staff')
+          .set('Cookie', cookie);
+      const entry = async () =>
+        ((await listStaff().expect(200)).body as { id: string }[]).find(
+          (staff) => staff.id === saved.id,
+        );
+      expect(await entry()).toEqual({
+        id: saved.id,
+        username: input.username,
+        fullName: input.fullName,
+        email: null,
+        accountStatus: 'ACTIVE',
+        roles: ['NET', 'TCH'],
+      });
+      await db.userRole.updateMany({
+        where: { userId: saved.id, role: { code: 'NET' } },
+        data: { revokedAt: new Date(), revokedBy: userId },
+      });
+      await db.user.update({
+        where: { id: saved.id },
+        data: { accountStatus: 'DISABLED' },
+      });
+      expect(await entry()).toMatchObject({
+        accountStatus: 'DISABLED',
+        roles: ['TCH'],
+      });
+      await db.user.update({
+        where: { id: saved.id },
+        data: { accountStatus: 'ACTIVE' },
+      });
+      await request(app.getHttpServer()).get('/api/admin/staff').expect(401);
       await login({
         username: input.username,
         password: input.password,

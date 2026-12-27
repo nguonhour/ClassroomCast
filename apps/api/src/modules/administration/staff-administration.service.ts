@@ -8,12 +8,37 @@ import { Prisma } from '@prisma/client';
 import type {
   CreateStaffRequest,
   CreatedStaffRecord,
+  StaffAccountRecord,
 } from '@classroomcast/shared';
 import { PrismaService } from '../../common/database/prisma.service';
 
 @Injectable()
 export class StaffAdministrationService {
   constructor(private readonly db: PrismaService) {}
+
+  /** Every staff account with its current roles. Students have no accounts. */
+  async list(): Promise<StaffAccountRecord[]> {
+    const users = await this.db.user.findMany({
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        email: true,
+        accountStatus: true,
+        roleAssignments: {
+          where: { revokedAt: null, role: { status: 'ACTIVE' } },
+          orderBy: { role: { code: 'asc' } },
+          select: { role: { select: { code: true } } },
+        },
+      },
+    });
+    return users.map(({ roleAssignments, accountStatus, ...user }) => ({
+      ...user,
+      accountStatus: accountStatus as StaffAccountRecord['accountStatus'],
+      roles: roleAssignments.map(({ role }) => role.code),
+    }));
+  }
 
   async create(
     actorUserId: string,

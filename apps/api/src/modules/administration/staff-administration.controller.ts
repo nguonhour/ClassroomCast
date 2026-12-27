@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Req,
 } from '@nestjs/common';
@@ -33,6 +34,12 @@ const createStaffSchema: Joi.ObjectSchema<CreateStaffRequest> =
 @Controller('admin/staff')
 export class StaffAdministrationController {
   constructor(private readonly staff: StaffAdministrationService) {}
+
+  @Get()
+  @RequireStaffRole('SYS')
+  list() {
+    return this.staff.list();
+  }
 
   @Post()
   @RequireStaffRole('SYS')
