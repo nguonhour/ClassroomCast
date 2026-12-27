@@ -169,3 +169,18 @@ Session status is derived from revocation and expiry state. Terminal session row
 ## 5. Review checklist
 
 For every endpoint agree input schema, response/error schema, caller permission, resource check, state transition, idempotency/concurrency rule, audit fields, failure path and test references. Use TC-AUTH, TC-ADM01–07 and source-specific TC IDs before freezing the contract.
+
+
+### Staff account creation (T16.99)
+
+`POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
+`username`, `fullName`, `password` (12–128 characters), and a nonempty
+`roles` array containing TCH, NET, or both. `email` is optional. Usernames are
+stored with their supplied case and follow the exact-match login contract.
+The endpoint returns 201 with account details and roles. Duplicate usernames
+or emails return 409. Credentials are absent from the response and audit event.
+
+Account, role assignments, and the CREATE_STAFF audit event are written together.
+The audit operation ID is the created account ID. NET membership does not grant
+network scope access. SYS provisioning remains subject to the privileged role
+assignment process in D14.

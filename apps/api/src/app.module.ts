@@ -12,6 +12,8 @@ import { RestrictionProfilesModule } from './modules/restriction-profiles/restri
 import { RosterModule } from './modules/roster/roster.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 
+import { StaffAdministrationModule } from './modules/administration/staff-administration.module';
+
 @Module({
   imports: [
     ConfigurationModule,
@@ -26,6 +28,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
     RestrictionProfilesModule,
     RosterModule,
     AttendanceModule,
+    StaffAdministrationModule,
   ],
 })
 export class AppModule {}

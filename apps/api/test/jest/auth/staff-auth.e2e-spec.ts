@@ -116,6 +116,87 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
     return { accessCookie, refreshCookie, sessionId: sid };
   }
 
+  it('T16.99: provisions staff through SYS, records assignments and hides credentials', async () => {
+    const input = {
+      username: `provisioned-${randomUUID()}`,
+      fullName: 'Provisioned Staff',
+      password: randomUUID(),
+      roles: ['TCH', 'NET'],
+    };
+    const cookie = (await loginForExpiryTest()).accessCookie;
+    const createStaff = () => post('/api/admin/staff').set('Cookie', cookie);
+    await createStaff().send(input).expect(403);
+
+    for (const code of ['SYS', 'TCH', 'NET']) {
+      await db.role.upsert({
+        where: { code },
+        update: {},
+        create: { code, name: code, status: 'ACTIVE' },
+      });
+    }
+    const sys = await db.role.findUniqueOrThrow({ where: { code: 'SYS' } });
+    const assignment = await db.userRole.create({
+      data: { userId, roleId: sys.id, assignedBy: userId },
+    });
+    try {
+      await createStaff()
+        .send({ ...input, roles: ['SYS'] })
+        .expect(400);
+      const created = await createStaff().send(input).expect(201);
+      expect(created.body).toMatchObject({
+        username: input.username,
+        accountStatus: 'ACTIVE',
+        roles: ['TCH', 'NET'],
+      });
+      expect(created.body).not.toHaveProperty('password');
+      expect(created.body).not.toHaveProperty('passwordHash');
+
+      const saved = await db.user.findUniqueOrThrow({
+        where: { username: input.username },
+        include: { roleAssignments: { include: { role: true } } },
+      });
+      expect(saved.roleAssignments).toHaveLength(2);
+      expect(
+        saved.roleAssignments.every((role) => role.assignedBy === userId),
+      ).toBe(true);
+      expect(
+        await db.auditEvent.count({
+          where: {
+            actorUserId: userId,
+            action: 'CREATE_STAFF',
+            operationId: saved.id,
+          },
+        }),
+      ).toBe(1);
+      await createStaff().send(input).expect(409);
+      await login({
+        username: input.username,
+        password: input.password,
+      }).expect(200);
+    } finally {
+      const saved = await db.user.findUnique({
+        where: { username: input.username },
+      });
+      if (saved) {
+        const createdUserId = saved.id;
+        await db.authSessionToken.deleteMany({
+          where: { authSession: { userId: createdUserId } },
+        });
+        await db.authSession.deleteMany({ where: { userId: createdUserId } });
+        await db.auditEvent.deleteMany({
+          where: { actorUserId: userId, operationId: createdUserId },
+        });
+        await db.userRole.deleteMany({ where: { userId: createdUserId } });
+        await db.user.delete({ where: { id: createdUserId } });
+      }
+      await db.userRole.delete({ where: { id: assignment.id } });
+      await db.authSessionToken.deleteMany({
+        where: { authSession: { userId } },
+      });
+      await db.authSession.deleteMany({ where: { userId } });
+    }
+  });
+
   it('validates request shape and rejects invalid credentials without a session', async () => {
     await login({ username, password: [] }).expect(400);
     const denied = async (body: object) => {

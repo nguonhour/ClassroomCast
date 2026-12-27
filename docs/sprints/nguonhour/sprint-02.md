@@ -60,7 +60,7 @@ Prerequisite from the roadmap — Auth and audit schema.
 
 | Task    | Deliverable                        | What you do                                                                                 | Size / priority | Status  | Evidence |
 | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.99  | Implement create staff API         | Let an authorized administrator create a staff account with the permitted role assignments. | S / Must        | Planned | —        |
+| T16.99  | Implement create staff API         | Let an authorized administrator create a staff account with the permitted role assignments. | S / Must        | Tested locally | The [staff authentication integration suite](../../../apps/api/test/jest/auth/staff-auth.e2e-spec.ts) verified SYS authorization, permitted role assignments, audit attribution, duplicate rejection, and login for the new account. Both authentication suites passed all 30 tests.        |
 | T16.100 | Implement list staff API           | Return staff accounts and their current status to an authorized administrator.              | M / Must        | Planned | —        |
 | T16.101 | Implement edit staff API           | Let an authorized administrator update permitted fields on an existing staff account.       | M / Must        | Planned | —        |
 | T16.102 | Implement disable staff API        | Disable a staff account so it can no longer use staff access.                               | M / Must        | Planned | —        |
