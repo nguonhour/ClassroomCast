@@ -281,7 +281,9 @@ export class BroadcastService {
       );
     }
 
-    if (!ACTIVE_CLASSROOM_STATES.includes(classroom.classroomState)) {
+    const allowedStates =
+      params.action === 'RESUME_BROADCAST' ? ['OPEN'] : ACTIVE_CLASSROOM_STATES;
+    if (!allowedStates.includes(classroom.classroomState)) {
       throw new ConflictException(
         'Classroom session is not open for broadcast control',
       );
@@ -367,7 +369,11 @@ export class BroadcastService {
       // classroom closure (ENDING) cannot race with start, pause, or resume.
       const [active] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM classroom_sessions
-        WHERE id = ${classroom.id}::uuid AND classroom_state IN ('CREATED', 'OPEN') FOR UPDATE`;
+        WHERE id = ${classroom.id}::uuid
+          AND teacher_id = ${params.teacher.userId}::uuid
+          AND classroom_state IN ('CREATED', 'OPEN')
+          AND (${action} <> 'RESUME_BROADCAST' OR classroom_state = 'OPEN')
+        FOR UPDATE`;
       if (!active)
         throw new ConflictException('Classroom is closed to broadcasting');
       const activeBroadcast = await tx.broadcastSession.findFirst({
