@@ -26,10 +26,10 @@ export interface BroadcastStateNotice {
 }
 
 export interface RealtimeEvents {
+  'broadcast:state': (notice: BroadcastStateNotice) => void;
   'admission:requested': (notice: AdmissionNotice) => void;
   'admission:approved': (notice: AdmissionNotice) => void;
   'admission:rejected': (notice: AdmissionNotice) => void;
-  'broadcast:state': (notice: BroadcastStateNotice) => void;
   'participant:joined': (notice: AdmissionNotice) => void;
   'participant:disconnected': (notice: AdmissionNotice) => void;
   'participant:removed': (notice: AdmissionNotice) => void;

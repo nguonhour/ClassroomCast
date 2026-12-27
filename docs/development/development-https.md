@@ -9,7 +9,7 @@ Use this guide to open ClassroomCast on a phone or another laptop.
 | Work on this computer only                | `pnpm dev`     | `http://localhost:5173` | [Quickstart](../../README.md) only             |
 | Test from a phone or another computer too | `pnpm dev:lan` | The address it prints   | [One-time setup](#3-set-up-this-computer-once) |
 
-`pnpm dev:lan` finds this computer's current LAN address and uses it for that run only. It does not edit `.env` files, so nothing needs undoing when you change networks or go back to `pnpm dev`. It uses a portless URL, such as `https://192.168.0.35/join`.
+`pnpm dev:lan` detects this computer's LAN address, starts AdGuard and reconciles `classroomcast.test` to that address, then serves `https://classroomcast.test`. It does not edit `.env` files. Clients must use that AdGuard instance as their DNS resolver and trust the mkcert CA. For the previous IP-based workflow use `pnpm dev:lan --ip-mode`.
 
 HTTPS is needed because the staff and student cookies are always `Secure`, and browsers offer screen capture only in a secure context. Browsers make an exception for `localhost`, but not for a LAN address.
 
@@ -91,16 +91,16 @@ sequenceDiagram
 
 - **Use the printed HTTPS address.** Nginx handles HTTPS on port 443 on every platform. Production proxy decisions are recorded in [D31](../project-management/decision-log.md#11-reverse-proxy).
 - **One origin for web, API and signaling.** Vite proxies `/api/` and `/livekit/` over loopback, including WebSocket upgrades. WebRTC media still goes directly between the browsers and LiveKit.
-- **One command instead of edited files.** The LAN address appears in several settings. [dev-lan.mjs](../../scripts/dev-lan.mjs) derives them all from one detected address and passes them as environment variables, which take priority over `.env` files.
+- **One command instead of edited files.** The detected IP is used for AdGuard and media; the hostname is used for browser origins and signaling. [dev-lan.mjs](../../scripts/dev-lan.mjs) passes these values at runtime, which takes priority over `.env` files.
 - **No HTTP fallback.** Use the printed HTTPS URL on port 443.
 - **Signaling through Vite, media direct.** Signaling is a WebSocket, which Vite can proxy. Media is WebRTC traffic sent to the address in `LIVEKIT_NODE_IP`. A working signaling connection therefore does not prove that media works.
 
 ### Two LiveKit URLs
 
-| Variable             | Used by                                            | Development HTTPS value  |
-| -------------------- | -------------------------------------------------- | ------------------------ |
-| `LIVEKIT_URL`        | The API's own room-service calls and health check  | `ws://localhost:7880`    |
-| `LIVEKIT_PUBLIC_URL` | Browsers; the API returns it with each media grant | `wss://<LAN_IP>/livekit` |
+| Variable             | Used by                                            | Development HTTPS value            |
+| -------------------- | -------------------------------------------------- | ---------------------------------- |
+| `LIVEKIT_URL`        | The API's own room-service calls and health check  | `ws://localhost:7880`              |
+| `LIVEKIT_PUBLIC_URL` | Browsers; the API returns it with each media grant | `wss://classroomcast.test/livekit` |
 
 When `LIVEKIT_PUBLIC_URL` is unset, browsers receive `LIVEKIT_URL`, as before. Keeping them separate means the API does not have to call LiveKit through Vite or trust the development CA.
 
@@ -218,38 +218,29 @@ Remove it from personal devices when testing ends. On the server, `mkcert -unins
 
 ## 5. Run in LAN mode
 
-Stop `pnpm dev` if it is running, then:
+Stop `pnpm dev` if it is running. Complete AdGuard setup and set `ADGUARD_USERNAME` and `ADGUARD_PASSWORD` in the ignored server-only `apps/api/.env` (or the process environment). These must be the local AdGuard administrator credentials. Never put them in the web environment. Then run:
 
 ```sh
 pnpm dev:lan
 ```
 
-Open the printed address on every device, including this computer. Other addresses, such as `localhost`, cannot sign in while LAN mode is running.
+The command chooses an eligible local IPv4 address (or asks when several exist), starts AdGuard, reconciles its `classroomcast.test` rewrite, and verifies DNS over UDP and TCP. It creates a certificate for that hostname using the existing mkcert CA if needed, starts the development services, and checks HTTPS locally. The CA must already exist and be trusted on each browser device. The first run requires AdGuard initial setup; use its localhost-only setup UI as described in the [AdGuard guide](../../infrastructure/adguard/README.md).
 
-| Option           | Use it when                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `--renew-cert`   | The command says the certificate does not cover this address                               |
-| `--ip <address>` | Several networks are connected, such as Wi-Fi and Ethernet. Choose the one your phone uses |
+| Option           | Purpose                                                       |
+| ---------------- | ------------------------------------------------------------- |
+| `--ip <address>` | Choose an eligible local interface explicitly.                |
+| `--ip-mode`      | Keep the previous IP-based workflow without starting AdGuard. |
+| `--renew-cert`   | Generate a replacement certificate when needed in IP mode.    |
 
-The command:
+Press Ctrl+C to stop the applications and Nginx and return LiveKit to its `.env` address. PostgreSQL and Redis remain running. If this command started AdGuard, it stops it; a previously running AdGuard remains running. The DNS rewrite and persistent data remain in place; no volumes are removed.
 
-1. Finds the LAN address, ignoring Docker, virtual machines and VPNs. If it finds several, it stops and lists them.
-2. Checks Docker, the `.env` files, the ports and the certificate.
-3. Starts the database, Redis and LiveKit Docker services, and recreates LiveKit if its address changed.
-4. Starts Nginx on TCP 443, then starts Vite and the API with the values for this address.
-5. Waits until the web app, API and LiveKit signaling answer over HTTPS, then prints the address.
+### DNS on client devices
 
-Press Ctrl+C to stop. It stops Nginx when used and returns LiveKit to the address in `infrastructure/docker/.env`, so that `pnpm dev` works.
-
-```sh
-docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/docker-compose.yml up -d
-```
+On an authorized test router, an operator can advertise the laptop's current LAN IP as DNS via DHCP if the router supports it. Otherwise set that address as DNS on each test client. Neither approach is automatic in this project. Renew DHCP leases after a change; confirm IPv6 DNS does not route around AdGuard. VPNs, Android Private DNS and browser Secure DNS can bypass the local resolver. Cached positive or negative responses can delay updates. Do not change shared or campus networks without authorization. If AdGuard is unavailable, devices configured to rely on it may lose DNS resolution.
 
 ### When the laptop changes networks
 
-1. Press Ctrl+C, connect to the new network and run `pnpm dev:lan` again. This ends any live broadcast.
-2. The first time on a network, it asks you to add `--renew-cert`. The new certificate keeps the old addresses, so returning to an earlier network needs nothing.
-3. Open the new address on each device. Devices that already trust the CA do not need it again.
+Stop the command, connect to the new LAN and rerun it. The command rebinds AdGuard, updates the rewrite and configures the LiveKit media IP. Client devices must also learn AdGuard's new resolver IP through DHCP or manual configuration; updating the rewrite cannot update their DNS settings. Clear stale DNS caches where needed. A hostname certificate signed by the same trusted CA does not need replacement merely because the IP changed.
 
 Some public networks stop devices from reaching each other. No setting on this computer fixes that. Use a phone hotspot or your own router instead.
 
@@ -304,15 +295,14 @@ Automated tests cover `TRUST_PROXY`, the separate allowance for each forwarded a
 
 ### Check from the server
 
-Use `https://<LAN_IP>` as the origin on every platform.
+Use the hostname as the origin. Supply the IP directly to curl for this host-side check, so it does not depend on the laptop’s own DNS settings.
 
 ```sh
 CA="$(mkcert -CAROOT)/rootCA.pem"
-LAN_ORIGIN='<LAN_IP>'
-curl --cacert "$CA" "https://$LAN_ORIGIN/"
-curl --cacert "$CA" "https://$LAN_ORIGIN/join"
-curl --cacert "$CA" "https://$LAN_ORIGIN/api/health"
-curl --cacert "$CA" "https://$LAN_ORIGIN/livekit/"
+LAN_IP='<LAN_IP>'
+curl --cacert "$CA" --resolve "classroomcast.test:443:$LAN_IP" https://classroomcast.test/
+curl --cacert "$CA" --resolve "classroomcast.test:443:$LAN_IP" https://classroomcast.test/api/health
+curl --cacert "$CA" --resolve "classroomcast.test:443:$LAN_IP" https://classroomcast.test/livekit/
 ```
 
 | Address       | Expected response | Shows that                             |
@@ -397,4 +387,4 @@ Record the date, devices and browser versions, then update the results table.
 
 - Production host names, certificates, device trust and renewal: D10, pending.
 - The rest of the production stack: D19, pending.
-- Local DNS through AdGuard Home, and how the web app and API are packaged and served in production: future work.
+- Production DNS and how the web app and API are packaged and served: future work. The AdGuard rewrite is a development-only workflow.

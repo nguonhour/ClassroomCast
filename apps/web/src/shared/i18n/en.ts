@@ -854,9 +854,18 @@ export const en = {
       resumeButton: 'Resume',
       resumingButton: 'Resuming…',
       stopButton: 'Stop sharing',
+      stopDialogTitle: 'Stop sharing your screen?',
+      stopDialogBodyLive:
+        'Students will stop seeing your screen and will see the waiting screen instead. Your class stays open and no one is removed.',
+      stopDialogBodyPreview:
+        'Your local preview will close. You can start a new preview anytime.',
+      stopDialogCancel: 'Keep sharing',
+      stopDialogConfirm: 'Stop sharing',
+      stopDialogSubmitting: 'Stopping…',
       micMuteButton: 'Mute mic',
       micUnmuteButton: 'Unmute mic',
       micEnableButton: 'Turn on mic',
+      micEnablingButton: 'Starting mic…',
       micOnChip: 'Mic on',
       micMutedChip: 'Mic muted',
       captureFailed:
@@ -955,6 +964,7 @@ export const en = {
       ],
       compatNote:
         'Based on current browser behaviour; not yet tested on a classroom kit. Use Chrome or Edge on Windows for the most reliable sound.',
+      detectedBrowserPrefix: 'Detected:',
     },
   },
 } as const;
