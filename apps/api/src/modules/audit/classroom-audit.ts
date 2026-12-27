@@ -24,7 +24,16 @@ export async function auditClassroom(
   actorUserId: string,
   classroomSessionId: string,
   action: LifecycleAction,
-  operationId?: string,
+  ...args:
+    | [operationId?: string]
+    | [
+        details: {
+          rosterEntryId: string;
+          oldStatus: string;
+          newStatus: string;
+          reason: string;
+        },
+      ]
 ) {
   await tx.auditEvent.create({
     data: {
@@ -32,7 +41,8 @@ export async function auditClassroom(
       actorUserId,
       classroomSessionId,
       action,
-      operationId,
+      operationId: typeof args[0] === 'string' ? args[0] : undefined,
+      correctionDetails: typeof args[0] === 'object' ? args[0] : undefined,
       occurredAt: new Date(),
       outcome: 'CONFIRMED',
     },

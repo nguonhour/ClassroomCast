@@ -581,6 +581,37 @@ describe('/api/sessions/:id/attendance (HTTP and PostgreSQL, T16.25–T16.29, T1
       await undo();
       expect(await audits(room, 'CORRECT_ATTENDANCE')).toBe(1);
       expect(await audits(room, 'UNDO_ATTENDANCE_CORRECTION')).toBe(1);
+      const events = await db.auditEvent.findMany({
+        where: {
+          classroomSessionId: room.id,
+          action: { in: ['CORRECT_ATTENDANCE', 'UNDO_ATTENDANCE_CORRECTION'] },
+        },
+        select: { action: true, correctionDetails: true },
+      });
+      const details = {
+        rosterEntryId: room.entries['Kanha Prak'],
+        reason: REASON,
+      };
+      expect(events).toEqual(
+        expect.arrayContaining([
+          {
+            action: 'CORRECT_ATTENDANCE',
+            correctionDetails: {
+              ...details,
+              oldStatus: 'LATE',
+              newStatus: 'PRESENT',
+            },
+          },
+          {
+            action: 'UNDO_ATTENDANCE_CORRECTION',
+            correctionDetails: {
+              ...details,
+              oldStatus: 'PRESENT',
+              newStatus: 'LATE',
+            },
+          },
+        ]),
+      );
     });
 
     it('needs a new status, and a reason of at least 10 characters', async () => {

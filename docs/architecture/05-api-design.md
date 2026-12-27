@@ -132,7 +132,7 @@ A student counts once let in, using the time they first asked. Removing or block
 
 `POST /api/sessions/join` accepts an optional `studentReference`, in any letter case and with or without the dash. A malformed one is 400 INVALID_REFERENCE. Asking again without the field keeps the earlier reference; a blank one clears it.
 
-Audit events: MATCH_ATTENDANCE, FINALISE_ATTENDANCE, CORRECT_ATTENDANCE and UNDO_ATTENDANCE_CORRECTION, provisional under D27. An audit event has no field for the student or the reason. The current reason is on the attendance record; an undone or replaced one is not kept.
+Audit events: MATCH_ATTENDANCE, FINALISE_ATTENDANCE, CORRECT_ATTENDANCE and UNDO_ATTENDANCE_CORRECTION, provisional under D27. Each new correction event stores the roster entry ID, previous and new effective statuses, and the submitted reason. Undo records the return to the automatic status and preserves the reason for the correction being removed. Earlier events have no correction details.
 
 ## 3. Shared request and response semantics
 

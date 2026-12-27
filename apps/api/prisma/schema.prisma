@@ -602,6 +602,7 @@ model SystemSetting {
 // TODO(D24): append-only DB privileges and retention purge role are
 // deployment work, not part of this migration.
 model AuditEvent {
+  correctionDetails Json? @map("correction_details") @db.JsonB
   id                 String   @id @default(uuid()) @db.Uuid
   actorKind          String   @map("actor_kind") @db.Text
   actorUserId        String?  @map("actor_user_id") @db.Uuid
