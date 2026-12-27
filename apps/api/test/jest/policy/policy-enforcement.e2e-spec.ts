@@ -232,6 +232,46 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     });
   });
 
+  it('T16.76: requires an administrator role and a current grant on the target scope for policy writes', async () => {
+    const { scopeId, classroom } = await createScopeProfileAndClassroom();
+    const teacher = await createStaffAndLogin('TCH');
+    await db.userScopeGrant.create({
+      data: { userId: teacher.id, scopeId, grantedBy: netUserId },
+    });
+
+    const scopePath = `/api/scopes/${scopeId}`;
+    await http()
+      .get(`${scopePath}/status`)
+      .set('Cookie', teacher.cookie)
+      .expect(200);
+
+    for (const [route, body] of [
+      ['policy-operations', { classroomSessionId: classroom.id }],
+      ['restore', {}],
+      ['reconcile', { retry: true }],
+    ] as const) {
+      await http()
+        .post(`${scopePath}/${route}`)
+        .set('Origin', webOrigin)
+        .set('Cookie', teacher.cookie)
+        .send(body)
+        .expect(403)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ code: 'ACCESS_DENIED' });
+        });
+
+      const response = await http()
+        .post(`${scopePath}/${route}`)
+        .set('Origin', webOrigin)
+        .set('Cookie', ungrantedCookie)
+        .send(body)
+        .expect(403);
+      expect(response.body).toMatchObject({ code: 'SCOPE_ACCESS_DENIED' });
+    }
+
+    expect(await db.policyLease.count({ where: { scopeId } })).toBe(0);
+  });
+
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom();
 
