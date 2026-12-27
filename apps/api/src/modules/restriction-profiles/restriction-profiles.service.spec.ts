@@ -22,10 +22,11 @@ function makeConfig(values: Record<string, string | undefined> = {}) {
 function makeDbMock() {
   const tx = {
     $queryRaw: jest.fn(),
+    enforcementScope: { count: jest.fn().mockResolvedValue(1) },
     policyProfile: {
       create: jest.fn(),
       update: jest.fn(),
-      count: jest.fn(),
+      count: jest.fn().mockResolvedValue(1),
     },
     policyVersion: {
       create: jest.fn(),
@@ -39,7 +40,7 @@ function makeDbMock() {
   const db = {
     policyProfile: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
+      findFirst: jest.fn(),
     },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) =>
       Promise.resolve(fn(tx)),
@@ -83,6 +84,7 @@ describe('RestrictionProfilesService', () => {
     const created = await service.create({
       actorUserId: ACTOR_ID,
       input: {
+        scopeIds: [PROFILE_ID],
         name: '  Exam Mode  ',
         description: '  Block media and AI tools  ',
         blockedDomains: ['  YouTube.COM. ', 'chatgpt.com', 'youtube.com'],
@@ -150,6 +152,7 @@ describe('RestrictionProfilesService', () => {
       .create({
         actorUserId: ACTOR_ID,
         input: {
+          scopeIds: [PROFILE_ID],
           name: 'Broken Profile',
           blockedDomains: [
             'https://youtube.com/watch',
@@ -217,13 +220,37 @@ describe('RestrictionProfilesService', () => {
     );
 
     const rows = await service.listForStaff({
+      userId: ACTOR_ID,
       roles: ['TCH'],
       statusFilter: 'INACTIVE',
     });
 
     expect(db.policyProfile.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: 'ACTIVE', versions: { some: {} } },
+        where: {
+          OR: [
+            expect.objectContaining({
+              status: 'ACTIVE',
+              versions: {
+                some: {
+                  approvals: {
+                    some: {
+                      scopeId: undefined,
+                      assignment: {
+                        scope: {
+                          status: 'ACTIVE',
+                          grants: {
+                            some: { userId: ACTOR_ID, revokedAt: null },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            }),
+          ],
+        },
       }),
     );
     expect(rows).toHaveLength(1);
@@ -244,24 +271,56 @@ describe('RestrictionProfilesService', () => {
       makeConfig(),
     );
 
-    await service.listForStaff({ roles: ['SYS'] });
+    await service.listForStaff({ userId: ACTOR_ID, roles: ['SYS'] });
     expect(db.policyProfile.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: { versions: { some: {} } },
+        where: {
+          OR: [
+            {
+              scopes: {
+                some: {},
+                every: {
+                  scope: {
+                    status: 'ACTIVE',
+                    grants: { some: { userId: ACTOR_ID, revokedAt: null } },
+                  },
+                },
+              },
+            },
+          ],
+        },
       }),
     );
 
-    await service.listForStaff({ roles: ['NET'], statusFilter: 'INACTIVE' });
+    await service.listForStaff({
+      userId: ACTOR_ID,
+      roles: ['NET'],
+      statusFilter: 'INACTIVE',
+    });
     expect(db.policyProfile.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: { status: 'INACTIVE', versions: { some: {} } },
+        where: {
+          status: 'INACTIVE',
+          OR: [
+            {
+              scopes: {
+                some: {
+                  scope: {
+                    status: 'ACTIVE',
+                    grants: { some: { userId: ACTOR_ID, revokedAt: null } },
+                  },
+                },
+              },
+            },
+          ],
+        },
       }),
     );
   });
 
   it('hides archived profiles from teachers on getById while returning history to SYS/NET', async () => {
     const { db } = makeDbMock();
-    db.policyProfile.findUnique.mockResolvedValue({
+    db.policyProfile.findFirst.mockResolvedValueOnce(null).mockResolvedValue({
       id: PROFILE_ID,
       name: 'Old Exam Profile',
       description: 'Archived',
@@ -298,10 +357,14 @@ describe('RestrictionProfilesService', () => {
     );
 
     await expect(
-      service.getById({ id: PROFILE_ID, roles: ['TCH'] }),
+      service.getById({ id: PROFILE_ID, userId: ACTOR_ID, roles: ['TCH'] }),
     ).rejects.toBeInstanceOf(NotFoundException);
 
-    const detail = await service.getById({ id: PROFILE_ID, roles: ['SYS'] });
+    const detail = await service.getById({
+      id: PROFILE_ID,
+      userId: ACTOR_ID,
+      roles: ['SYS'],
+    });
     expect(detail.archived).toBe(true);
     expect(detail.versionNumber).toBe(2);
     expect(detail.versions.map((v) => v.versionNumber)).toEqual([2, 1]);

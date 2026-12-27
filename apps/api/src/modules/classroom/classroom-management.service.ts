@@ -113,7 +113,12 @@ export class ClassroomManagementService {
           }))
         )
           throw new BadRequestException('Select an active network scope');
-        await this.restrictionProfiles.checkProfile(tx, input.policyProfileId);
+        await this.restrictionProfiles.checkProfile(
+          tx,
+          input.policyProfileId,
+          input.scopeId,
+          teacherId,
+        );
         const issued = await this.codes.issueUnused(tx, new Date());
         const row = await tx.classroomSession.create({
           data: {
@@ -177,7 +182,12 @@ export class ClassroomManagementService {
           throw new ConflictException(
             'The profile can only change before start',
           );
-        await this.restrictionProfiles.checkProfile(tx, patch.policyProfileId);
+        await this.restrictionProfiles.checkProfile(
+          tx,
+          patch.policyProfileId,
+          row.scopeId,
+          teacherId,
+        );
       }
       if (
         patch.capacity !== undefined &&
@@ -206,9 +216,14 @@ export class ClassroomManagementService {
     id: string,
   ) {
     const [row] = await tx.$queryRaw<
-      { state: string; profile: string | null; opened: Date | null }[]
+      {
+        state: string;
+        profile: string | null;
+        opened: Date | null;
+        scopeId: string;
+      }[]
     >`
-      SELECT classroom_state AS state, policy_profile_id AS profile, opened_at AS opened
+      SELECT classroom_state AS state, policy_profile_id AS profile, opened_at AS opened, scope_id AS "scopeId"
       FROM classroom_sessions WHERE id = ${id}::uuid AND teacher_id = ${teacherId}::uuid FOR UPDATE`;
     if (!row) throw new NotFoundException('Classroom not found');
     return row;

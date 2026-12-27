@@ -45,6 +45,7 @@ export interface PolicyProfileDetailResponse extends PolicyProfileRecord {
 }
 
 export interface CreatePolicyProfileRequest {
+  scopeIds: string[];
   name: string;
   description?: string | null;
   defaultMode?: PolicyDefaultMode;
