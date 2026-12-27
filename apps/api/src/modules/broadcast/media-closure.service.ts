@@ -16,6 +16,7 @@ import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
 import { RealtimeServer } from '../realtime/realtime.server';
+import { recordAudit } from '../audit/audit.service';
 
 const CLOSE_ACTION = 'CLOSE_CLASSROOM_MEDIA';
 const MAX_OPERATION_ID_LENGTH = 128;
@@ -328,16 +329,14 @@ export class MediaClosureService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: CLOSE_ACTION,
-          outcome: resultState,
-          classroomSessionId: classroom.id,
-          operationId,
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: CLOSE_ACTION,
+        outcome: resultState,
+        classroomSessionId: classroom.id,
+        operationId,
+        occurredAt: now,
       });
 
       return {

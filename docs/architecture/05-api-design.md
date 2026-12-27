@@ -169,3 +169,46 @@ Session status is derived from revocation and expiry state. Terminal session row
 ## 5. Review checklist
 
 For every endpoint agree input schema, response/error schema, caller permission, resource check, state transition, idempotency/concurrency rule, audit fields, failure path and test references. Use TC-AUTH, TC-ADM01–07 and source-specific TC IDs before freezing the contract.
+
+
+### Staff account list (T16.100)
+
+`GET /api/admin/staff` requires an active SYS account. It returns every staff account, ordered by full name, with `id`, `username`, `fullName`, `email`, `accountStatus` (`ACTIVE` or `DISABLED`) and `roles`. `username` and `email` can be `null`. `roles` holds unrevoked assignments of active roles. Credentials are never returned. The list is not paginated, and it does not yet include network scopes or the last sign-in time.
+
+### Staff account editing (T16.101)
+
+`PATCH /api/admin/staff/:id` requires an active SYS account and trusted Origin. It accepts `fullName`, `email`, or both; a `null` email removes it. Username, password, roles and status cannot be edited here, and any other field is 400 INVALID_REQUEST. It returns 200 with the account as the list shows it, 404 STAFF_NOT_FOUND for an unknown ID and 409 STAFF_IDENTITY_EXISTS for an email already in use. A change writes an EDIT_STAFF audit event with the account ID as its operation ID; it does not record the old or new values. A request that changes nothing writes no event.
+
+### Disabling a staff account (T16.102)
+
+`POST /api/admin/staff/:id/disable` requires an active SYS account and trusted Origin, with no body. It sets the account to DISABLED, revokes all its sessions and refresh tokens, closes its live connections and returns 200 with the account. Disabling your own account is 409 CANNOT_DISABLE_SELF; an unknown ID is 404 STAFF_NOT_FOUND. Repeating it changes nothing and writes no second DISABLE_STAFF audit event. There is no endpoint to enable an account again. Disabling does not end the person's classes or stop a share already running, and only the owner can end a class.
+
+### Staff role assignment (T16.103)
+
+`PUT /api/admin/staff/:id/roles` requires an active SYS account and trusted Origin. The body is `{ roles }`: the TCH and NET roles the account should hold, which may be empty. SYS is never granted or removed here, so SYS cannot be lost or gained through this API (D14 pending). Removed roles are revoked and kept as history; added roles are new assignments. It returns 200 with the account, 400 INVALID_REQUEST for any other role, 404 STAFF_NOT_FOUND and 409 STAFF_ROLE_UNAVAILABLE for an inactive role. A change writes one CHANGE_STAFF_ROLES audit event, and `user_roles` records which roles changed, by whom and when. NET membership does not grant network scope access.
+
+### Audit writing (T16.105)
+
+All audit events are written by `recordAudit` in `apps/api/src/modules/audit/audit.service.ts`, inside the transaction that makes the change. Action and outcome names are typed there and remain provisional (D27). A record holds the actor, action, outcome, time and the related classroom, scope or operation; only attendance corrections carry extra details. Sign-in, sign-out and session revocation go to the security log, not to audit events. Retention is undecided (D13).
+
+### Audit list (T16.106)
+
+`GET /api/audit-logs` returns audit records newest first. SYS sees every record; TCH sees records of their own classes; NET sees records of scopes with an unrevoked grant to them. Several roles combine. `correctionDetails` is returned only to the teacher of that class. `limit` is 1 to 100 (default 50) and `cursor` takes the previous response's `nextCursor`, which is `null` on the last page. There is no search, filter or export yet. It returns 401 when signed out, 403 without SYS, TCH or NET, and 400 for any other query parameter.
+
+### Application settings (T16.107)
+
+`GET /api/settings` and `PATCH /api/settings` require an active SYS account; PATCH also needs a trusted Origin. The settings are `defaultCapacity` (1–150), `defaultAdmissionMode` (`AUTO` or `MANUAL`) and `askStudentReference` (D33). PATCH takes one or more of them and returns 200 with all three, `updatedAt` and `updatedBy`. Any other field or value is 400 INVALID_REQUEST. A change writes an UPDATE_SETTINGS audit event without the values; an unchanged request writes none. Class creation and the join form do not use these defaults yet.
+
+### Staff account creation (T16.99)
+
+`POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
+`username`, `fullName`, `password` (12–128 characters), and a nonempty
+`roles` array containing TCH, NET, or both. `email` is optional. Usernames are
+stored with their supplied case and follow the exact-match login contract.
+The endpoint returns 201 with account details and roles. Duplicate usernames
+or emails return 409. Credentials are absent from the response and audit event.
+
+Account, role assignments, and the CREATE_STAFF audit event are written together.
+The audit operation ID is the created account ID. NET membership does not grant
+network scope access. SYS provisioning remains subject to the privileged role
+assignment process in D14.

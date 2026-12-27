@@ -12,6 +12,12 @@ import { RestrictionProfilesModule } from './modules/restriction-profiles/restri
 import { RosterModule } from './modules/roster/roster.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 
+import { StaffAdministrationModule } from './modules/administration/staff-administration.module';
+
+import { AuditLogModule } from './modules/audit/audit-log.module';
+
+import { SettingsModule } from './modules/settings/settings.module';
+
 @Module({
   imports: [
     ConfigurationModule,
@@ -26,6 +32,9 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
     RestrictionProfilesModule,
     RosterModule,
     AttendanceModule,
+    StaffAdministrationModule,
+    AuditLogModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

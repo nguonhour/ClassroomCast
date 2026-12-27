@@ -276,7 +276,7 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 
 **Fields:** `id` (always 1), `defaultCapacity` (1–150, starts at 60), `defaultAdmissionMode` (`AUTO` or `MANUAL`, starts at `MANUAL`), `askStudentReference` (starts off), `updatedBy` (optional), `createdAt`, `updatedAt`.
 
-**Business rules:** There is always exactly one row, made by the migration. A change applies to classes created afterwards; existing classes keep their own values. Nothing reads or writes it yet (T16.107).
+**Business rules:** There is always exactly one row, made by the migration. A change applies to classes created afterwards; existing classes keep their own values. The settings API reads and writes it (T16.107); class creation does not use it yet.
 
 ### `BroadcastSession`
 

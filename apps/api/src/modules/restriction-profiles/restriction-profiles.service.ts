@@ -23,6 +23,7 @@ import {
   extractProtectedHosts,
   validatePolicyRules,
 } from './policy-rule-validator';
+import { recordAudit } from '../audit/audit.service';
 
 const MAX_NAME_LENGTH = 200;
 
@@ -404,14 +405,12 @@ export class RestrictionProfilesService {
       });
 
       // TODO(D27): policy profile audit action names are candidate values.
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.actorUserId,
-          action: 'CREATE_POLICY_PROFILE',
-          outcome: 'CONFIRMED',
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.actorUserId,
+        action: 'CREATE_POLICY_PROFILE',
+        outcome: 'CONFIRMED',
+        occurredAt: now,
       });
 
       return toProfileRecord({
@@ -536,14 +535,12 @@ export class RestrictionProfilesService {
       });
 
       // TODO(D27): policy profile audit action names are candidate values.
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.actorUserId,
-          action: 'UPDATE_POLICY_PROFILE',
-          outcome: 'CONFIRMED',
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.actorUserId,
+        action: 'UPDATE_POLICY_PROFILE',
+        outcome: 'CONFIRMED',
+        occurredAt: now,
       });
 
       return toProfileRecord({
@@ -614,14 +611,12 @@ export class RestrictionProfilesService {
       }
 
       // TODO(D27): policy profile audit action names are candidate values.
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.actorUserId,
-          action: 'ARCHIVE_POLICY_PROFILE',
-          outcome: 'CONFIRMED',
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.actorUserId,
+        action: 'ARCHIVE_POLICY_PROFILE',
+        outcome: 'CONFIRMED',
+        occurredAt: now,
       });
 
       return toProfileRecord(archivedProfile);
