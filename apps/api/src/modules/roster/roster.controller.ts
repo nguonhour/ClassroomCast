@@ -161,7 +161,7 @@ const IMPORT_SCHEMA = {
 
 const CONFLICT = {
   description:
-    '`DUPLICATE_REFERENCE`: another student on the list has this reference. `NAME_NEEDS_REFERENCE`: the name is already on the list.',
+    '`DUPLICATE_REFERENCE`: another student on the list has this reference. `NAME_NEEDS_REFERENCE`: the name is already on the list. `ATTENDANCE_FINALISED`: the list is locked.',
 };
 
 /**

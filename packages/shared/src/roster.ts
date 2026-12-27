@@ -93,4 +93,6 @@ export type RosterErrorCode =
   /** `409`: another student on the list has this reference. */
   | 'DUPLICATE_REFERENCE'
   /** `409`: this name is on the list; add a reference to tell them apart. */
-  | 'NAME_NEEDS_REFERENCE';
+  | 'NAME_NEEDS_REFERENCE'
+  /** `409`: the list is locked once attendance is finalised. */
+  | 'ATTENDANCE_FINALISED';

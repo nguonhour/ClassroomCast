@@ -70,6 +70,16 @@ $ pnpm --filter @classroomcast/api demo:participants
 
 The script creates a throwaway teacher with a random password, two test network scopes and their grants, and deletes them and the classes it created when it finishes. Pass `-- --keep` to leave the data in place. It refuses to run when `NODE_ENV=production`.
 
+## Attendance demo
+
+Takes a sample CSV roster and four sample guests through T16.25–T16.29: matching by reference and by name, the teacher's own match, Present, Late and Absent, finalising, and a correction. Run it the same way:
+
+```bash
+$ pnpm --filter @classroomcast/api demo:attendance
+```
+
+It moves the class start and the guests' request times in the database, so nobody waits 15 minutes for a late student. Everything else goes through the API. Clean-up, `-- --keep` and the production check work as above.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

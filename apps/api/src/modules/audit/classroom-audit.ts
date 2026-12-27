@@ -12,7 +12,11 @@ type LifecycleAction =
   | 'ADD_ROSTER_ENTRY'
   | 'EDIT_ROSTER_ENTRY'
   | 'REMOVE_ROSTER_ENTRY'
-  | 'IMPORT_ROSTER';
+  | 'IMPORT_ROSTER'
+  | 'MATCH_ATTENDANCE'
+  | 'FINALISE_ATTENDANCE'
+  | 'CORRECT_ATTENDANCE'
+  | 'UNDO_ATTENDANCE_CORRECTION';
 
 // Use the caller's transaction so a failed write cannot leave an unaudited change.
 export async function auditClassroom(

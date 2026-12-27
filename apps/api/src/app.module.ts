@@ -10,6 +10,7 @@ import { ParticipantsModule } from './modules/participants/participants.module';
 import { PolicyEnforcementModule } from './modules/policy-enforcement/policy-enforcement.module';
 import { RestrictionProfilesModule } from './modules/restriction-profiles/restriction-profiles.module';
 import { RosterModule } from './modules/roster/roster.module';
+import { AttendanceModule } from './modules/attendance/attendance.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { RosterModule } from './modules/roster/roster.module';
     PolicyEnforcementModule,
     RestrictionProfilesModule,
     RosterModule,
+    AttendanceModule,
   ],
 })
 export class AppModule {}

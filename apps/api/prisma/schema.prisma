@@ -384,12 +384,12 @@ model ExpectedRosterEntry {
 // T16.19 (D32, approved 2026-12-26 from CR-01 item 2). The attendance result
 // of one roster entry: at most one row per entry, so a repeated join or
 // finalisation cannot give a student two results. The automatic result and
-// the teacher's correction are kept side by side. Nothing writes here yet;
-// matching and classification are T16.25-T16.29.
+// the teacher's correction are kept side by side. An entry with no row is
+// Pending.
 //
-// TODO(T16.25): one participant must not count for two active roster
-// entries. The database cannot see removedAt from here, so check it under
-// the classroom row lock when matching.
+// One participant must not count for two active roster entries. The database
+// cannot see removedAt from here, so syncAttendance (T16.25) keeps this rule
+// under the classroom row lock.
 model AttendanceRecord {
   id                 String    @id @default(uuid()) @db.Uuid
   classroomSessionId String    @map("classroom_session_id") @db.Uuid

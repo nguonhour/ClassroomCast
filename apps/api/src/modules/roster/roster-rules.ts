@@ -21,6 +21,19 @@ const REFERENCE_HEADERS = [
 type RosterStudent = { name: string; studentReference: string | null };
 export type CsvRow = RosterStudent & { line: number };
 
+/**
+ * A reference as a student types it when joining (UI12): any letter case, and
+ * the dash may be missing. `undefined` stays `undefined`; blank is `null`.
+ * Check the result against `STUDENT_REFERENCE`.
+ */
+export function typedReference(
+  text: string | null | undefined,
+): string | null | undefined {
+  if (text == null) return text;
+  const reference = text.trim().toUpperCase();
+  return reference.replace(/^([A-Z]+)(\d+)$/, '$1-$2') || null;
+}
+
 /** Two names are the same when only letter case or spacing differs. */
 export const nameKey = (name: string) =>
   name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();

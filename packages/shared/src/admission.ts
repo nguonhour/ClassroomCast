@@ -115,6 +115,12 @@ export interface JoinRequest {
   code: string;
   displayName: string;
   /**
+   * What the student typed as their student number, such as `WPA-008`; any
+   * letter case, and the dash may be missing. Only used to match the expected
+   * roster (D32). Leave it out to keep the one sent before; blank clears it.
+   */
+  studentReference?: string | null;
+  /**
    * A UUID the browser makes before its first submit (`crypto.randomUUID()`)
    * and sends again, unchanged, on every retry until it gets an answer. A
    * retry whose first response and cookie were lost then returns the same
@@ -146,13 +152,15 @@ export type JoinResponse =
     };
 
 /**
- * `code` of a join error body: `400 INVALID_REQUEST` or `INVALID_NAME`,
- * `404 CODE_NOT_FOUND`; the rest are `409`.
+ * `code` of a join error body: `400 INVALID_REQUEST`, `INVALID_NAME` or
+ * `INVALID_REFERENCE`, `404 CODE_NOT_FOUND`; the rest are `409`.
  */
 export type JoinErrorCode =
   | 'INVALID_REQUEST'
   /** Blank, under 2 characters or over 200 after trimming. */
   | 'INVALID_NAME'
+  /** Not 2–4 letters and 3 digits, such as `WPA-008`. */
+  | 'INVALID_REFERENCE'
   | 'CODE_NOT_FOUND'
   | 'CODE_EXPIRED'
   | 'CLASS_ENDED'

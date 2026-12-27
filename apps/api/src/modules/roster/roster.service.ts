@@ -16,6 +16,7 @@ import type {
 } from '@classroomcast/shared';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
+import { syncAttendance } from '../attendance/attendance-sync';
 import { auditClassroom } from '../audit/classroom-audit';
 import { checkRosterRows, readRosterCsv, rosterConflict } from './roster-rules';
 
@@ -76,9 +77,8 @@ const activeEntries = (
  * The owning teacher keeps the list of students expected in a class
  * (T16.20–T16.24). The staff role is checked by the controller guard first.
  *
- * The list can change in any class state: attendance is finalised after the
- * class has ended (UI09).
- * TODO(T16.28): decide whether it still can once attendance is finalised.
+ * The list can change in any class state until attendance is finalised, which
+ * locks it (T16.28). Every change updates the attendance of the class.
  */
 @Injectable()
 export class RosterService {
@@ -113,12 +113,7 @@ export class RosterService {
         },
         select: ENTRY,
       });
-      await auditClassroom(
-        tx,
-        teacherId,
-        classroomSessionId,
-        'ADD_ROSTER_ENTRY',
-      );
+      await this.recordChange(tx, params, 'ADD_ROSTER_ENTRY');
       return toEntry(row);
     });
   }
@@ -129,7 +124,7 @@ export class RosterService {
       input: EditRosterEntryRequest;
     },
   ): Promise<RosterEntry> {
-    const { teacherId, classroomSessionId, rosterEntryId, input } = params;
+    const { rosterEntryId, input } = params;
     return this.withRoster(params, async (tx, roster) => {
       const current = roster.find((entry) => entry.id === rosterEntryId);
       if (!current) throw new NotFoundException(rosterError('NOT_FOUND'));
@@ -155,19 +150,14 @@ export class RosterService {
         data: student,
         select: ENTRY,
       });
-      await auditClassroom(
-        tx,
-        teacherId,
-        classroomSessionId,
-        'EDIT_ROSTER_ENTRY',
-      );
+      await this.recordChange(tx, params, 'EDIT_ROSTER_ENTRY');
       return toEntry(row);
     });
   }
 
   /** Takes a student off the list. The row and its attendance stay (D32). */
   remove(params: RosterClass & { rosterEntryId: string }): Promise<void> {
-    const { teacherId, classroomSessionId, rosterEntryId } = params;
+    const { teacherId, rosterEntryId } = params;
     return this.withRoster(params, async (tx, roster) => {
       if (!roster.some((entry) => entry.id === rosterEntryId)) {
         throw new NotFoundException(rosterError('NOT_FOUND'));
@@ -176,12 +166,7 @@ export class RosterService {
         where: { id: rosterEntryId },
         data: { removedAt: new Date(), removedBy: teacherId },
       });
-      await auditClassroom(
-        tx,
-        teacherId,
-        classroomSessionId,
-        'REMOVE_ROSTER_ENTRY',
-      );
+      await this.recordChange(tx, params, 'REMOVE_ROSTER_ENTRY');
     });
   }
 
@@ -241,9 +226,19 @@ export class RosterService {
           createdBy: teacherId,
         })),
       });
-      await auditClassroom(tx, teacherId, classroomSessionId, 'IMPORT_ROSTER');
+      await this.recordChange(tx, params, 'IMPORT_ROSTER');
       return result;
     });
+  }
+
+  /** Records a change to the list and updates attendance to match it. */
+  private async recordChange(
+    tx: Prisma.TransactionClient,
+    { teacherId, classroomSessionId }: RosterClass,
+    action: Parameters<typeof auditClassroom>[3],
+  ) {
+    await syncAttendance(tx, classroomSessionId);
+    await auditClassroom(tx, teacherId, classroomSessionId, action);
   }
 
   /**
@@ -256,10 +251,15 @@ export class RosterService {
     work: (tx: Prisma.TransactionClient, roster: EntryRow[]) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
-      const [classroom] = await tx.$queryRaw<{ teacher_id: string }[]>`
-        SELECT teacher_id FROM classroom_sessions
+      const [classroom] = await tx.$queryRaw<
+        { teacher_id: string; attendance_finalised_at: Date | null }[]
+      >`
+        SELECT teacher_id, attendance_finalised_at FROM classroom_sessions
         WHERE id = ${classroomSessionId}::uuid FOR UPDATE`;
       checkOwner(classroom?.teacher_id, teacherId);
+      if (classroom.attendance_finalised_at) {
+        throw new ConflictException(rosterError('ATTENDANCE_FINALISED'));
+      }
       return work(tx, await activeEntries(tx, classroomSessionId));
     });
   }

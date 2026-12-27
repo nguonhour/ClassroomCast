@@ -28,6 +28,7 @@ export type JoinClassroomResult =
 const JOIN_ERROR_CODES: ReadonlySet<string> = new Set<JoinErrorCode>([
   'INVALID_REQUEST',
   'INVALID_NAME',
+  'INVALID_REFERENCE',
   'CODE_NOT_FOUND',
   'CODE_EXPIRED',
   'CLASS_ENDED',

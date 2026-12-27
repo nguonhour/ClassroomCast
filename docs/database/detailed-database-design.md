@@ -268,7 +268,7 @@ This table is the authoritative MVP field inventory. “Required” and “optio
 
 **Relationships:** A classroom has zero or many roster entries. An entry has zero or one attendance record. A record may point to one participant of the same classroom.
 
-**Business rules:** A student reference is unique among the active entries of one class. A repeated name needs a reference. Taking a student off the list sets `removedAt` and keeps the entry and its record. The automatic and corrected results are kept side by side. `ClassroomSession.attendanceFinalisedAt` and `attendanceFinalisedBy` record finalisation. One participant must not count for two active entries; the application checks this when matching (T16.25).
+**Business rules:** A student reference is unique among the active entries of one class. A repeated name needs a reference. Taking a student off the list sets `removedAt` and keeps the entry and its record. The automatic and corrected results are kept side by side. `ClassroomSession.attendanceFinalisedAt` and `attendanceFinalisedBy` record finalisation, which locks the roster. One participant must not count for two active entries; the application checks this under the classroom row lock when matching. An entry with no record is Pending.
 
 ### `BroadcastSession`
 
