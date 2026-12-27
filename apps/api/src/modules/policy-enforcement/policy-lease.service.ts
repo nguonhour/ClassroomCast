@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
@@ -52,8 +53,41 @@ export interface AcquireLeaseInput {
 }
 
 @Injectable()
-export class PolicyLeaseService {
+export class PolicyLeaseService implements OnApplicationBootstrap {
   constructor(private readonly db: PrismaService) {}
+
+  // The portable deployment runs one API process against this database.
+  // At bootstrap there are no in-flight requests from this process.
+  async onApplicationBootstrap(): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const interrupted = await tx.policyLease.findMany({
+        where: {
+          leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+          OR: [
+            { leaseState: { in: ['APPLYING', 'RESTORING'] } },
+            { operations: { some: { resultState: 'PENDING' } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!interrupted.length) return;
+
+      const leaseIds = interrupted.map(({ id }) => id);
+      await tx.policyLease.updateMany({
+        where: { id: { in: leaseIds }, leaseState: { not: 'UNRESOLVED' } },
+        data: { leaseState: 'UNRESOLVED' },
+      });
+      await tx.policyOperation.updateMany({
+        where: { policyLeaseId: { in: leaseIds }, resultState: 'PENDING' },
+        data: {
+          resultState: 'UNRESOLVED',
+          verifiedState: 'UNRESOLVED',
+          verifiedAt: null,
+          completedAt: new Date(),
+        },
+      });
+    });
+  }
 
   /**
    * Serializes policy mutations on a scope with `SELECT ... FOR UPDATE` and

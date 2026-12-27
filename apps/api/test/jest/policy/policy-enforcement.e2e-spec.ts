@@ -15,6 +15,7 @@ import { AdGuardClient } from '../../../src/adapters/adguard/adguard.client';
 import { DNS_RESOLVER_EXECUTOR } from '../../../src/adapters/adguard/dns-verification.service';
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { PolicyLeaseService } from '../../../src/modules/policy-enforcement/policy-lease.service';
 import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 import { FakeAdGuardServer } from '../../fixtures/fake-adguard-server';
 
@@ -270,6 +271,62 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     }
 
     expect(await db.policyLease.count({ where: { scopeId } })).toBe(0);
+  });
+
+  it('T16.92: persists interrupted restoration after bootstrap and retains the expired lease', async () => {
+    const { scopeId, classroom, versionId } =
+      await createScopeProfileAndClassroom();
+    const baseline = { rules: ['||campus.test^'] };
+    const lease = await db.policyLease.create({
+      data: {
+        classroomSessionId: classroom.id,
+        scopeId,
+        policyVersionId: versionId,
+        leaseState: 'RESTORING',
+        expiresAt: new Date(Date.now() - 60_000),
+        originalConfiguration: baseline,
+        ownedChanges: {},
+        operations: {
+          create: {
+            operationId: randomUUID(),
+            action: 'RESTORE',
+            requestedState: 'RESTORE_BASELINE',
+            resultState: 'PENDING',
+          },
+        },
+      },
+    });
+    leaseIds.push(lease.id);
+
+    await new PolicyLeaseService(db).onApplicationBootstrap();
+    const recovered = await db.policyLease.findUniqueOrThrow({
+      where: { id: lease.id },
+      include: { operations: true },
+    });
+    expect(recovered).toMatchObject({
+      leaseState: 'UNRESOLVED',
+      originalConfiguration: baseline,
+      operations: [{ action: 'RESTORE', resultState: 'UNRESOLVED' }],
+    });
+
+    await new PolicyLeaseService(db).onApplicationBootstrap();
+    const status = await http()
+      .get(`/api/scopes/${scopeId}/status`)
+      .set('Cookie', netCookie)
+      .expect(200);
+    expect(status.body).toMatchObject({
+      uiStatus: 'UNRESOLVED',
+      statusFlags: { unresolved: true },
+    });
+    await http()
+      .post(`/api/scopes/${scopeId}/policy-operations`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ classroomSessionId: classroom.id })
+      .expect(409)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ code: 'SCOPE_LEASE_CONFLICT' });
+      });
   });
 
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
