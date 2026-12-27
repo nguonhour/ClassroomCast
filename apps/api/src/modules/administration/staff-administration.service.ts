@@ -13,6 +13,7 @@ import type {
   UpdateStaffRequest,
 } from '@classroomcast/shared';
 import { PrismaService } from '../../common/database/prisma.service';
+import { RealtimeServer } from '../realtime/realtime.server';
 
 const STAFF_ACCOUNT = {
   id: true,
@@ -51,7 +52,10 @@ function identityConflict(error: unknown) {
 
 @Injectable()
 export class StaffAdministrationService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly realtime: RealtimeServer,
+  ) {}
 
   /** Every staff account with its current roles. Students have no accounts. */
   async list(): Promise<StaffAccountRecord[]> {
@@ -101,6 +105,59 @@ export class StaffAdministrationService {
     } catch (error) {
       throw identityConflict(error);
     }
+  }
+
+  /** Disables an account and signs it out everywhere. */
+  async disable(
+    actorUserId: string,
+    staffId: string,
+  ): Promise<StaffAccountRecord> {
+    const account = await this.db.$transaction(async (tx) => {
+      // Lock both accounts, always in the same order, so two administrators
+      // cannot disable each other at once. Sign-in takes the same lock.
+      await tx.$queryRaw`
+        SELECT id FROM users
+        WHERE id IN (${actorUserId}::uuid, ${staffId}::uuid)
+        ORDER BY id FOR UPDATE`;
+      await this.requireSys(tx, actorUserId);
+      const current = await tx.user.findUnique({
+        where: { id: staffId },
+        select: STAFF_ACCOUNT,
+      });
+      if (!current) throw new NotFoundException({ code: 'STAFF_NOT_FOUND' });
+      if (current.id === actorUserId) {
+        throw new ConflictException({ code: 'CANNOT_DISABLE_SELF' });
+      }
+      if (current.accountStatus === 'DISABLED') return toStaffAccount(current);
+
+      const now = new Date();
+      const user = await tx.user.update({
+        where: { id: staffId },
+        data: { accountStatus: 'DISABLED' },
+        select: STAFF_ACCOUNT,
+      });
+      await tx.authSession.updateMany({
+        where: { userId: staffId, revokedAt: null },
+        data: { revokedAt: now, revocationReason: 'ACCOUNT_DISABLED' },
+      });
+      await tx.authSessionToken.updateMany({
+        where: { authSession: { userId: staffId }, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorKind: 'USER',
+          actorUserId,
+          action: 'DISABLE_STAFF',
+          outcome: 'CONFIRMED',
+          operationId: staffId,
+        },
+      });
+      return toStaffAccount(user);
+    });
+    // Close their open live connections now, not at the next timed check.
+    await this.realtime.refreshTeacherRooms(account.id);
+    return account;
   }
 
   async create(

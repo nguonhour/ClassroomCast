@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -93,5 +94,15 @@ export class StaffAdministrationController {
     }
 
     return this.staff.update(request.user.id, id, result.value);
+  }
+
+  @Post(':id/disable')
+  @HttpCode(200)
+  @RequireStaffRole('SYS')
+  disable(
+    @Req() request: StaffRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.staff.disable(request.user.id, id);
   }
 }

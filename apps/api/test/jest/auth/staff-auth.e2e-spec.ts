@@ -252,10 +252,47 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
         .set('Cookie', cookie)
         .send(change)
         .expect(403);
-      await login({
+      const signedIn = await login({
         username: input.username,
         password: input.password,
       }).expect(200);
+
+      // T16.102: disabling ends access at once and blocks new sign-ins.
+      const cookieFor = (name: string) =>
+        signedIn
+          .get('Set-Cookie')!
+          .find((value) => value.startsWith(`${name}=`))!
+          .split(';')[0];
+      const disable = (id: string) =>
+        post(`/api/admin/staff/${id}/disable`).set('Cookie', cookie);
+      await disable(userId).expect(409);
+      await disable(randomUUID()).expect(404);
+      expect((await disable(saved.id).expect(200)).body).toMatchObject({
+        id: saved.id,
+        accountStatus: 'DISABLED',
+      });
+      await disable(saved.id).expect(200);
+      await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Cookie', cookieFor('staff_access'))
+        .expect(401);
+      await post('/api/auth/refresh')
+        .set('Cookie', cookieFor('staff_refresh'))
+        .expect(401);
+      await login({
+        username: input.username,
+        password: input.password,
+      }).expect(401);
+      expect(
+        await db.authSession.count({
+          where: { userId: saved.id, revokedAt: null },
+        }),
+      ).toBe(0);
+      expect(
+        await db.auditEvent.count({
+          where: { action: 'DISABLE_STAFF', operationId: saved.id },
+        }),
+      ).toBe(1);
     } finally {
       const saved = await db.user.findUnique({
         where: { username: input.username },

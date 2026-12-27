@@ -179,6 +179,10 @@ For every endpoint agree input schema, response/error schema, caller permission,
 
 `PATCH /api/admin/staff/:id` requires an active SYS account and trusted Origin. It accepts `fullName`, `email`, or both; a `null` email removes it. Username, password, roles and status cannot be edited here, and any other field is 400 INVALID_REQUEST. It returns 200 with the account as the list shows it, 404 STAFF_NOT_FOUND for an unknown ID and 409 STAFF_IDENTITY_EXISTS for an email already in use. A change writes an EDIT_STAFF audit event with the account ID as its operation ID; it does not record the old or new values. A request that changes nothing writes no event.
 
+### Disabling a staff account (T16.102)
+
+`POST /api/admin/staff/:id/disable` requires an active SYS account and trusted Origin, with no body. It sets the account to DISABLED, revokes all its sessions and refresh tokens, closes its live connections and returns 200 with the account. Disabling your own account is 409 CANNOT_DISABLE_SELF; an unknown ID is 404 STAFF_NOT_FOUND. Repeating it changes nothing and writes no second DISABLE_STAFF audit event. There is no endpoint to enable an account again. Disabling does not end the person's classes or stop a share already running, and only the owner can end a class.
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
