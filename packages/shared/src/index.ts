@@ -75,3 +75,4 @@ export * from './attendance.js';
 
 export * from './staff-administration.js';
 export * from './audit.js';
+export * from './settings.js';

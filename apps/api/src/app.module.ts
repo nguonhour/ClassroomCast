@@ -16,6 +16,8 @@ import { StaffAdministrationModule } from './modules/administration/staff-admini
 
 import { AuditLogModule } from './modules/audit/audit-log.module';
 
+import { SettingsModule } from './modules/settings/settings.module';
+
 @Module({
   imports: [
     ConfigurationModule,
@@ -32,6 +34,7 @@ import { AuditLogModule } from './modules/audit/audit-log.module';
     AttendanceModule,
     StaffAdministrationModule,
     AuditLogModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

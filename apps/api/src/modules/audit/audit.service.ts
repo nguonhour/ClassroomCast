@@ -40,7 +40,9 @@ export type AuditAction =
   | 'CREATE_STAFF'
   | 'EDIT_STAFF'
   | 'DISABLE_STAFF'
-  | 'CHANGE_STAFF_ROLES';
+  | 'CHANGE_STAFF_ROLES'
+  // Application settings
+  | 'UPDATE_SETTINGS';
 
 export type AuditOutcome =
   'REQUESTED' | 'CONFIRMED' | 'DEGRADED' | 'FAILED' | 'UNRESOLVED';

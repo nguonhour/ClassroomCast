@@ -195,6 +195,10 @@ All audit events are written by `recordAudit` in `apps/api/src/modules/audit/aud
 
 `GET /api/audit-logs` returns audit records newest first. SYS sees every record; TCH sees records of their own classes; NET sees records of scopes with an unrevoked grant to them. Several roles combine. `correctionDetails` is returned only to the teacher of that class. `limit` is 1 to 100 (default 50) and `cursor` takes the previous response's `nextCursor`, which is `null` on the last page. There is no search, filter or export yet. It returns 401 when signed out, 403 without SYS, TCH or NET, and 400 for any other query parameter.
 
+### Application settings (T16.107)
+
+`GET /api/settings` and `PATCH /api/settings` require an active SYS account; PATCH also needs a trusted Origin. The settings are `defaultCapacity` (1–150), `defaultAdmissionMode` (`AUTO` or `MANUAL`) and `askStudentReference` (D33). PATCH takes one or more of them and returns 200 with all three, `updatedAt` and `updatedBy`. Any other field or value is 400 INVALID_REQUEST. A change writes an UPDATE_SETTINGS audit event without the values; an unchanged request writes none. Class creation and the join form do not use these defaults yet.
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
