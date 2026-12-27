@@ -57,7 +57,17 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
       data: {
         name: `e2e-lease-${randomUUID()}`,
         status: 'ACTIVE',
-        versions: { create: { versionNumber: 1, content: rules } },
+        versions: {
+          create: {
+            versionNumber: 1,
+            content: {
+              defaultMode: 'ALLOW_ALL',
+              blockedDomains: [],
+              allowedDomains: [],
+              ...rules,
+            },
+          },
+        },
       },
     });
     profileIds.push(profile.id);

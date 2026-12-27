@@ -144,8 +144,6 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
   });
 
   it('rejects invalid domains, conflicting rules, and protected local paths without persisting rows (T16.61, T16.62, T16.64, T16.71)', async () => {
-    const beforeCount = await db.policyProfile.count();
-
     const invalidCases: {
       name: string;
       blockedDomains: string[];
@@ -242,7 +240,12 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
       );
     }
 
-    expect(await db.policyProfile.count()).toBe(beforeCount);
+    // Only the names tried here: other test files add profiles meanwhile.
+    expect(
+      await db.policyProfile.count({
+        where: { name: { in: invalidCases.map((testCase) => testCase.name) } },
+      }),
+    ).toBe(0);
   });
 
   it('creates v1, edits to immutable v2 without mutating active PolicyLease v1, and archives while preserving history (T16.57–T16.60)', async () => {

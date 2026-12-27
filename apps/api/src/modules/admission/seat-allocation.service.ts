@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/database/prisma.service';
+import { syncAttendance } from '../attendance/attendance-sync';
 
 export type SeatAllocation =
   | { status: 'admitted'; admittedAt: Date }
@@ -30,6 +31,8 @@ export type SeatAllocation =
  * student" flow of the detailed database design: class state, pending
  * state, join code, block and capacity, under one lock (T13.44). Teacher
  * ownership is checked by the caller. A seat is not media access.
+ *
+ * Attendance is updated in the same transaction (T16.25–T16.27).
  */
 @Injectable()
 export class SeatAllocationService {
@@ -110,6 +113,7 @@ export class SeatAllocationService {
         where: { id: params.participantId },
         data: { admissionState: 'ADMITTED', admittedAt: now },
       });
+      await syncAttendance(tx, params.classroomSessionId);
       return { status: 'admitted', admittedAt: now };
     });
   }

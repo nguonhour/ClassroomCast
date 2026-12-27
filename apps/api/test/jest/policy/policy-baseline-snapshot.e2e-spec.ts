@@ -145,9 +145,9 @@ describe('T11.33: Policy baseline snapshot (database)', () => {
         profileId: profile.id,
         versionNumber: 1,
         content: {
-          defaultMode: 'ALLOW',
+          defaultMode: 'ALLOW_ALL',
           blockedDomains: ['example-distraction.test'],
-          exceptions: ['docs.local'],
+          allowedDomains: ['docs.local'],
         },
       },
     });
