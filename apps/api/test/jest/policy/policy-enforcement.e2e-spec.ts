@@ -15,6 +15,7 @@ import { AdGuardClient } from '../../../src/adapters/adguard/adguard.client';
 import { DNS_RESOLVER_EXECUTOR } from '../../../src/adapters/adguard/dns-verification.service';
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { PolicyLeaseService } from '../../../src/modules/policy-enforcement/policy-lease.service';
 import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 import { FakeAdGuardServer } from '../../fixtures/fake-adguard-server';
 
@@ -231,6 +232,194 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       reachable: false,
     });
   });
+
+  it('T16.76: requires an administrator role and a current grant on the target scope for policy writes', async () => {
+    const { scopeId, classroom } = await createScopeProfileAndClassroom();
+    const teacher = await createStaffAndLogin('TCH');
+    await db.userScopeGrant.create({
+      data: { userId: teacher.id, scopeId, grantedBy: netUserId },
+    });
+
+    const scopePath = `/api/scopes/${scopeId}`;
+    await http()
+      .get(`${scopePath}/status`)
+      .set('Cookie', teacher.cookie)
+      .expect(200);
+
+    for (const [route, body] of [
+      ['policy-operations', { classroomSessionId: classroom.id }],
+      ['restore', {}],
+      ['reconcile', { retry: true }],
+    ] as const) {
+      await http()
+        .post(`${scopePath}/${route}`)
+        .set('Origin', webOrigin)
+        .set('Cookie', teacher.cookie)
+        .send(body)
+        .expect(403)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ code: 'ACCESS_DENIED' });
+        });
+
+      const response = await http()
+        .post(`${scopePath}/${route}`)
+        .set('Origin', webOrigin)
+        .set('Cookie', ungrantedCookie)
+        .send(body)
+        .expect(403);
+      expect(response.body).toMatchObject({ code: 'SCOPE_ACCESS_DENIED' });
+    }
+
+    expect(await db.policyLease.count({ where: { scopeId } })).toBe(0);
+  });
+
+  it('T16.92: persists interrupted restoration after bootstrap and retains the expired lease', async () => {
+    const { scopeId, classroom, versionId } =
+      await createScopeProfileAndClassroom();
+    const baseline = { rules: ['||campus.test^'] };
+    const lease = await db.policyLease.create({
+      data: {
+        classroomSessionId: classroom.id,
+        scopeId,
+        policyVersionId: versionId,
+        leaseState: 'RESTORING',
+        expiresAt: new Date(Date.now() - 60_000),
+        originalConfiguration: baseline,
+        ownedChanges: {},
+        operations: {
+          create: {
+            operationId: randomUUID(),
+            action: 'RESTORE',
+            requestedState: 'RESTORE_BASELINE',
+            resultState: 'PENDING',
+          },
+        },
+      },
+    });
+    leaseIds.push(lease.id);
+
+    await new PolicyLeaseService(db).onApplicationBootstrap();
+    const recovered = await db.policyLease.findUniqueOrThrow({
+      where: { id: lease.id },
+      include: { operations: true },
+    });
+    expect(recovered).toMatchObject({
+      leaseState: 'UNRESOLVED',
+      originalConfiguration: baseline,
+      operations: [{ action: 'RESTORE', resultState: 'UNRESOLVED' }],
+    });
+
+    await new PolicyLeaseService(db).onApplicationBootstrap();
+    const status = await http()
+      .get(`/api/scopes/${scopeId}/status`)
+      .set('Cookie', netCookie)
+      .expect(200);
+    expect(status.body).toMatchObject({
+      uiStatus: 'UNRESOLVED',
+      statusFlags: { unresolved: true },
+    });
+    await http()
+      .post(`/api/scopes/${scopeId}/policy-operations`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ classroomSessionId: classroom.id })
+      .expect(409)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ code: 'SCOPE_LEASE_CONFLICT' });
+      });
+  });
+
+  it('T16.96: opens a restricted class only after the policy lease is verified', async () => {
+    const { scopeId, classroom } = await createScopeProfileAndClassroom();
+    const teacher = await createStaffAndLogin('TCH');
+    await db.userScopeGrant.create({
+      data: { userId: teacher.id, scopeId, grantedBy: netUserId },
+    });
+    await db.classroomSession.update({
+      where: { id: classroom.id },
+      data: {
+        teacherId: teacher.id,
+        classroomState: 'CREATED',
+        openedAt: null,
+      },
+    });
+
+    const start = () =>
+      http()
+        .post(`/api/sessions/${classroom.id}/start`)
+        .set('Origin', webOrigin)
+        .set('Cookie', teacher.cookie);
+    await start().expect(409);
+    const applied = await http()
+      .post(`/api/scopes/${scopeId}/policy-operations`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({
+        classroomSessionId: classroom.id,
+      })
+      .expect(200);
+    const { lease } = applied.body as PolicyOperationStatusResponse;
+    leaseIds.push(lease.id);
+    expect(lease.leaseState).toBe('VERIFIED');
+
+    await db.policyLease.update({
+      where: { id: lease.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await start().expect(409);
+    await db.policyLease.update({
+      where: { id: lease.id },
+      data: { expiresAt: new Date(Date.now() + 60_000) },
+    });
+    const opened = await start().expect(200);
+    expect(opened.body).toMatchObject({
+      classroomState: 'OPEN',
+      networkState: 'VERIFIED',
+    });
+  });
+
+  it.each([
+    { failures: 0, networkState: 'RESTORED', leaseState: 'RESTORED' },
+    { failures: 5, networkState: 'RESTORE_FAILED', leaseState: 'UNRESOLVED' },
+  ])(
+    'T16.97: closes media independently when network state is $networkState',
+    async ({ failures, networkState, leaseState }) => {
+      const { scopeId, classroom } = await createScopeProfileAndClassroom();
+      const teacher = await createStaffAndLogin('TCH');
+      await db.classroomSession.update({
+        where: { id: classroom.id },
+        data: { teacherId: teacher.id },
+      });
+      await db.userScopeGrant.create({
+        data: { userId: teacher.id, scopeId, grantedBy: netUserId },
+      });
+
+      const applied = await http()
+        .post(`/api/scopes/${scopeId}/policy-operations`)
+        .set('Origin', webOrigin)
+        .set('Cookie', netCookie)
+        .send({ classroomSessionId: classroom.id })
+        .expect(200);
+      const { lease } = applied.body as PolicyOperationStatusResponse;
+      leaseIds.push(lease.id);
+      expect(lease.leaseState).toBe('VERIFIED');
+
+      fakeAdGuard.failNextSetRulesCount = failures;
+      const ended = await http()
+        .post(`/api/sessions/${classroom.id}/end`)
+        .set('Origin', webOrigin)
+        .set('Cookie', teacher.cookie)
+        .expect(200);
+      expect(ended.body).toMatchObject({
+        classroomState: 'ENDED',
+        mediaClosureUnresolved: false,
+        networkState,
+      });
+      expect(
+        await db.policyLease.findUnique({ where: { id: lease.id } }),
+      ).toMatchObject({ leaseState });
+    },
+  );
 
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom();

@@ -97,10 +97,11 @@ export class PolicyOperationService {
         message: 'Classroom session was not found on this enforcement scope',
       });
     }
-    if (classroom.classroomState === 'ENDED') {
+    if (['ENDING', 'ENDED'].includes(classroom.classroomState)) {
       throw new ConflictException({
         code: 'CLASSROOM_ENDED',
-        message: 'Cannot apply network restrictions to an ended classroom',
+        message:
+          'Cannot apply network restrictions to a closing or ended classroom',
       });
     }
 
@@ -407,15 +408,47 @@ export class PolicyOperationService {
     scopeId: string,
     input: RestoreScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
+    const restored = await this.restoreScopePolicy(actorUserId, scopeId, input);
+    if (!restored)
+      throw new NotFoundException({ code: 'ACTIVE_LEASE_NOT_FOUND' });
+    return restored;
+  }
+
+  async restoreClosingClassroom(
+    actorUserId: string,
+    scopeId: string,
+    classroomSessionId: string,
+  ) {
+    await this.restoreScopePolicy(actorUserId, scopeId, {}, classroomSessionId);
+  }
+
+  private async restoreScopePolicy(
+    actorUserId: string,
+    scopeId: string,
+    input: RestoreScopePolicyRequest,
+    closingClassroomId?: string,
+  ): Promise<PolicyOperationStatusResponse | undefined> {
     const operationId = input.operationId?.trim() || `restore-${randomUUID()}`;
 
     const prep = await this.db.$transaction(async (tx) => {
-      const scope = await this.leases.lockAndAuthorizeScope(
-        tx,
-        actorUserId,
-        scopeId,
-        { allowInactiveForRecovery: true },
-      );
+      const scope = closingClassroomId
+        ? await this.leases.lockScope(tx, scopeId)
+        : await this.leases.lockAndAuthorizeScope(tx, actorUserId, scopeId, {
+            allowInactiveForRecovery: true,
+          });
+      if (
+        closingClassroomId &&
+        !(await tx.classroomSession.count({
+          where: {
+            id: closingClassroomId,
+            scopeId,
+            teacherId: actorUserId,
+            classroomState: { in: ['ENDING', 'ENDED'] },
+          },
+        }))
+      ) {
+        throw new NotFoundException({ code: 'CLASSROOM_NOT_FOUND' });
+      }
 
       const lease = input.leaseId
         ? await tx.policyLease.findFirst({
@@ -425,12 +458,14 @@ export class PolicyOperationService {
         : await tx.policyLease.findFirst({
             where: {
               scopeId,
+              classroomSessionId: closingClassroomId,
               leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
             },
             orderBy: { createdAt: 'desc' },
             include: { policyVersion: true },
           });
 
+      if (!lease && closingClassroomId) return null;
       if (!lease) {
         throw new NotFoundException({
           code: 'ACTIVE_LEASE_NOT_FOUND',
@@ -472,6 +507,15 @@ export class PolicyOperationService {
         }
       }
 
+      if (
+        closingClassroomId &&
+        (await tx.policyOperation.count({
+          where: { policyLeaseId: lease.id, resultState: 'PENDING' },
+        }))
+      ) {
+        return null;
+      }
+
       await tx.policyLease.update({
         where: { id: lease.id },
         data: { leaseState: 'RESTORING' },
@@ -491,6 +535,7 @@ export class PolicyOperationService {
       return { scope, lease, operation, replayed: false };
     });
 
+    if (!prep) return undefined;
     if (prep.replayed) {
       return this.buildOperationResponse(scopeId, prep.operation.id);
     }
@@ -681,6 +726,7 @@ export class PolicyOperationService {
         ? await tx.policyLease.findFirst({
             where: { id: input.leaseId, scopeId },
             include: {
+              classroomSession: { select: { classroomState: true } },
               operations: { orderBy: { requestedAt: 'desc' } },
             },
           })
@@ -691,6 +737,7 @@ export class PolicyOperationService {
             },
             orderBy: { createdAt: 'desc' },
             include: {
+              classroomSession: { select: { classroomState: true } },
               operations: { orderBy: { requestedAt: 'desc' } },
             },
           });
@@ -705,6 +752,7 @@ export class PolicyOperationService {
       // Once a lease has entered restoration, reconciliation always completes restoration.
       const isRestoreFlow =
         lease.leaseState === 'RESTORING' ||
+        ['ENDING', 'ENDED'].includes(lease.classroomSession.classroomState) ||
         lease.operations.some(
           (o) => o.action === 'RESTORE' || o.action === 'RECONCILE_RESTORE',
         );
