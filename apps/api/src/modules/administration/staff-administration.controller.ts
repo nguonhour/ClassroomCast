@@ -8,10 +8,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import type {
+  AssignStaffRolesRequest,
   CreateStaffRequest,
   UpdateStaffRequest,
 } from '@classroomcast/shared';
@@ -47,6 +49,14 @@ const updateStaffSchema: Joi.ObjectSchema<UpdateStaffRequest> =
   })
     .min(1)
     .required();
+
+const assignRolesSchema: Joi.ObjectSchema<AssignStaffRolesRequest> =
+  Joi.object<AssignStaffRolesRequest>({
+    roles: Joi.array()
+      .items(Joi.string().valid('TCH', 'NET'))
+      .unique()
+      .required(),
+  }).required();
 
 @ApiTags('Staff administration')
 @ApiCookieAuth('staff_access')
@@ -104,5 +114,24 @@ export class StaffAdministrationController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.staff.disable(request.user.id, id);
+  }
+
+  @Put(':id/roles')
+  @RequireStaffRole('SYS')
+  assignRoles(
+    @Req() request: StaffRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: unknown,
+  ) {
+    const result = assignRolesSchema.validate(body, { convert: false });
+    if (result.error) {
+      throw new BadRequestException({
+        code: 'INVALID_REQUEST',
+        message:
+          'Provide roles as a list of TCH, NET, both or neither. SYS cannot be assigned here.',
+      });
+    }
+
+    return this.staff.assignRoles(request.user.id, id, result.value.roles);
   }
 }

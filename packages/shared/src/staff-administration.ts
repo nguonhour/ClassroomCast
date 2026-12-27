@@ -32,3 +32,8 @@ export interface UpdateStaffRequest {
   fullName?: string;
   email?: string | null;
 }
+
+/** The TCH and NET roles the account should hold. SYS is never changed. */
+export interface AssignStaffRolesRequest {
+  roles: InitialStaffRole[];
+}

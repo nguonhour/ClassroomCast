@@ -8,6 +8,7 @@ import { hash } from '@node-rs/argon2';
 import { Prisma } from '@prisma/client';
 import type {
   CreateStaffRequest,
+  InitialStaffRole,
   CreatedStaffRecord,
   StaffAccountRecord,
   UpdateStaffRequest,
@@ -48,6 +49,15 @@ function identityConflict(error: unknown) {
     error.code === 'P2002'
     ? new ConflictException({ code: 'STAFF_IDENTITY_EXISTS' })
     : error;
+}
+
+// TODO(D14): who may grant or remove SYS is unresolved, so no endpoint does.
+const ASSIGNABLE_ROLES: InitialStaffRole[] = ['TCH', 'NET'];
+
+function requireAssignable(roles: string[]) {
+  if (roles.some((role) => !ASSIGNABLE_ROLES.some((code) => code === role))) {
+    throw new ForbiddenException({ code: 'ROLE_ASSIGNMENT_DENIED' });
+  }
 }
 
 @Injectable()
@@ -160,16 +170,89 @@ export class StaffAdministrationService {
     return account;
   }
 
+  /** Sets which assignable roles an account holds, keeping the history. */
+  async assignRoles(
+    actorUserId: string,
+    staffId: string,
+    roles: InitialStaffRole[],
+  ): Promise<StaffAccountRecord> {
+    requireAssignable(roles);
+    const account = await this.db.$transaction(async (tx) => {
+      // One role change at a time per account, and none by an administrator
+      // who is being disabled.
+      await tx.$queryRaw`
+        SELECT id FROM users
+        WHERE id IN (${actorUserId}::uuid, ${staffId}::uuid)
+        ORDER BY id FOR UPDATE`;
+      await this.requireSys(tx, actorUserId);
+      const current = await tx.user.findUnique({
+        where: { id: staffId },
+        select: STAFF_ACCOUNT,
+      });
+      if (!current) throw new NotFoundException({ code: 'STAFF_NOT_FOUND' });
+
+      const held = await tx.userRole.findMany({
+        where: {
+          userId: staffId,
+          revokedAt: null,
+          role: { code: { in: ASSIGNABLE_ROLES } },
+        },
+        select: { id: true, role: { select: { code: true } } },
+      });
+      const added = roles.filter(
+        (code) => !held.some(({ role }) => role.code === code),
+      );
+      const removed = held.filter(
+        ({ role }) => !roles.some((code) => code === role.code),
+      );
+      if (!added.length && !removed.length) return toStaffAccount(current);
+
+      const available = await tx.role.findMany({
+        where: { code: { in: added }, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (available.length !== added.length) {
+        throw new ConflictException({ code: 'STAFF_ROLE_UNAVAILABLE' });
+      }
+      await tx.userRole.updateMany({
+        where: { id: { in: removed.map(({ id }) => id) } },
+        data: { revokedAt: new Date(), revokedBy: actorUserId },
+      });
+      await tx.userRole.createMany({
+        data: available.map(({ id }) => ({
+          userId: staffId,
+          roleId: id,
+          assignedBy: actorUserId,
+        })),
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorKind: 'USER',
+          actorUserId,
+          action: 'CHANGE_STAFF_ROLES',
+          outcome: 'CONFIRMED',
+          operationId: staffId,
+        },
+      });
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: staffId },
+        select: STAFF_ACCOUNT,
+      });
+      return toStaffAccount(user);
+    });
+    // A removed teacher role also leaves that teacher's live class updates.
+    await this.realtime.refreshTeacherRooms(account.id);
+    return account;
+  }
+
   async create(
     actorUserId: string,
     input: CreateStaffRequest,
   ): Promise<CreatedStaffRecord> {
-    if (
-      !input.roles.length ||
-      input.roles.some((role) => role !== 'TCH' && role !== 'NET')
-    ) {
+    if (!input.roles.length) {
       throw new ForbiddenException({ code: 'ROLE_ASSIGNMENT_DENIED' });
     }
+    requireAssignable(input.roles);
     const passwordHash = await hash(input.password);
     try {
       return await this.db.$transaction(async (tx) => {

@@ -252,6 +252,43 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
         .set('Cookie', cookie)
         .send(change)
         .expect(403);
+      // T16.103: SYS sets TCH and NET only, and SYS itself is never changed.
+      const setRoles = (id: string, roles: string[], as = cookie) =>
+        request(app.getHttpServer())
+          .put(`/api/admin/staff/${id}/roles`)
+          .set('Origin', webOrigin)
+          .set('Cookie', as)
+          .send({ roles });
+      expect(
+        (await setRoles(saved.id, ['TCH', 'NET']).expect(200)).body,
+      ).toMatchObject({ roles: ['NET', 'TCH'] });
+      await setRoles(saved.id, ['NET', 'TCH']).expect(200);
+      await setRoles(saved.id, ['SYS']).expect(400);
+      await setRoles(randomUUID(), ['TCH']).expect(404);
+      const history = await db.userRole.findMany({
+        where: { userId: saved.id },
+      });
+      expect(history).toHaveLength(3);
+      expect(history.filter((role) => !role.revokedAt)).toHaveLength(2);
+      expect(
+        await db.auditEvent.count({
+          where: { action: 'CHANGE_STAFF_ROLES', operationId: saved.id },
+        }),
+      ).toBe(1);
+
+      expect((await setRoles(userId, ['TCH']).expect(200)).body).toMatchObject({
+        roles: ['SYS', 'TCH'],
+      });
+      expect((await setRoles(userId, []).expect(200)).body).toMatchObject({
+        roles: ['SYS'],
+      });
+      await db.auditEvent.deleteMany({
+        where: { actorUserId: userId, operationId: userId },
+      });
+      await db.userRole.deleteMany({
+        where: { userId, id: { not: assignment.id } },
+      });
+
       const signedIn = await login({
         username: input.username,
         password: input.password,
@@ -265,6 +302,14 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
           .split(';')[0];
       const disable = (id: string) =>
         post(`/api/admin/staff/${id}/disable`).set('Cookie', cookie);
+      const own = cookieFor('staff_access');
+      await setRoles(saved.id, [], own).expect(403);
+      await setRoles(userId, ['TCH'], own).expect(403);
+      expect(
+        await db.userRole.count({
+          where: { userId: saved.id, revokedAt: null },
+        }),
+      ).toBe(2);
       await disable(userId).expect(409);
       await disable(randomUUID()).expect(404);
       expect((await disable(saved.id).expect(200)).body).toMatchObject({

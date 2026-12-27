@@ -183,6 +183,10 @@ For every endpoint agree input schema, response/error schema, caller permission,
 
 `POST /api/admin/staff/:id/disable` requires an active SYS account and trusted Origin, with no body. It sets the account to DISABLED, revokes all its sessions and refresh tokens, closes its live connections and returns 200 with the account. Disabling your own account is 409 CANNOT_DISABLE_SELF; an unknown ID is 404 STAFF_NOT_FOUND. Repeating it changes nothing and writes no second DISABLE_STAFF audit event. There is no endpoint to enable an account again. Disabling does not end the person's classes or stop a share already running, and only the owner can end a class.
 
+### Staff role assignment (T16.103)
+
+`PUT /api/admin/staff/:id/roles` requires an active SYS account and trusted Origin. The body is `{ roles }`: the TCH and NET roles the account should hold, which may be empty. SYS is never granted or removed here, so SYS cannot be lost or gained through this API (D14 pending). Removed roles are revoked and kept as history; added roles are new assignments. It returns 200 with the account, 400 INVALID_REQUEST for any other role, 404 STAFF_NOT_FOUND and 409 STAFF_ROLE_UNAVAILABLE for an inactive role. A change writes one CHANGE_STAFF_ROLES audit event, and `user_roles` records which roles changed, by whom and when. NET membership does not grant network scope access.
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
