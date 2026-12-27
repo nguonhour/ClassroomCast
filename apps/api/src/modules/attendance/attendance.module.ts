@@ -6,8 +6,16 @@ import { AuthModule } from '../auth/auth.module';
 import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from './attendance.service';
 
+import { RealtimeModule } from '../realtime/realtime.module';
+
 @Module({
-  imports: [ConfigurationModule, DatabaseModule, SecurityModule, AuthModule],
+  imports: [
+    RealtimeModule,
+    ConfigurationModule,
+    DatabaseModule,
+    SecurityModule,
+    AuthModule,
+  ],
   controllers: [AttendanceController],
   providers: [AttendanceService],
 })

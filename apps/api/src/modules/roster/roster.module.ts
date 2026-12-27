@@ -6,8 +6,16 @@ import { AuthModule } from '../auth/auth.module';
 import { RosterController } from './roster.controller';
 import { RosterService } from './roster.service';
 
+import { RealtimeModule } from '../realtime/realtime.module';
+
 @Module({
-  imports: [ConfigurationModule, DatabaseModule, SecurityModule, AuthModule],
+  imports: [
+    RealtimeModule,
+    ConfigurationModule,
+    DatabaseModule,
+    SecurityModule,
+    AuthModule,
+  ],
   controllers: [RosterController],
   providers: [RosterService],
 })

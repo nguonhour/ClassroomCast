@@ -24,8 +24,11 @@ describe('broadcast realtime notices', () => {
       rooms: new Set(['teacher:class-1']),
       emit: ownerEmit,
       disconnect: jest.fn(),
+      join: jest.fn(),
     };
-    const findFirst = jest.fn().mockResolvedValue({ id: 'session' });
+    const findFirst = jest
+      .fn()
+      .mockResolvedValue({ user: { classroomSessions: [{ id: 'class-1' }] } });
     const server = new RealtimeServer(
       {} as never,
       {} as never,
@@ -75,7 +78,9 @@ describe('broadcast realtime notices', () => {
       connected: true,
       rooms: new Set(['teacher:class-1']),
       emit: jest.fn(),
-      disconnect: jest.fn(),
+      disconnect: jest.fn(function (this: { connected: boolean }) {
+        this.connected = false;
+      }),
     };
     const findFirst = jest.fn();
     const server = new RealtimeServer(
@@ -101,5 +106,62 @@ describe('broadcast realtime notices', () => {
     expect(owner.emit).not.toHaveBeenCalled();
     expect(owner.disconnect).toHaveBeenCalledWith(true);
     expect(findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('attendance realtime notices', () => {
+  it('delivers the class ID to both owner tabs and filters other sessions', async () => {
+    const socket = (
+      kind: string,
+      sessionId: string,
+      expiresAt = Date.now() + 60000,
+    ) => ({
+      connected: true,
+      data: { scope: { kind }, sessionId, expiresAt },
+      emit: jest.fn(),
+    });
+    const peers = [
+      socket('staff', 'owner'),
+      socket('staff', 'owner'),
+      socket('staff', 'other'),
+      socket('staff', 'owner', 0),
+      socket('guest', 'owner'),
+      socket('pending', 'owner'),
+    ];
+    const findMany = jest.fn().mockResolvedValue([{ id: 'owner' }]);
+    const server = new RealtimeServer(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { authSession: { findMany } } as never,
+    );
+    Object.assign(server, {
+      io: { sockets: { sockets: new Map(peers.entries()) } },
+    });
+    await server.notifyAttendance('class-1');
+    expect(findMany.mock.calls[0]).toMatchObject([
+      {
+        where: {
+          revokedAt: null,
+          user: {
+            accountStatus: 'ACTIVE',
+            classroomSessions: { some: { id: 'class-1' } },
+            roleAssignments: {
+              some: {
+                revokedAt: null,
+                role: { code: 'TCH', status: 'ACTIVE' },
+              },
+            },
+          },
+        },
+      },
+    ]);
+    for (const peer of peers.slice(0, 2))
+      expect(peer.emit).toHaveBeenCalledWith('attendance:changed', {
+        classroomSessionId: 'class-1',
+      });
+    for (const peer of peers.slice(2)) expect(peer.emit).not.toHaveBeenCalled();
   });
 });

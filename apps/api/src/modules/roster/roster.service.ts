@@ -15,6 +15,7 @@ import type {
   RosterImportResponse,
 } from '@classroomcast/shared';
 import type { Prisma } from '@prisma/client';
+import { RealtimeServer } from '../realtime/realtime.server';
 import { PrismaService } from '../../common/database/prisma.service';
 import { syncAttendance } from '../attendance/attendance-sync';
 import { auditClassroom } from '../audit/classroom-audit';
@@ -82,7 +83,10 @@ const activeEntries = (
  */
 @Injectable()
 export class RosterService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeServer,
+  ) {}
 
   async list(params: RosterClass): Promise<RosterEntry[]> {
     const classroom = await this.prisma.classroomSession.findUnique({
@@ -114,7 +118,7 @@ export class RosterService {
         select: ENTRY,
       });
       await this.recordChange(tx, params, 'ADD_ROSTER_ENTRY');
-      return toEntry(row);
+      return { value: toEntry(row), changed: true };
     });
   }
 
@@ -139,7 +143,7 @@ export class RosterService {
         student.name === current.name &&
         student.studentReference === current.studentReference
       ) {
-        return toEntry(current);
+        return { value: toEntry(current), changed: false };
       }
       checkConflict(
         student,
@@ -151,7 +155,7 @@ export class RosterService {
         select: ENTRY,
       });
       await this.recordChange(tx, params, 'EDIT_ROSTER_ENTRY');
-      return toEntry(row);
+      return { value: toEntry(row), changed: true };
     });
   }
 
@@ -167,6 +171,7 @@ export class RosterService {
         data: { removedAt: new Date(), removedBy: teacherId },
       });
       await this.recordChange(tx, params, 'REMOVE_ROSTER_ENTRY');
+      return { value: undefined, changed: true };
     });
   }
 
@@ -206,11 +211,12 @@ export class RosterService {
         removed: dropped.length,
         rows,
       };
-      if (dryRun) return result;
+      if (dryRun) return { value: result, changed: false };
       if (mode === 'REPLACE' && result.invalid === rows.length) {
         throw new BadRequestException(rosterError('NO_VALID_ROWS'));
       }
-      if (!added.length && !dropped.length) return result;
+      if (!added.length && !dropped.length)
+        return { value: result, changed: false };
 
       // Take students off first: a new row may reuse a freed reference.
       await tx.expectedRosterEntry.updateMany({
@@ -227,7 +233,7 @@ export class RosterService {
         })),
       });
       await this.recordChange(tx, params, 'IMPORT_ROSTER');
-      return result;
+      return { value: result, changed: true };
     });
   }
 
@@ -246,11 +252,14 @@ export class RosterService {
    * row stays locked until commit, so two changes cannot both pass the
    * duplicate checks.
    */
-  private withRoster<T>(
+  private async withRoster<T>(
     { teacherId, classroomSessionId }: RosterClass,
-    work: (tx: Prisma.TransactionClient, roster: EntryRow[]) => Promise<T>,
+    work: (
+      tx: Prisma.TransactionClient,
+      roster: EntryRow[],
+    ) => Promise<{ value: T; changed: boolean }>,
   ): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const [classroom] = await tx.$queryRaw<
         { teacher_id: string; attendance_finalised_at: Date | null }[]
       >`
@@ -262,5 +271,8 @@ export class RosterService {
       }
       return work(tx, await activeEntries(tx, classroomSessionId));
     });
+    if (result.changed)
+      await this.realtime.notifyAttendance(classroomSessionId);
+    return result.value;
   }
 }
