@@ -12,6 +12,7 @@ import {
   requestKeyCredential,
 } from '../participants/participant-credential';
 import { PrismaService } from '../../common/database/prisma.service';
+import { STUDENT_REFERENCE, typedReference } from '../roster/roster-rules';
 
 /** The V1.0 student join screen (UI12) asks for at least 2 characters. */
 const MIN_NAME_LENGTH = 2;
@@ -48,6 +49,8 @@ export type PendingRequest =
     }
   /** Blank, under 2 characters or over 200 after trimming. */
   | { status: 'invalid_name' }
+  /** Not a student reference such as `WPA-008`. */
+  | { status: 'invalid_reference' }
   | Exclude<JoinEligibility, { status: 'eligible' }>;
 
 /**
@@ -96,6 +99,11 @@ export class PendingRequestService {
   async request(params: {
     code: string;
     displayName: string;
+    /**
+     * For roster matching only (D32); never proof of who the student is.
+     * Left out, it keeps the one sent before; blank clears it.
+     */
+    studentReference?: string | null;
     /** The pending credential the browser sent, if any (T13.46). */
     credential?: string;
     /** A well-formed join request key, used when no credential was sent. */
@@ -108,6 +116,10 @@ export class PendingRequestService {
       displayName.length > MAX_NAME_LENGTH
     ) {
       return { status: 'invalid_name' };
+    }
+    const studentReference = typedReference(params.studentReference);
+    if (studentReference && !STUDENT_REFERENCE.test(studentReference)) {
+      return { status: 'invalid_reference' };
     }
 
     const now = params.now ?? new Date();
@@ -188,7 +200,7 @@ export class PendingRequestService {
           // the decline or removal stays on the row.
           await tx.participant.update({
             where: { id: existing.id },
-            data: { displayName, admissionState: 'PENDING' },
+            data: { displayName, studentReference, admissionState: 'PENDING' },
           });
           return pending(existing.id, existing.requestedAt);
       }
@@ -200,6 +212,7 @@ export class PendingRequestService {
           classroomSessionId,
           identityReference,
           displayName,
+          studentReference,
           admissionState: 'PENDING',
           connectionState: 'DISCONNECTED',
           requestedAt: now,

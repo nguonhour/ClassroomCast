@@ -1,7 +1,9 @@
 import { ArrowLeft } from 'lucide-react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { en } from '@/shared/i18n/en';
 import { Card, CardContent } from '@/shared/ui';
+import { detectBrowserLabel } from '../audio-capabilities';
 import { ScreenCapturePreview } from '../components/screen-capture-preview';
 
 /**
@@ -10,6 +12,8 @@ import { ScreenCapturePreview } from '../components/screen-capture-preview';
  * so teachers can test real getDisplayMedia() capture and cancellation anytime.
  */
 export function ScreenSharePage() {
+  const detectedBrowser = useMemo(() => detectBrowserLabel(), []);
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <header className="flex flex-col gap-1">
@@ -86,6 +90,14 @@ export function ScreenSharePage() {
 
               <p className="text-xs leading-relaxed text-ink-3">
                 {en.classroom.screenCapture.compatNote}
+              </p>
+
+              <p className="text-xs leading-relaxed text-ink-3">
+                {en.classroom.screenCapture.detectedBrowserPrefix}{' '}
+                <strong className="font-semibold text-ink">
+                  {detectedBrowser}
+                </strong>
+                .
               </p>
             </CardContent>
           </Card>

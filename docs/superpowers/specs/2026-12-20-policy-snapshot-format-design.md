@@ -109,6 +109,8 @@ export interface OwnedChanges {
 - The original settings are written once. A retry never overwrites them.
 - A change's `kind` and `value` never change after they are saved. Only `applied` does.
 - Before applying again, set `applied` back to `null` for every entry about to be sent, so a crash can't leave one of our rules marked `false`.
+- A repeated apply sends the saved changes, never a new list worked out from the current settings.
+- If another lease on the scope changed after the original settings started being read, don't save them. Refuse the apply and let the caller try again.
 - Only the fields above are accepted. Unknown fields are refused, so passwords and tokens can't be saved by accident. Upstream DNS and filter list addresses are left out because they can contain private account IDs.
 - An unknown `schemaVersion` is never guessed at. The lease stays `UNRESOLVED`.
 

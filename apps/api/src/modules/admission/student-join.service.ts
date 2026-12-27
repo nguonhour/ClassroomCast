@@ -38,6 +38,8 @@ export class StudentJoinService {
   async join(params: {
     code: string;
     displayName: string;
+    /** What the student typed; see `PendingRequestService`. */
+    studentReference?: string | null;
     /** The pending credential the browser sent, if any (T13.46). */
     credential?: string;
     /** The browser's join request key, if it sent one (T13.49). */

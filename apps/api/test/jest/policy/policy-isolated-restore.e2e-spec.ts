@@ -213,10 +213,10 @@ describe('T11.34: Isolated DNS restriction and restore (database)', () => {
         profileId: profile.id,
         versionNumber: 1,
         content: {
-          defaultMode: 'ALLOW',
+          defaultMode: 'ALLOW_ALL',
           blockedDomains: ['distraction.test'],
           blockedServices: ['youtube'],
-          exceptions: ['campus.local'],
+          allowedDomains: ['campus.local'],
         },
       },
     });

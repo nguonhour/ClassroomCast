@@ -142,6 +142,57 @@ describe('Broadcast controls and realtime state events (T16.39–T16.41, T16.52)
     }
   });
 
+  it.each([
+    ['another teacher', 'OPEN', 403],
+    ['revoked teacher role', 'OPEN', 403],
+    ['ended class', 'ENDED', 409],
+    ['class not yet open', 'CREATED', 409],
+  ] as const)(
+    'denies resume for %s (T16.53)',
+    async (scenario, state, status) => {
+      const owner = await signInTeacher();
+      const classroom = await fixtures.createClassroom({
+        teacherId: owner.id,
+        issuedAt: new Date(),
+        state,
+      });
+      classroomIds.push(classroom.id);
+      const broadcast = await db.broadcastSession.create({
+        data: {
+          classroomSessionId: classroom.id,
+          sfuRoomReference: `classroom-${classroom.id}`,
+          broadcastState: 'PAUSED',
+          publicationVersion: 2,
+          startedAt: new Date(),
+        },
+      });
+      if (scenario === 'revoked teacher role') {
+        await db.userRole.updateMany({
+          where: { userId: owner.id },
+          data: { revokedAt: new Date(), revokedBy: owner.id },
+        });
+      }
+      const operationId = randomUUID();
+      await request(app.getHttpServer())
+        .post(`/api/sessions/${classroom.id}/actions`)
+        .set('Origin', origin)
+        .set(
+          'Cookie',
+          scenario === 'another teacher' ? teacher.cookie : owner.cookie,
+        )
+        .send({ operationId, action: 'RESUME_BROADCAST', expectedVersion: 2 })
+        .expect(status);
+      expect(
+        await db.broadcastSession.findUnique({ where: { id: broadcast.id } }),
+      ).toMatchObject({ broadcastState: 'PAUSED', publicationVersion: 2 });
+      expect(
+        await db.classOperation.count({
+          where: { classroomSessionId: classroom.id, operationId },
+        }),
+      ).toBe(0);
+    },
+  );
+
   it('emits STARTING, LIVE, PAUSED, LIVE, FAILED, and STOPPED to teacher and admitted guest only', async () => {
     const classroom = await fixtures.createClassroom({
       teacherId: teacher.id,

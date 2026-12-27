@@ -72,6 +72,7 @@ const uuid = new ParseUUIDPipe({
 function parseJoin(body: unknown): {
   code: string;
   displayName: string;
+  studentReference?: string | null;
   requestKey?: string;
 } {
   const fields =
@@ -81,6 +82,8 @@ function parseJoin(body: unknown): {
   if (
     typeof fields?.code !== 'string' ||
     typeof fields.displayName !== 'string' ||
+    (fields.studentReference != null &&
+      typeof fields.studentReference !== 'string') ||
     (fields.requestKey !== undefined && !isRequestKey(fields.requestKey))
   ) {
     throw new BadRequestException(fail('INVALID_REQUEST'));
@@ -88,6 +91,7 @@ function parseJoin(body: unknown): {
   return {
     code: fields.code,
     displayName: fields.displayName,
+    studentReference: fields.studentReference,
     requestKey: fields.requestKey,
   };
 }
@@ -131,6 +135,13 @@ export class StudentAdmissionController {
       properties: {
         code: { type: 'string', example: 'K7Q-42M' },
         displayName: { type: 'string', minLength: 2, maxLength: 200 },
+        studentReference: {
+          type: 'string',
+          nullable: true,
+          example: 'WPA-008',
+          description:
+            'Only used to match the expected roster. Leave it out to keep the one sent before; blank clears it.',
+        },
         requestKey: {
           type: 'string',
           format: 'uuid',
@@ -166,7 +177,10 @@ export class StudentAdmissionController {
       type: 'object',
       required: ['code'],
       properties: {
-        code: { type: 'string', enum: ['INVALID_REQUEST', 'INVALID_NAME'] },
+        code: {
+          type: 'string',
+          enum: ['INVALID_REQUEST', 'INVALID_NAME', 'INVALID_REFERENCE'],
+        },
       },
     },
   })
@@ -217,10 +231,9 @@ export class StudentAdmissionController {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    const { code, displayName, requestKey } = parseJoin(body);
+    const { requestKey, ...typed } = parseJoin(body);
     const result = await this.joins.join({
-      code,
-      displayName,
+      ...typed,
       credential: pendingCredentialFrom(cookies),
       requestKey,
     });
@@ -253,6 +266,8 @@ export class StudentAdmissionController {
         };
       case 'invalid_name':
         throw new BadRequestException(fail('INVALID_NAME'));
+      case 'invalid_reference':
+        throw new BadRequestException(fail('INVALID_REFERENCE'));
       case 'code_not_found':
         throw new NotFoundException(fail('CODE_NOT_FOUND'));
       case 'code_expired':
