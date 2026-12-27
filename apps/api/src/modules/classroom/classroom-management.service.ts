@@ -1,3 +1,4 @@
+import { ACTIVE_POLICY_LEASE_STATES } from '../policy-enforcement/policy-lease.service';
 import { RestrictionProfilesService } from '../restriction-profiles/restriction-profiles.service';
 import { NetworkScopesService } from '../network-scopes/network-scopes.service';
 import { auditClassroom } from '../audit/classroom-audit';
@@ -231,19 +232,75 @@ export class ClassroomManagementService {
 
   async start(teacherId: string, id: string) {
     return this.db.$transaction(async (tx) => {
+      // Take the scope lock first, matching policy lease acquisition.
+      await tx.$queryRaw`
+        SELECT id FROM enforcement_scopes
+        WHERE id = (
+          SELECT scope_id FROM classroom_sessions
+          WHERE id = ${id}::uuid AND teacher_id = ${teacherId}::uuid
+        )
+        FOR UPDATE
+      `;
       const row = await this.lockOwned(tx, teacherId, id);
       if (row.state !== 'CREATED' || row.opened)
         throw new ConflictException(
           'Only an unstarted classroom can be started',
         );
 
-      // TODO(D04, T16.96): require verified enforcement before opening with restrictions.
-      if (row.profile)
-        throw new ConflictException(
-          'Restriction enforcement has not been verified',
-        );
-
+      const lease = await tx.policyLease.findFirst({
+        where: {
+          scopeId: row.scopeId,
+          leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+        },
+        select: {
+          classroomSessionId: true,
+          policyVersionId: true,
+          leaseState: true,
+          expiresAt: true,
+          operations: {
+            orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: {
+              action: true,
+              resultState: true,
+              verifiedState: true,
+              verifiedAt: true,
+            },
+          },
+        },
+      });
+      const approved = row.profile
+        ? await tx.policyVersion.findFirst({
+            where: {
+              profileId: row.profile,
+              profile: { status: 'ACTIVE' },
+              approvals: { some: { scopeId: row.scopeId } },
+            },
+            orderBy: { versionNumber: 'desc' },
+            select: { id: true },
+          })
+        : null;
       const openedAt = new Date();
+      const operation = lease?.operations[0];
+      const ready = row.profile
+        ? lease?.classroomSessionId === id &&
+          lease.leaseState === 'VERIFIED' &&
+          lease.expiresAt > openedAt &&
+          lease.policyVersionId === approved?.id &&
+          (operation?.action === 'APPLY' ||
+            operation?.action === 'RECONCILE_APPLY') &&
+          operation.resultState === 'COMPLETED' &&
+          operation.verifiedState === 'VERIFIED' &&
+          operation.verifiedAt !== null
+        : !lease;
+      if (!ready) {
+        throw new ConflictException(
+          row.profile
+            ? 'Restriction enforcement has not been verified'
+            : 'Existing network restrictions must be restored before opening',
+        );
+      }
+
       const opened = await tx.classroomSession.updateMany({
         where: {
           id,
@@ -259,12 +316,16 @@ export class ClassroomManagementService {
           'Check network scope access and join code expiry',
         );
       await auditClassroom(tx, teacherId, id, 'START_CLASSROOM');
-      return record(
+      const classroom = record(
         await tx.classroomSession.findUniqueOrThrow({
           where: { id },
           include: relations,
         }),
       );
+      return {
+        ...classroom,
+        networkState: row.profile ? 'VERIFIED' : 'NO_RESTRICTIONS',
+      };
     });
   }
 

@@ -329,6 +329,55 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       });
   });
 
+  it('T16.96: opens a restricted class only after the policy lease is verified', async () => {
+    const { scopeId, classroom } = await createScopeProfileAndClassroom();
+    const teacher = await createStaffAndLogin('TCH');
+    await db.userScopeGrant.create({
+      data: { userId: teacher.id, scopeId, grantedBy: netUserId },
+    });
+    await db.classroomSession.update({
+      where: { id: classroom.id },
+      data: {
+        teacherId: teacher.id,
+        classroomState: 'CREATED',
+        openedAt: null,
+      },
+    });
+
+    const start = () =>
+      http()
+        .post(`/api/sessions/${classroom.id}/start`)
+        .set('Origin', webOrigin)
+        .set('Cookie', teacher.cookie);
+    await start().expect(409);
+    const applied = await http()
+      .post(`/api/scopes/${scopeId}/policy-operations`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({
+        classroomSessionId: classroom.id,
+      })
+      .expect(200);
+    const { lease } = applied.body as PolicyOperationStatusResponse;
+    leaseIds.push(lease.id);
+    expect(lease.leaseState).toBe('VERIFIED');
+
+    await db.policyLease.update({
+      where: { id: lease.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await start().expect(409);
+    await db.policyLease.update({
+      where: { id: lease.id },
+      data: { expiresAt: new Date(Date.now() + 60_000) },
+    });
+    const opened = await start().expect(200);
+    expect(opened.body).toMatchObject({
+      classroomState: 'OPEN',
+      networkState: 'VERIFIED',
+    });
+  });
+
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom();
 
