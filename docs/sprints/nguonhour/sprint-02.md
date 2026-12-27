@@ -24,7 +24,7 @@ Prerequisite from the roadmap — Confirmed attendance rules; admission.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.30 | Audit corrections | Record the old and new result, who changed it, when and why. | M / Must | Planned | — |
+| T16.30 | Audit corrections | Record the old and new result, who changed it, when and why. | M / Must | Tested locally | The [attendance API test](../../../apps/api/test/jest/attendance/attendance.e2e-spec.ts) verified the saved correction and undo events against PostgreSQL. Targeted run passed (1 passed, 25 skipped). |
 | T16.36 | Emit attendance events | Notify authorized screens when attendance changes so the displayed roster stays current. | M / Must | Planned | — |
 
 ## Broadcast controls

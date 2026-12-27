@@ -269,6 +269,12 @@ export class AttendanceService {
         teacherId,
         classroomSessionId,
         'CORRECT_ATTENDANCE',
+        {
+          rosterEntryId,
+          oldStatus: student.status,
+          newStatus: input.status,
+          reason: input.reason,
+        },
       );
     });
   }
@@ -297,6 +303,12 @@ export class AttendanceService {
         teacherId,
         classroomSessionId,
         'UNDO_ATTENDANCE_CORRECTION',
+        {
+          rosterEntryId,
+          oldStatus: student.status,
+          newStatus: student.automaticStatus,
+          reason: student.correction.reason,
+        },
       );
     });
   }
