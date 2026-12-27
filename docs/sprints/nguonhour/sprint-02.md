@@ -41,7 +41,7 @@ Prerequisite from the roadmap — Policy authority confirmed.
 
 | Task   | Deliverable                 | What you do                                                                     | Size / priority | Status  | Evidence |
 | ------ | --------------------------- | ------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.63 | Enforce profile permissions | Enforce who may read or change a profile and which network scopes they control. | M / Must        | Planned | —        |
+| T16.63 | Enforce profile permissions | Enforce who may read or change a profile and which network scopes they control. | M / Must        | Implemented | Scoped profile access and version approval are implemented. Restriction profile unit tests passed (45 tests); PostgreSQL integration verification pending. |
 
 ## Policy apply and restore
 

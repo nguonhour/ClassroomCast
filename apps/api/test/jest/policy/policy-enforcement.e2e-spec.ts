@@ -94,6 +94,13 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
         },
       },
     });
+    await db.policyProfileScope.create({
+      data: {
+        profileId: profile.id,
+        scopeId,
+        approvals: { create: { version: { connect: { id: version.id } } } },
+      },
+    });
 
     const classroom = await fixtures.createClassroom({
       teacherId: netUserId,
@@ -170,6 +177,12 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
         await db.userRole.deleteMany({ where: { userId: { in: userIds } } });
         await db.userScopeGrant.deleteMany({
           where: { userId: { in: userIds } },
+        });
+        await db.policyVersionApproval.deleteMany({
+          where: { profileId: { in: profileIds } },
+        });
+        await db.policyProfileScope.deleteMany({
+          where: { profileId: { in: profileIds } },
         });
         await fixtures.cleanup();
         await db.policyVersion.deleteMany({

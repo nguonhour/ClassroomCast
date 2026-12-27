@@ -70,7 +70,19 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
         },
       },
     });
+    const version = await db.policyVersion.findFirstOrThrow({
+      where: { profileId: profile.id },
+    });
+
     profileIds.push(profile.id);
+
+    await db.policyProfileScope.create({
+      data: {
+        profileId: profile.id,
+        scopeId,
+        approvals: { create: { version: { connect: { id: version.id } } } },
+      },
+    });
     const classroom = await fixtures.createClassroom({
       teacherId: userId,
       scopeId,
@@ -125,6 +137,12 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
         });
         await db.policyLease.deleteMany({ where: { scopeId } });
         await db.userScopeGrant.deleteMany({ where: { scopeId } });
+        await db.policyVersionApproval.deleteMany({
+          where: { profileId: { in: profileIds } },
+        });
+        await db.policyProfileScope.deleteMany({
+          where: { profileId: { in: profileIds } },
+        });
         await fixtures.cleanup();
         const profileId = { in: profileIds };
         await db.policyVersion.deleteMany({ where: { profileId } });

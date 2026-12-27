@@ -90,13 +90,6 @@ export class PolicyOperationService {
 
     const classroom = await this.db.classroomSession.findUnique({
       where: { id: input.classroomSessionId },
-      include: {
-        policyProfile: {
-          include: {
-            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
-          },
-        },
-      },
     });
     if (!classroom || classroom.scopeId !== scopeId) {
       throw new NotFoundException({
@@ -122,13 +115,18 @@ export class PolicyOperationService {
     const profile = await this.db.policyProfile.findUnique({
       where: { id: targetProfileId },
       include: {
-        versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+        versions: {
+          where: { approvals: { some: { scopeId } } },
+          orderBy: { versionNumber: 'desc' },
+          take: 1,
+        },
       },
     });
     if (!profile || profile.status !== 'ACTIVE' || !profile.versions[0]) {
       throw new BadRequestException({
         code: 'INVALID_POLICY_PROFILE',
-        message: 'Select an active restriction profile with a saved version',
+        message:
+          'Select an active restriction profile approved for this network scope',
       });
     }
 
@@ -825,7 +823,11 @@ export class PolicyOperationService {
       include: {
         policyProfile: {
           include: {
-            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+            versions: {
+              where: { approvals: { some: { scopeId } } },
+              orderBy: { versionNumber: 'desc' },
+              take: 1,
+            },
           },
         },
       },
