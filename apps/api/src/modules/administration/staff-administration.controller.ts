@@ -3,11 +3,17 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import type { CreateStaffRequest } from '@classroomcast/shared';
+import type {
+  CreateStaffRequest,
+  UpdateStaffRequest,
+} from '@classroomcast/shared';
 import Joi from 'joi';
 import type { StaffRequest } from '../auth/staff-auth.guard';
 import { RequireStaffRole } from '../auth/staff-role.guard';
@@ -28,6 +34,18 @@ const createStaffSchema: Joi.ObjectSchema<CreateStaffRequest> =
       .unique()
       .required(),
   }).required();
+
+const updateStaffSchema: Joi.ObjectSchema<UpdateStaffRequest> =
+  Joi.object<UpdateStaffRequest>({
+    fullName: Joi.string().trim().max(200),
+    email: Joi.string()
+      .trim()
+      .email({ tlds: { allow: false } })
+      .max(254)
+      .allow(null),
+  })
+    .min(1)
+    .required();
 
 @ApiTags('Staff administration')
 @ApiCookieAuth('staff_access')
@@ -56,5 +74,24 @@ export class StaffAdministrationController {
     }
 
     return this.staff.create(request.user.id, result.value);
+  }
+
+  @Patch(':id')
+  @RequireStaffRole('SYS')
+  update(
+    @Req() request: StaffRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: unknown,
+  ) {
+    const result = updateStaffSchema.validate(body, { convert: false });
+    if (result.error) {
+      throw new BadRequestException({
+        code: 'INVALID_REQUEST',
+        message:
+          'Provide a full name, an email, or both. A null email removes it. No other field can be edited.',
+      });
+    }
+
+    return this.staff.update(request.user.id, id, result.value);
   }
 }

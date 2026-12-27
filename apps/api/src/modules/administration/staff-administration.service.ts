@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { hash } from '@node-rs/argon2';
 import { Prisma } from '@prisma/client';
@@ -9,8 +10,44 @@ import type {
   CreateStaffRequest,
   CreatedStaffRecord,
   StaffAccountRecord,
+  UpdateStaffRequest,
 } from '@classroomcast/shared';
 import { PrismaService } from '../../common/database/prisma.service';
+
+const STAFF_ACCOUNT = {
+  id: true,
+  username: true,
+  fullName: true,
+  email: true,
+  accountStatus: true,
+  roleAssignments: {
+    where: { revokedAt: null, role: { status: 'ACTIVE' } },
+    orderBy: { role: { code: 'asc' } },
+    select: { role: { select: { code: true } } },
+  },
+} satisfies Prisma.UserSelect;
+
+function toStaffAccount({
+  roleAssignments,
+  accountStatus,
+  ...user
+}: Prisma.UserGetPayload<{
+  select: typeof STAFF_ACCOUNT;
+}>): StaffAccountRecord {
+  return {
+    ...user,
+    accountStatus: accountStatus as StaffAccountRecord['accountStatus'],
+    roles: roleAssignments.map(({ role }) => role.code),
+  };
+}
+
+/** A duplicate username or email, as a 409. Other errors pass through. */
+function identityConflict(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+    ? new ConflictException({ code: 'STAFF_IDENTITY_EXISTS' })
+    : error;
+}
 
 @Injectable()
 export class StaffAdministrationService {
@@ -20,24 +57,50 @@ export class StaffAdministrationService {
   async list(): Promise<StaffAccountRecord[]> {
     const users = await this.db.user.findMany({
       orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
-      select: {
-        id: true,
-        username: true,
-        fullName: true,
-        email: true,
-        accountStatus: true,
-        roleAssignments: {
-          where: { revokedAt: null, role: { status: 'ACTIVE' } },
-          orderBy: { role: { code: 'asc' } },
-          select: { role: { select: { code: true } } },
-        },
-      },
+      select: STAFF_ACCOUNT,
     });
-    return users.map(({ roleAssignments, accountStatus, ...user }) => ({
-      ...user,
-      accountStatus: accountStatus as StaffAccountRecord['accountStatus'],
-      roles: roleAssignments.map(({ role }) => role.code),
-    }));
+    return users.map(toStaffAccount);
+  }
+
+  /** Changes a name or email. Roles, status and passwords are not editable. */
+  async update(
+    actorUserId: string,
+    staffId: string,
+    input: UpdateStaffRequest,
+  ): Promise<StaffAccountRecord> {
+    try {
+      return await this.db.$transaction(async (tx) => {
+        await this.requireSys(tx, actorUserId);
+        const current = await tx.user.findUnique({
+          where: { id: staffId },
+          select: STAFF_ACCOUNT,
+        });
+        if (!current) throw new NotFoundException({ code: 'STAFF_NOT_FOUND' });
+        const changed =
+          (input.fullName !== undefined &&
+            input.fullName !== current.fullName) ||
+          (input.email !== undefined && input.email !== current.email);
+        if (!changed) return toStaffAccount(current);
+
+        const user = await tx.user.update({
+          where: { id: staffId },
+          data: { fullName: input.fullName, email: input.email },
+          select: STAFF_ACCOUNT,
+        });
+        await tx.auditEvent.create({
+          data: {
+            actorKind: 'USER',
+            actorUserId,
+            action: 'EDIT_STAFF',
+            outcome: 'CONFIRMED',
+            operationId: staffId,
+          },
+        });
+        return toStaffAccount(user);
+      });
+    } catch (error) {
+      throw identityConflict(error);
+    }
   }
 
   async create(
@@ -53,20 +116,7 @@ export class StaffAdministrationService {
     const passwordHash = await hash(input.password);
     try {
       return await this.db.$transaction(async (tx) => {
-        const authorized = await tx.user.count({
-          where: {
-            id: actorUserId,
-            accountStatus: 'ACTIVE',
-            roleAssignments: {
-              some: {
-                revokedAt: null,
-                role: { code: 'SYS', status: 'ACTIVE' },
-              },
-            },
-          },
-        });
-        if (!authorized)
-          throw new ForbiddenException({ code: 'ACCESS_DENIED' });
+        await this.requireSys(tx, actorUserId);
 
         const roles = await tx.role.findMany({
           where: { code: { in: input.roles }, status: 'ACTIVE' },
@@ -115,13 +165,20 @@ export class StaffAdministrationService {
         };
       });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException({ code: 'STAFF_IDENTITY_EXISTS' });
-      }
-      throw error;
+      throw identityConflict(error);
     }
+  }
+
+  private async requireSys(tx: Prisma.TransactionClient, userId: string) {
+    const authorized = await tx.user.count({
+      where: {
+        id: userId,
+        accountStatus: 'ACTIVE',
+        roleAssignments: {
+          some: { revokedAt: null, role: { code: 'SYS', status: 'ACTIVE' } },
+        },
+      },
+    });
+    if (!authorized) throw new ForbiddenException({ code: 'ACCESS_DENIED' });
   }
 }

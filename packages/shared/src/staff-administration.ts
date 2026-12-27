@@ -26,3 +26,9 @@ export interface StaffAccountRecord {
   // TODO(D01): the role catalog is unresolved, so this stays string[].
   roles: string[];
 }
+
+/** Only these fields can be edited. A `null` email removes it. */
+export interface UpdateStaffRequest {
+  fullName?: string;
+  email?: string | null;
+}

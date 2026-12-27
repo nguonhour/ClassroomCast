@@ -208,6 +208,50 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
         data: { accountStatus: 'ACTIVE' },
       });
       await request(app.getHttpServer()).get('/api/admin/staff').expect(401);
+
+      // T16.101: only the name and email change, and each change is audited.
+      const edit = (body: object, id = saved.id) =>
+        request(app.getHttpServer())
+          .patch(`/api/admin/staff/${id}`)
+          .set('Origin', webOrigin)
+          .set('Cookie', cookie)
+          .send(body);
+      const email = `${randomUUID()}@school.test`;
+      const change = { fullName: 'Renamed Staff', email };
+      expect((await edit(change).expect(200)).body).toMatchObject({
+        ...change,
+        username: input.username,
+        roles: ['TCH'],
+      });
+      await edit(change).expect(200);
+      expect(
+        await db.auditEvent.count({
+          where: { action: 'EDIT_STAFF', operationId: saved.id },
+        }),
+      ).toBe(1);
+      expect((await edit({ email: null }).expect(200)).body).toMatchObject({
+        fullName: 'Renamed Staff',
+        email: null,
+      });
+      await db.user.update({ where: { id: userId }, data: { email } });
+      await edit({ email }).expect(409);
+      await db.user.update({ where: { id: userId }, data: { email: null } });
+      for (const body of [
+        {},
+        { fullName: ' ' },
+        { username: 'other' },
+        { accountStatus: 'DISABLED' },
+        { roles: ['SYS'] },
+      ]) {
+        await edit(body).expect(400);
+      }
+      await edit(change, randomUUID()).expect(404);
+      await edit(change, 'not-a-uuid').expect(400);
+      await request(app.getHttpServer())
+        .patch(`/api/admin/staff/${saved.id}`)
+        .set('Cookie', cookie)
+        .send(change)
+        .expect(403);
       await login({
         username: input.username,
         password: input.password,

@@ -175,6 +175,10 @@ For every endpoint agree input schema, response/error schema, caller permission,
 
 `GET /api/admin/staff` requires an active SYS account. It returns every staff account, ordered by full name, with `id`, `username`, `fullName`, `email`, `accountStatus` (`ACTIVE` or `DISABLED`) and `roles`. `username` and `email` can be `null`. `roles` holds unrevoked assignments of active roles. Credentials are never returned. The list is not paginated, and it does not yet include network scopes or the last sign-in time.
 
+### Staff account editing (T16.101)
+
+`PATCH /api/admin/staff/:id` requires an active SYS account and trusted Origin. It accepts `fullName`, `email`, or both; a `null` email removes it. Username, password, roles and status cannot be edited here, and any other field is 400 INVALID_REQUEST. It returns 200 with the account as the list shows it, 404 STAFF_NOT_FOUND for an unknown ID and 409 STAFF_IDENTITY_EXISTS for an email already in use. A change writes an EDIT_STAFF audit event with the account ID as its operation ID; it does not record the old or new values. A request that changes nothing writes no event.
+
 ### Staff account creation (T16.99)
 
 `POST /api/admin/staff` requires an active SYS account and trusted Origin. Supply
