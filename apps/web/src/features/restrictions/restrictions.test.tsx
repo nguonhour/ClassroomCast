@@ -1093,4 +1093,108 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
     });
     expect(screen.getByText('Matched')).toBeInTheDocument();
   });
+
+  it('renders the UI16 Network dashboard at /net with filter health, discovered scopes, recovery banner, and recent audit operations', async () => {
+    const scopeUuid = 'f9c19484-8bd8-4506-b97e-4709776c201f';
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) {
+        return jsonResponse({ ...NET_USER, ...authMetadata() });
+      }
+      if (url.endsWith('/enforcement/health')) {
+        return jsonResponse(HEALTH_UP);
+      }
+      if (url.includes('/audit-logs')) {
+        return jsonResponse({
+          entries: [
+            {
+              id: 'aaaa1111-1111-4111-8111-111111111111',
+              occurredAt: '2026-12-28T06:15:42.000Z',
+              action: 'POLICY_RESTORED',
+              outcome: 'UNRESOLVED',
+              actor: {
+                kind: 'USER',
+                userId: NET_USER.id,
+                name: NET_USER.fullName,
+              },
+              classroom: null,
+              scope: { id: scopeUuid, name: 'Lab 3 portable kit' },
+              operationId: 'deadbeef-1111-4111-8111-111111111111',
+              correctionDetails: null,
+            },
+          ],
+          nextCursor: null,
+        });
+      }
+      if (url.endsWith(`/scopes/${scopeUuid}/status`)) {
+        return jsonResponse({
+          scopeId: scopeUuid,
+          scopeName: 'Lab 3 portable kit',
+          adapterType: 'ADGUARD_HOME',
+          networkSelector: '192.0.2.0/24',
+          uiStatus: 'UNRESOLVED',
+          statusFlags: {
+            desired: true,
+            applying: false,
+            verified: false,
+            degraded: false,
+            failed: false,
+            restoring: false,
+            restored: false,
+            unresolved: true,
+          },
+          desired: {
+            classroomSessionId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            policyProfileId: ACTIVE_PROFILE.id,
+            policyProfileName: 'Programming Lab',
+            policyVersionId: 'v-3',
+            versionNumber: 3,
+            originalConfiguration: null,
+            ownedChanges: null,
+          },
+          lease: null,
+          latestOperation: {
+            id: 'op-rec-1',
+            policyLeaseId: 'lease-1',
+            operationId: 'deadbeef-1111-4111-8111-111111111111',
+            action: 'RESTORE',
+            requestedState: 'RESTORED',
+            acceptedState: null,
+            observedState: null,
+            verifiedState: null,
+            resultState: 'UNRESOLVED',
+            retryCount: 1,
+            requestedAt: '2026-12-28T06:15:42.000Z',
+            completedAt: null,
+            verifiedAt: null,
+            externalOperationReference: null,
+          },
+          verification: {
+            readBack: null,
+            blockedDomainCheck: null,
+            allowedExceptionCheck: null,
+            restoreBaselineMatched: false,
+            checkedAt: '2026-12-28T06:15:42.000Z',
+          },
+        });
+      }
+      return jsonResponse({ message: 'Not found' }, 404);
+    });
+
+    renderApp('/net');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Network dashboard' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Recovery required')).toBeInTheDocument();
+    expect(screen.getByText(/OP-DEADBE/)).toBeInTheDocument();
+    expect(screen.getAllByText('Lab 3 portable kit').length).toBeGreaterThan(0);
+    expect(
+      screen.getByText('Restore failed (keeps retrying)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Reachable')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Apply a profile' }),
+    ).toHaveAttribute('href', '/net/apply');
+  });
 });

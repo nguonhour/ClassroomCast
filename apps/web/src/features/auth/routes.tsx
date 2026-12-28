@@ -39,7 +39,6 @@ export const authRoutes = (
     {/* Network administrator portal (NET) */}
     <Route element={<ProtectedRoute allowedRoles={['NET']} />}>
       <Route element={<NetPortalLayout />} path="/net">
-        <Route element={<PortalWorkspacePlaceholder portal="net" />} index />
         {netRestrictionRoutes}
         <Route element={<SystemStatusPage />} path="diagnostics" />
       </Route>

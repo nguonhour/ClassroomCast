@@ -1310,5 +1310,55 @@ export const en = {
       restoreNotConfirmedWarning:
         'Baseline restore was not confirmed yet. Retry restore safely or open Diagnostics and recovery.',
     },
+    netDashboard: {
+      eyebrow: 'Network administration · NET',
+      title: 'Network dashboard',
+      subtitle:
+        'Live status read back from the classroom network filter and verified checks for the kits you manage.',
+      runChecksButton: 'Run checks now',
+      checkingButton: 'Checking kits…',
+      applyProfileButton: 'Apply a profile',
+      filterCardLabel: 'Network filter health',
+      filterProtectionOn: 'DNS protection on',
+      filterProtectionOff: 'DNS protection off',
+      recoveryChip: 'Recovery required',
+      recoveryPrefix: 'Attention needed on',
+      recoverySuffix:
+        '— verify or restore the saved baseline rules before starting a restricted class on this kit.',
+      openApplyButton: 'Open apply & recovery',
+      kitsSectionTitle: 'Monitored network scopes',
+      kitsSectionHint:
+        'Scopes appear automatically after you inspect them or once activity is recorded. You can also load a scope ID below.',
+      addScopeLabel: 'Inspect a network scope ID',
+      addScopePlaceholder: 'Paste a network scope UUID',
+      addScopeButton: 'Check scope',
+      invalidScopeError: 'Enter a valid network scope UUID to check.',
+      scopeNotFoundError:
+        'That network scope ID was not found or is outside your assigned scopes.',
+      colKit: 'Kit',
+      colRunning: 'Running now',
+      colChecked: 'Last checked',
+      colStatus: 'Status',
+      colAction: 'Action',
+      runningBaseline: 'Baseline (no ClassroomCast rules)',
+      runningUnknownPrefix: 'Unknown —',
+      runningUnknownSuffix: 'may still be active',
+      notCheckedYet: 'Not checked',
+      manageButton: 'Manage',
+      emptyScopes:
+        'No network scopes loaded yet. Enter a scope UUID above or open Apply and verify to inspect a kit.',
+      verifiedCardTitle: 'What “verified” means',
+      verifiedSteps: [
+        'The network filter reports back the exact rules that were sent.',
+        'DNS checks confirm a blocked domain is blocked and an approved exception stays reachable.',
+        'ClassroomCast local joining and media paths stay reachable.',
+      ],
+      verifiedFootnote:
+        'Anything less is shown as check failed or unresolved — never assumed to have worked.',
+      recentOpsTitle: 'Recent operations',
+      recentOpsEmpty: 'No recent network operations recorded for your scopes.',
+      recentOpsFootnote:
+        'Only actions and verification results are logged — never which websites students visit.',
+    },
   },
 } as const;

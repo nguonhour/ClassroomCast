@@ -1,6 +1,7 @@
 import type {
   ApiErrorResponse,
   ApplyScopePolicyRequest,
+  AuditLogResponse,
   CreatePolicyProfileRequest,
   EnforcementHealthResponse,
   PolicyOperationStatusResponse,
@@ -427,6 +428,31 @@ export async function reconcileScopePolicyApi(
       body: JSON.stringify(input),
     });
     return parseOperationResponse(response);
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+export type NetAuditLogResult =
+  | { status: 'ok'; data: AuditLogResponse }
+  | { status: 'unauthorized' | 'forbidden' | 'error' };
+
+/** Calls GET /api/audit-logs?limit=N for NET scoped audit history. */
+export async function listNetAuditLogsApi(
+  limit = 25,
+): Promise<NetAuditLogResult> {
+  try {
+    const response = await staffApiFetch(`/audit-logs?limit=${limit}`);
+    if (response.ok) {
+      const data = await readJsonSafe<AuditLogResponse>(response);
+      if (data && Array.isArray(data.entries)) {
+        return { status: 'ok', data };
+      }
+      return { status: 'error' };
+    }
+    if (response.status === 401) return { status: 'unauthorized' };
+    if (response.status === 403) return { status: 'forbidden' };
+    return { status: 'error' };
   } catch {
     return { status: 'error' };
   }

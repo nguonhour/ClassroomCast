@@ -2,6 +2,7 @@ import { Route } from 'react-router';
 import { AdminProfileEditorPage } from './pages/admin-profile-editor-page';
 import { AdminProfilesPage } from './pages/admin-profiles-page';
 import { NetApplyPage } from './pages/net-apply-page';
+import { NetDashboardPage } from './pages/net-dashboard-page';
 import { TeacherRestrictionsPage } from './pages/teacher-restrictions-page';
 
 /** System administrator restriction profile routes (`/sys/profiles/*`). */
@@ -27,6 +28,7 @@ export const sysRestrictionRoutes = (
  */
 export const netRestrictionRoutes = (
   <>
+    <Route element={<NetDashboardPage />} index />
     <Route element={<NetApplyPage />} path="apply" />
     <Route element={<AdminProfilesPage portal="net" />} path="profiles" />
     <Route
