@@ -101,6 +101,11 @@ export class ClassroomManagementController {
     return this.classrooms.detail(req.user.id, id);
   }
 
+  @Get('sessions/:id/summary')
+  summary(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.classrooms.summary(req.user, id);
+  }
+
   @Patch('sessions/:id')
   @ApiBody({
     schema: {

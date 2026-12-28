@@ -7,7 +7,10 @@ import { hash } from '@node-rs/argon2';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { ConfigService } from '@nestjs/config';
-import type { ClassroomRecord } from '@classroomcast/shared';
+import type {
+  ClassroomRecord,
+  ClassroomSummaryResponse,
+} from '@classroomcast/shared';
 import { AppModule } from '../../../src/app.module';
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
@@ -565,6 +568,128 @@ describe('Teacher classroom management (T13.04–T13.19)', () => {
       .send({ policyProfileId: randomUUID() })
       .expect(409);
     await deletePath(path).set('Cookie', owner).expect(409);
+  });
+  it('summarises the details and outcomes of an owned class (T21.06)', async () => {
+    const created = (await post(await input()).expect(201))
+      .body as ClassroomRecord;
+    const { id: classroomSessionId, scopeId } = created;
+    const path = `/api/sessions/${classroomSessionId}/summary`;
+    const read = async () =>
+      (await http().get(path).set('Cookie', owner).expect(200))
+        .body as ClassroomSummaryResponse;
+
+    await http().get(path).expect(401);
+    await http().get(path).set('Cookie', other).expect(404);
+    await http().get(path).set('Cookie', admin).expect(403);
+    await http()
+      .get(`/api/sessions/${randomUUID()}/summary`)
+      .set('Cookie', owner)
+      .expect(404);
+
+    const before = await read();
+    expect(before).toMatchObject({
+      classroomState: 'CREATED',
+      networkState: 'NO_RESTRICTIONS',
+      policyVersionNumber: null,
+      participantCounts: {
+        PENDING: 0,
+        ADMITTED: 0,
+        REJECTED: 0,
+        REMOVED: 0,
+        BLOCKED: 0,
+      },
+      attendance: { classState: 'NOT_STARTED', expected: 0 },
+    });
+    expect(before).not.toHaveProperty('participants');
+
+    const profile = await db.policyProfile.create({
+      data: {
+        name: `e2e-summary-${randomUUID()}`,
+        status: 'ACTIVE',
+        versions: {
+          create: {
+            versionNumber: 3,
+            content: {
+              defaultMode: 'ALLOW_ALL',
+              blockedDomains: ['blocked.test'],
+              allowedDomains: [],
+            },
+          },
+        },
+      },
+      include: { versions: true },
+    });
+    try {
+      await db.classroomSession.update({
+        where: { id: classroomSessionId },
+        data: {
+          classroomState: 'ENDED',
+          openedAt: new Date(Date.now() - 60_000),
+          endedAt: new Date(),
+          policyProfileId: profile.id,
+        },
+      });
+      // Class closed, network not put back: two separate results.
+      await db.policyLease.create({
+        data: {
+          classroomSessionId,
+          scopeId,
+          policyVersionId: profile.versions[0].id,
+          leaseState: 'UNRESOLVED',
+          expiresAt: new Date(),
+        },
+      });
+      for (const admissionState of ['ADMITTED', 'ADMITTED', 'REMOVED'])
+        await fixtures.createParticipant({
+          classroomSessionId,
+          identityReference: randomUUID(),
+          admissionState,
+          requestedAt: new Date(),
+        });
+      await db.expectedRosterEntry.create({
+        data: {
+          classroomSessionId,
+          name: 'Bopha Heng',
+          source: 'MANUAL',
+          createdBy: ids[0],
+        },
+      });
+
+      expect(await read()).toMatchObject({
+        title: 'Physics',
+        capacity: 20,
+        teacherName: 'Classroom test teacher',
+        classroomState: 'ENDED',
+        networkState: 'RESTORE_FAILED',
+        policyProfileName: profile.name,
+        policyVersionNumber: 3,
+        participantCounts: {
+          PENDING: 0,
+          ADMITTED: 2,
+          REJECTED: 0,
+          REMOVED: 1,
+          BLOCKED: 0,
+        },
+        attendance: {
+          classState: 'ENDED',
+          finalisedAt: null,
+          expected: 1,
+          pending: 1,
+          absent: 0,
+        },
+      });
+    } finally {
+      await db.expectedRosterEntry.deleteMany({
+        where: { classroomSessionId },
+      });
+      await db.policyLease.deleteMany({ where: { classroomSessionId } });
+      await db.classroomSession.update({
+        where: { id: classroomSessionId },
+        data: { policyProfileId: null },
+      });
+      await db.policyVersion.deleteMany({ where: { profileId: profile.id } });
+      await db.policyProfile.delete({ where: { id: profile.id } });
+    }
   });
   it('requires an active broadcast to stop before cancelling a created class', async () => {
     const res = await post(await input()).expect(201);

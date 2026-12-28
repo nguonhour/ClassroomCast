@@ -8,6 +8,7 @@ import type {
   AttendanceErrorCode,
   AttendanceResponse,
   AttendanceStatus,
+  AttendanceSummary,
   CorrectAttendanceRequest,
   CorrectedAttendanceStatus,
   StudentAttendance,
@@ -17,6 +18,11 @@ import { classStateOf } from '../admission/class-state';
 import { RealtimeServer } from '../realtime/realtime.server';
 import { PrismaService } from '../../common/database/prisma.service';
 import { auditClassroom } from '../audit/classroom-audit';
+import {
+  attendanceCsv,
+  attendanceFileName,
+  attendanceSummary,
+} from './attendance-report';
 import { ON_TIME_MS, rosterEntryFor } from './attendance-rules';
 import { syncAttendance } from './attendance-sync';
 
@@ -155,6 +161,31 @@ export class AttendanceService {
     });
     checkOwner(classroom?.teacherId, params.teacherId);
     return readAttendance(this.prisma, params.classroomSessionId);
+  }
+
+  async summary(params: OwnClass): Promise<AttendanceSummary> {
+    return attendanceSummary(await this.list(params));
+  }
+
+  /** The attendance report as a CSV file, in any class state (T21.05). */
+  async export(
+    params: OwnClass & { timeZone: string },
+  ): Promise<{ fileName: string; csv: string }> {
+    const attendance = await this.list(params);
+    const { title, openedAt, createdAt } =
+      await this.prisma.classroomSession.findUniqueOrThrow({
+        where: { id: params.classroomSessionId },
+        select: { title: true, openedAt: true, createdAt: true },
+      });
+    return {
+      fileName: attendanceFileName({
+        title,
+        date: openedAt ?? createdAt,
+        finalised: attendance.finalisedAt !== null,
+        timeZone: params.timeZone,
+      }),
+      csv: attendanceCsv(attendance, params.timeZone),
+    };
   }
 
   match(

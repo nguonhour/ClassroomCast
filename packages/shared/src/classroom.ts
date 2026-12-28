@@ -1,3 +1,5 @@
+import type { AttendanceSummary } from './attendance.js';
+
 // Shared classroom UI/API contracts aligned with docs/database/detailed-database-design.md
 // and docs/architecture/05-api-design.md.
 // TODO(D27): classroom/broadcast/policy state vocabularies are candidate sets
@@ -26,13 +28,10 @@ export type ClassroomNetworkState =
   | 'RESTORE_FAILED';
 
 export type WaitingParticipantState =
-  | 'PENDING'
-  | 'ADMITTED'
-  | 'REJECTED'
-  | 'REMOVED'
-  | 'BLOCKED';
+  'PENDING' | 'ADMITTED' | 'REJECTED' | 'REMOVED' | 'BLOCKED';
 
-export type StudentConnectionState = 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED';
+export type StudentConnectionState =
+  'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED';
 
 export interface EnforcementScopeOption {
   id: string;
@@ -79,6 +78,26 @@ export interface ClassroomRecord {
   openedAt: string | null;
   endedAt: string | null;
   participants: ClassroomParticipantRecord[];
+}
+
+/**
+ * `200` result of `GET /api/sessions/:id/summary` (T21.06): the details of a
+ * class and how each part of it turned out. Class, sharing and network
+ * results stay separate. Available in any class state.
+ */
+export interface ClassroomSummaryResponse extends Omit<
+  ClassroomRecord,
+  'participants'
+> {
+  teacherName: string;
+  /**
+   * Profile version of the latest attempt to restrict this class, or `null`.
+   * `networkState` says how that attempt turned out.
+   */
+  policyVersionNumber: number | null;
+  /** Guests by their latest admission state. */
+  participantCounts: Record<WaitingParticipantState, number>;
+  attendance: AttendanceSummary;
 }
 
 export interface CreateClassroomRequest {
