@@ -39,6 +39,22 @@ const TEACHER_USER: StaffUser = {
   roles: ['TCH'],
 };
 
+const NET_USER: StaffUser = {
+  id: 'u-net',
+  username: 'netadmin',
+  fullName: 'Ratanak Pov',
+  roles: ['NET'],
+};
+
+const TEACHER_OPERATOR_USER: StaffUser = {
+  id: 'u-tch-net',
+  username: 'teacher-net',
+  fullName: 'Sokha Net',
+  roles: ['TCH', 'NET'],
+};
+
+const TEST_SCOPE_UUID = 'f9c19484-8bd8-4506-b97e-4709776c201f';
+
 function authMetadata() {
   const now = Date.now();
   return {
@@ -394,6 +410,17 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
       'Focused quiz rules',
     );
 
+    // Add required network scope UUID (PR #80, T16.63)
+    const scopeInput = screen.getByLabelText('Network scope ID');
+    await user.type(scopeInput, 'not-a-uuid');
+    await user.click(screen.getByRole('button', { name: 'Add scope' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/valid network scope/i);
+
+    await user.clear(scopeInput);
+    await user.type(scopeInput, TEST_SCOPE_UUID);
+    await user.click(screen.getByRole('button', { name: 'Add scope' }));
+    expect(screen.getByText(TEST_SCOPE_UUID)).toBeInTheDocument();
+
     const blockInput = screen.getByLabelText('Site to block');
     const blockSection = blockInput.closest('div')?.parentElement;
     expect(blockSection).not.toBeNull();
@@ -443,6 +470,7 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
 
     await waitFor(() => {
       expect(createdPayload).toEqual({
+        scopeIds: [TEST_SCOPE_UUID],
         name: 'Quiz Focus',
         description: 'Focused quiz rules',
         defaultMode: 'ALLOW_ALL',
@@ -454,6 +482,61 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
     expect(await screen.findByRole('status')).toHaveTextContent(
       /Saved as version 1\. Nothing changed on any network\./i,
     );
+  });
+
+  it('lets NET inspect assigned profiles read-only and approve a version for a scope (T16.63)', async () => {
+    let approvedUrl: string | null = null;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/auth/me')) {
+        return jsonResponse({ ...NET_USER, ...authMetadata() });
+      }
+      if (url.endsWith('/policy-profiles') && method === 'GET') {
+        return jsonResponse([ACTIVE_PROFILE]);
+      }
+      if (
+        url.endsWith(`/policy-profiles/${ACTIVE_PROFILE.id}`) &&
+        method === 'GET'
+      ) {
+        return jsonResponse(ACTIVE_PROFILE_DETAIL);
+      }
+      if (url.includes('/approve') && method === 'POST') {
+        approvedUrl = url;
+        return new Response(null, { status: 204 });
+      }
+      return jsonResponse({ message: 'Not found' }, 404);
+    });
+
+    const user = userEvent.setup();
+    renderApp('/net/profiles');
+
+    expect(await screen.findByText('Programming Lab')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'New profile' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Archive' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /Inspect & approve/i }));
+
+    expect(
+      await screen.findByText('Approve a version for your kit'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Profile name')).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Network scope ID'), TEST_SCOPE_UUID);
+    await user.click(screen.getByRole('button', { name: 'Approve version' }));
+
+    await waitFor(() => {
+      expect(approvedUrl).toContain(
+        `/policy-profiles/${ACTIVE_PROFILE.id}/scopes/${TEST_SCOPE_UUID}/versions/v-3/approve`,
+      );
+    });
+    expect(
+      await screen.findByText(/Approved version 3 for this network scope/i),
+    ).toBeInTheDocument();
   });
 
   it('displays server INVALID_POLICY_RULES issues next to the affected rule on edit (T16.69)', async () => {
@@ -611,11 +694,11 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (url.endsWith('/auth/me')) {
-        return jsonResponse({ ...TEACHER_USER, ...authMetadata() });
+        return jsonResponse({ ...TEACHER_OPERATOR_USER, ...authMetadata() });
       }
       if (url.endsWith('/sessions')) return jsonResponse([classroom]);
       if (url.endsWith('/scopes')) return jsonResponse(SAMPLE_SCOPES);
-      if (url.endsWith('/policy-profiles')) {
+      if (url.includes('/policy-profiles')) {
         return jsonResponse([ACTIVE_PROFILE]);
       }
       if (url.endsWith('/enforcement/health')) return jsonResponse(HEALTH_UP);
@@ -745,6 +828,9 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
       },
     };
 
+    let scopeStatusAfterRetry = unresolvedStatus;
+    let endRetried = false;
+
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -753,14 +839,26 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
       }
       if (url.endsWith('/sessions')) return jsonResponse([endedClass]);
       if (url.endsWith('/scopes')) return jsonResponse(SAMPLE_SCOPES);
-      if (url.endsWith('/policy-profiles')) {
+      if (url.includes('/policy-profiles')) {
         return jsonResponse([ACTIVE_PROFILE]);
       }
       if (url.endsWith('/scopes/scope-kit-a/status')) {
-        return jsonResponse(unresolvedStatus);
+        return jsonResponse(scopeStatusAfterRetry);
       }
-      if (url.endsWith('/scopes/scope-kit-a/restore') && method === 'POST') {
-        return jsonResponse(restoredOp);
+      if (url.endsWith('/sessions/cls-1/end') && method === 'POST') {
+        endRetried = true;
+        scopeStatusAfterRetry = {
+          ...unresolvedStatus,
+          uiStatus: restoredOp.uiStatus,
+          statusFlags: restoredOp.statusFlags,
+          lease: restoredOp.lease,
+          latestOperation: restoredOp.operation,
+          verification: restoredOp.verification,
+        };
+        return jsonResponse({
+          ...endedClass,
+          networkState: 'RESTORED',
+        });
       }
       return jsonResponse({ message: 'Not found' }, 404);
     });
@@ -775,13 +873,223 @@ describe('Restriction profiles & policy enforcement status UI (T16.65–T16.70, 
     ).toBeGreaterThan(0);
     expect(await screen.findByText('Not confirmed')).toBeInTheDocument();
 
-    // Retry restore succeeds and shows verified baseline restoration
+    // Teacher Retry restore calls POST /api/sessions/:id/end (PR #81) and verifies baseline
     await user.click(screen.getByRole('button', { name: 'Retry restore' }));
 
     await waitFor(() => {
+      expect(endRetried).toBe(true);
       expect(screen.getAllByText('Restored · verified').length).toBeGreaterThan(
         0,
       );
+    });
+    expect(screen.getByText('Matched')).toBeInTheDocument();
+  });
+
+  it('lets NET load a scope, apply and verify an approved profile, and restore baseline rules (UI16b)', async () => {
+    window.sessionStorage.clear();
+    let appliedBody: Record<string, unknown> | null = null;
+    let restoreCalled = false;
+
+    const classroomUuid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const initialStatus: ScopePolicyStatusResponse = {
+      scopeId: TEST_SCOPE_UUID,
+      scopeName: 'Development classroom network',
+      adapterType: 'ADGUARD_HOME',
+      networkSelector: '192.0.2.0/24',
+      uiStatus: 'DESIRED',
+      statusFlags: {
+        desired: true,
+        applying: false,
+        verified: false,
+        degraded: false,
+        failed: false,
+        restoring: false,
+        restored: false,
+        unresolved: false,
+      },
+      desired: {
+        classroomSessionId: classroomUuid,
+        policyProfileId: ACTIVE_PROFILE.id,
+        policyProfileName: ACTIVE_PROFILE.name,
+        policyVersionId: ACTIVE_PROFILE.latestVersion.id,
+        versionNumber: ACTIVE_PROFILE.versionNumber,
+        originalConfiguration: null,
+        ownedChanges: null,
+      },
+      lease: null,
+      latestOperation: null,
+      verification: {
+        readBack: null,
+        blockedDomainCheck: null,
+        allowedExceptionCheck: null,
+        restoreBaselineMatched: null,
+        checkedAt: null,
+      },
+    };
+
+    const verifiedOp: PolicyOperationStatusResponse = {
+      scopeId: TEST_SCOPE_UUID,
+      uiStatus: 'VERIFIED',
+      statusFlags: {
+        desired: false,
+        applying: false,
+        verified: true,
+        degraded: false,
+        failed: false,
+        restoring: false,
+        restored: false,
+        unresolved: false,
+      },
+      desired: initialStatus.desired!,
+      lease: {
+        id: 'lease-net-1',
+        classroomSessionId: classroomUuid,
+        scopeId: TEST_SCOPE_UUID,
+        policyVersionId: ACTIVE_PROFILE.latestVersion.id,
+        leaseState: 'VERIFIED',
+        expiresAt: '2026-12-28T13:00:00.000Z',
+        createdAt: '2026-12-28T11:00:00.000Z',
+        updatedAt: '2026-12-28T11:00:05.000Z',
+      },
+      operation: {
+        id: 'op-apply-1',
+        policyLeaseId: 'lease-net-1',
+        operationId: 'apply-net-1',
+        action: 'APPLY',
+        requestedState: 'VERIFIED',
+        acceptedState: 'ACCEPTED',
+        observedState: 'VERIFIED',
+        verifiedState: 'VERIFIED',
+        resultState: 'COMPLETED',
+        retryCount: 0,
+        requestedAt: '2026-12-28T11:00:00.000Z',
+        completedAt: '2026-12-28T11:00:05.000Z',
+        verifiedAt: '2026-12-28T11:00:05.000Z',
+        externalOperationReference: null,
+      },
+      verification: {
+        readBack: {
+          passed: true,
+          protectionEnabled: true,
+          filteringEnabled: true,
+          missingOwnedChanges: [],
+          remainingOwnedChanges: [],
+          missingBaselineRules: [],
+          missingBaselineServices: [],
+          externalAdditions: [],
+          checkedAt: '2026-12-28T11:00:05.000Z',
+        },
+        blockedDomainCheck: {
+          domain: 'youtube.com',
+          expected: 'BLOCKED',
+          observed: 'BLOCKED',
+          passed: true,
+          answers: ['0.0.0.0'],
+          checkedAt: '2026-12-28T11:00:05.000Z',
+        },
+        allowedExceptionCheck: {
+          domain: 'developer.mozilla.org',
+          expected: 'ALLOWED',
+          observed: 'ALLOWED',
+          passed: true,
+          answers: ['192.0.2.10'],
+          checkedAt: '2026-12-28T11:00:05.000Z',
+        },
+        restoreBaselineMatched: null,
+        checkedAt: '2026-12-28T11:00:05.000Z',
+      },
+    };
+
+    const restoredOp: PolicyOperationStatusResponse = {
+      ...verifiedOp,
+      uiStatus: 'RESTORED',
+      statusFlags: {
+        ...verifiedOp.statusFlags,
+        verified: false,
+        restored: true,
+      },
+      lease: { ...verifiedOp.lease, leaseState: 'RESTORED' },
+      operation: {
+        ...verifiedOp.operation,
+        id: 'op-restore-1',
+        operationId: 'restore-net-1',
+        action: 'RESTORE',
+      },
+      verification: {
+        ...verifiedOp.verification,
+        restoreBaselineMatched: true,
+      },
+    };
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/auth/me')) {
+        return jsonResponse({ ...NET_USER, ...authMetadata() });
+      }
+      if (url.endsWith(`/scopes/${TEST_SCOPE_UUID}/status`)) {
+        return jsonResponse(initialStatus);
+      }
+      if (url.endsWith('/enforcement/health')) {
+        return jsonResponse(HEALTH_UP);
+      }
+      if (url.includes('/policy-profiles?')) {
+        return jsonResponse([ACTIVE_PROFILE]);
+      }
+      if (
+        url.endsWith(`/scopes/${TEST_SCOPE_UUID}/policy-operations`) &&
+        method === 'POST'
+      ) {
+        appliedBody = JSON.parse(String(init?.body ?? '{}')) as Record<
+          string,
+          unknown
+        >;
+        return jsonResponse(verifiedOp);
+      }
+      if (
+        url.endsWith(`/scopes/${TEST_SCOPE_UUID}/restore`) &&
+        method === 'POST'
+      ) {
+        restoreCalled = true;
+        return jsonResponse(restoredOp);
+      }
+      return jsonResponse({ message: 'Not found' }, 404);
+    });
+
+    const user = userEvent.setup();
+    renderApp('/net/apply');
+
+    const scopeField = await screen.findByLabelText('Network scope ID');
+    await user.type(scopeField, TEST_SCOPE_UUID);
+    await user.click(screen.getByRole('button', { name: 'Load scope status' }));
+
+    expect(
+      await screen.findByText('Development classroom network'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Class session ID')).toHaveValue(
+      classroomUuid,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Save current rules and apply' }),
+    );
+
+    await waitFor(() => {
+      expect(appliedBody).toMatchObject({
+        classroomSessionId: classroomUuid,
+        policyProfileId: ACTIVE_PROFILE.id,
+      });
+    });
+    expect(
+      await screen.findByText('Restrictions verified'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Match')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Restore network' }));
+
+    await waitFor(() => {
+      expect(restoreCalled).toBe(true);
+      expect(screen.getByText('Restored · verified')).toBeInTheDocument();
     });
     expect(screen.getByText('Matched')).toBeInTheDocument();
   });
