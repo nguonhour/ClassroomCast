@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Query,
   Req,
 } from '@nestjs/common';
 import {
@@ -15,6 +16,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -23,10 +25,31 @@ import type {
   ParticipantReadErrorCode,
   ParticipantSummary,
 } from '@classroomcast/shared';
+import Joi from 'joi';
 import type { StaffRequest } from '../auth/staff-auth.guard';
 import { RequireStaffRole } from '../auth/staff-role.guard';
 import { errorBody } from '../../common/openapi/error-body';
-import { ParticipantDirectoryService } from './participant-directory.service';
+import { PAGE_API_QUERIES, pageQuery } from '../../common/pagination/page';
+import {
+  ParticipantDirectoryService,
+  type ParticipantQuery,
+} from './participant-directory.service';
+
+const ADMISSION_STATES = [
+  'PENDING',
+  'ADMITTED',
+  'REJECTED',
+  'REMOVED',
+  'BLOCKED',
+];
+const CONNECTION_STATES = ['CONNECTED', 'DISCONNECTED'];
+
+const listSchema = pageQuery<
+  Pick<ParticipantQuery, 'admissionState' | 'connectionState'>
+>({
+  admissionState: Joi.string().valid(...ADMISSION_STATES),
+  connectionState: Joi.string().valid(...CONNECTION_STATES),
+});
 
 const fail = (code: ParticipantReadErrorCode) => ({ code });
 
@@ -56,9 +79,9 @@ const SUMMARY_SCHEMA = {
     displayName: { type: 'string', nullable: true },
     admissionState: {
       type: 'string',
-      enum: ['PENDING', 'ADMITTED', 'REJECTED', 'REMOVED', 'BLOCKED'],
+      enum: ADMISSION_STATES,
     },
-    connectionState: { type: 'string', enum: ['CONNECTED', 'DISCONNECTED'] },
+    connectionState: { type: 'string', enum: CONNECTION_STATES },
     requestedAt: { type: 'string', format: 'date-time' },
     admittedAt: nullableTime,
     rejectedAt: nullableTime,
@@ -99,25 +122,57 @@ export class ParticipantDirectoryController {
 
   @ApiOperation({ summary: 'List the participants of a class' })
   @ApiOkResponse({
-    description: 'Every participant, oldest request first.',
+    description: 'One page of participants, oldest request first.',
     schema: {
       type: 'object',
-      required: ['participants'],
-      properties: { participants: { type: 'array', items: SUMMARY_SCHEMA } },
+      required: ['participants', 'total', 'nextCursor'],
+      properties: {
+        participants: { type: 'array', items: SUMMARY_SCHEMA },
+        total: { type: 'integer', minimum: 0 },
+        nextCursor: { type: 'string', format: 'uuid', nullable: true },
+      },
     },
   })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    description: 'Part of the name, in any letter case.',
+    schema: { type: 'string' },
+  })
+  @ApiQuery({
+    name: 'admissionState',
+    required: false,
+    schema: { type: 'string', enum: ADMISSION_STATES },
+  })
+  @ApiQuery({
+    name: 'connectionState',
+    required: false,
+    schema: { type: 'string', enum: CONNECTION_STATES },
+  })
+  @ApiQuery(PAGE_API_QUERIES[0])
+  @ApiQuery(PAGE_API_QUERIES[1])
   @Get(':id/participants')
   @RequireStaffRole('TCH')
   async list(
     @Param('id', uuid) classroomSessionId: string,
+    @Query() query: unknown,
     @Req() request: StaffRequest,
   ): Promise<ParticipantListResponse> {
+    const search = listSchema.validate(query);
+    if (search.error) {
+      throw new BadRequestException({
+        ...fail('INVALID_REQUEST'),
+        message: search.error.message,
+      });
+    }
     const result = await this.directory.list({
       teacherId: request.user.id,
       classroomSessionId,
+      query: search.value,
     });
     if (result.status !== 'ok') throw toError(result.status);
-    return { participants: result.participants };
+    const { participants, total, nextCursor } = result;
+    return { participants, total, nextCursor };
   }
 
   @ApiOperation({ summary: 'Read one participant of a class' })
