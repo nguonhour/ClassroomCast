@@ -78,14 +78,14 @@ Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
 Prerequisite from the roadmap — Auth and audit schema.
 
-| Task    | Deliverable               | What you do                                                                       | Size / priority | Status  | Evidence |
-| ------- | ------------------------- | --------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.108 | Create admin dashboard    | Give administrators an entry page for managing staff, settings and audit records. | S / Must        | Planned | —        |
-| T16.109 | Create staff table        | Show staff identities, assigned roles and account status in a manageable list.    | S / Must        | Planned | —        |
-| T16.110 | Create staff form         | Collect and validate staff account details for creation or editing.               | S / Must        | Planned | —        |
-| T16.111 | Create role assignment UI | Show roles the administrator can assign and submit the selected changes.          | S / Must        | Planned | —        |
-| T16.112 | Create audit log UI       | Let authorized staff inspect recorded actions, actors, times and outcomes.        | S / Must        | Planned | —        |
-| T16.113 | Create settings UI        | Display current settings and report whether submitted changes were saved.         | S / Must        | Planned | —        |
+| Task    | Deliverable               | What you do                                                                       | Size / priority | Status         | Evidence                                                                                                                                |
+| ------- | ------------------------- | --------------------------------------------------------------------------------- | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| T16.108 | Create admin dashboard    | Give administrators an entry page for managing staff, settings and audit records. | S / Must        | Tested locally | `feat/admin-ui`: `features/admin/pages/sys-home-page.tsx` (UI15), `admin-api.ts`, `routes.tsx`, `admin.test.tsx`                        |
+| T16.109 | Create staff table        | Show staff identities, assigned roles and account status in a manageable list.    | S / Must        | Tested locally | `feat/admin-ui`: `features/admin/pages/admin-users-page.tsx` (UI24), `admin.test.tsx`                                                   |
+| T16.110 | Create staff form         | Collect and validate staff account details for creation or editing.               | S / Must        | Tested locally | `feat/admin-ui`: `pages/staff-create-page.tsx` (UI25), `pages/staff-edit-page.tsx` (UI26), `disable-staff-dialog.tsx`, `admin.test.tsx` |
+| T16.111 | Create role assignment UI | Show roles the administrator can assign and submit the selected changes.          | S / Must        | Tested locally | `feat/admin-ui`: `features/admin/pages/staff-edit-page.tsx` (UI27, `TODO(D01)`, `TODO(D14)`), `admin.test.tsx`                          |
+| T16.112 | Create audit log UI       | Let authorized staff inspect recorded actions, actors, times and outcomes.        | S / Must        | Tested locally | `feat/admin-ui`: `features/admin/pages/admin-audit-page.tsx` (UI29, `TODO(D13)`), `admin-helpers.ts`, `admin.test.tsx`                  |
+| T16.113 | Create settings UI        | Display current settings and report whether submitted changes were saved.         | S / Must        | Tested locally | `feat/admin-ui`: `features/admin/pages/app-settings-page.tsx` (UI28, `TODO(D13)`), `admin.test.tsx`                                     |
 
 ## Integration tests
 
@@ -107,6 +107,8 @@ Prerequisite from the roadmap — Integrated core features.
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
+- **Administrator UI (T16.108–T16.113), 28 December 2026.** Implemented on `feat/admin-ui` against merged PR #82 (`feat/administration`): `SysHomePage` (UI15), `AdminUsersPage` (UI24), `StaffCreatePage` (UI25), `StaffEditPage` (UI26/27) with `DisableStaffDialog`, `AppSettingsPage` (UI28), and `AdminAuditPage` (UI29).
+  - **Open decisions & model boundaries:** `SYS` role assignment/removal remains read-only (`TODO(D14)`), role catalog stays `string[]` (`TODO(D01)`), audit retention duration stays server-managed (`TODO(D13)`), and unsupported prototype fields (last sign-in, password reset, invite emails, account re-enable, per-kit grants) are omitted rather than faked.
 - **Teacher broadcast controls UI (T16.44–T16.47), 25 December 2026.** Rebased onto `develop` (`c4634d5`, including PR #60) on `feat/broadcast-controls-ui`. Restores `RealtimeModule` deduplication, `RealtimeServer.notifyBroadcastState`, and `'broadcast:state'` in `packages/shared/src/realtime.ts` (dropped during merge commit `7dc83f0`), and adds `StopBroadcastDialog` (`T16.46`), `BroadcastStatusIndicator` (`T16.47`), `BroadcastControlsBar`, and browser detection on UI07 `ScreenSharePage`.
   - **D08 / D09 pending:** Pause mutes video, screen audio, and mic while keeping the class open (`TODO(D08)`); browser audio warnings follow UI07 `ScreenShare.dc.html` (`TODO(D09)`).
 - **Participant management UI (T16.09–T16.13), 22 December 2026.** Merged into `develop` via PR #63 (`1340876`), integrated directly with `@classroomcast/shared`, PR #53, and PR #54.
