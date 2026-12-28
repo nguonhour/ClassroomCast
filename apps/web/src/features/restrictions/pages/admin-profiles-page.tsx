@@ -19,14 +19,14 @@ export interface AdminProfilesPageProps {
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
 /**
- * UI11 · Restriction profiles list (AdminProfiles.dc.html) — T16.65.
- * Wired to GET /api/policy-profiles and POST /api/policy-profiles/:id/archive.
- * TODO(D15): both SYS and NET may manage profiles until D15 finalizes
- * scope-level approval permissions.
+ * UI11 · Restriction profiles list (AdminProfiles.dc.html) — T16.65, T16.63.
+ * SYS manages (create, edit, archive) profiles; NET inspects assigned profiles
+ * and approves saved versions per network scope.
  */
 export function AdminProfilesPage({ portal }: AdminProfilesPageProps) {
   const basePath = portal === 'net' ? '/net/profiles' : '/sys/profiles';
   const eyebrow = portal === 'net' ? en.roles.NET.code : en.roles.SYS.code;
+  const canManageProfiles = portal === 'sys';
 
   const [profiles, setProfiles] = useState<PolicyProfileRecord[]>([]);
   const [loadState, setLoadState] = useState<
@@ -114,18 +114,22 @@ export function AdminProfilesPage({ portal }: AdminProfilesPageProps) {
             {en.restrictions.list.title}
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-ink-2">
-            {en.restrictions.list.subtitle}
+            {canManageProfiles
+              ? en.restrictions.list.subtitle
+              : en.restrictions.list.netSubtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button asChild variant="hero">
-            <Link to={`${basePath}/new`}>
-              <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-              {en.restrictions.list.newProfileButton}
-            </Link>
-          </Button>
-        </div>
+        {canManageProfiles && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button asChild variant="hero">
+              <Link to={`${basePath}/new`}>
+                <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+                {en.restrictions.list.newProfileButton}
+              </Link>
+            </Button>
+          </div>
+        )}
       </header>
 
       {statusNotice && (
@@ -237,18 +241,22 @@ export function AdminProfilesPage({ portal }: AdminProfilesPageProps) {
                   {en.restrictions.list.emptyTitle}
                 </h2>
                 <p className="max-w-xl text-sm leading-relaxed text-ink-2">
-                  {en.restrictions.list.emptyBody}
+                  {canManageProfiles
+                    ? en.restrictions.list.emptyBody
+                    : en.restrictions.list.netEmptyBody}
                 </p>
-                <Button asChild variant="primary">
-                  <Link to={`${basePath}/new`}>
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                    {en.restrictions.list.newProfileButton}
-                  </Link>
-                </Button>
+                {canManageProfiles && (
+                  <Button asChild variant="primary">
+                    <Link to={`${basePath}/new`}>
+                      <Plus
+                        aria-hidden="true"
+                        className="size-4"
+                        strokeWidth={2}
+                      />
+                      {en.restrictions.list.newProfileButton}
+                    </Link>
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : filteredProfiles.length === 0 ? (
@@ -347,10 +355,13 @@ export function AdminProfilesPage({ portal }: AdminProfilesPageProps) {
                                   />
                                   {profile.archived
                                     ? en.restrictions.list.viewButton
-                                    : en.restrictions.list.editButton}
+                                    : canManageProfiles
+                                      ? en.restrictions.list.editButton
+                                      : en.restrictions.list
+                                          .inspectApproveButton}
                                 </Link>
                               </Button>
-                              {!profile.archived && (
+                              {canManageProfiles && !profile.archived && (
                                 <Button
                                   onClick={() => setArchiveTarget(profile)}
                                   size="sm"

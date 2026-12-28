@@ -7,6 +7,7 @@ import type {
 } from '@classroomcast/shared';
 import { AlertTriangle, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/features/auth/auth-context';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
 import {
@@ -24,6 +25,11 @@ import {
 export interface PolicyStatusPanelProps {
   classroom: ClassroomRecord;
   onStatusUpdated?: (status: ScopePolicyStatusResponse) => void;
+  /**
+   * Teacher-authorized restoration retry (`POST /api/sessions/:id/end`, PR #81)
+   * when an ENDED/ENDING classroom still holds an active or unresolved lease.
+   */
+  onRetryTeacherRestore?: () => Promise<string | null>;
 }
 
 function formatProbeValue(probe: DomainProbeResult | null): string {
@@ -74,7 +80,12 @@ export function PolicyStatusPanel(props: PolicyStatusPanelProps) {
 function PolicyStatusPanelInner({
   classroom,
   onStatusUpdated,
+  onRetryTeacherRestore,
 }: PolicyStatusPanelProps) {
+  const { user } = useAuth();
+  const canOperateScope = Boolean(
+    user?.roles.some((role) => role === 'SYS' || role === 'NET'),
+  );
   const [statusData, setStatusData] =
     useState<ScopePolicyStatusResponse | null>(null);
   const [health, setHealth] = useState<EnforcementHealthResponse | null>(null);
@@ -206,6 +217,16 @@ function PolicyStatusPanelInner({
   async function handleRestore() {
     setActionError(null);
     setBusyAction('restore');
+    if (!canOperateScope && onRetryTeacherRestore) {
+      const errorMessage = await onRetryTeacherRestore();
+      setBusyAction(null);
+      if (errorMessage) {
+        setActionError(errorMessage);
+      }
+      await fetchStatus('refresh');
+      return;
+    }
+
     const result = await restoreScopePolicyApi(classroom.scopeId, {
       leaseId: statusData?.lease?.id,
     });
@@ -291,6 +312,7 @@ function PolicyStatusPanelInner({
     (uiStatus === 'UNRESOLVED' && !isUnresolvedApply);
 
   const canApply =
+    canOperateScope &&
     classroom.classroomState !== 'ENDED' &&
     Boolean(classroom.policyProfileId) &&
     (uiStatus === 'NOT_APPLIED' ||
@@ -298,17 +320,28 @@ function PolicyStatusPanelInner({
       uiStatus === 'FAILED');
 
   const canReconcile =
+    canOperateScope &&
     Boolean(statusData.lease) &&
     (uiStatus === 'DEGRADED' ||
       uiStatus === 'FAILED' ||
       uiStatus === 'UNRESOLVED');
 
+  const isClosingOrEnded =
+    classroom.classroomState === 'ENDING' ||
+    classroom.classroomState === 'ENDED';
   const canRestore =
     Boolean(statusData.lease) &&
     (uiStatus === 'VERIFIED' ||
       uiStatus === 'DEGRADED' ||
       uiStatus === 'FAILED' ||
-      uiStatus === 'UNRESOLVED');
+      uiStatus === 'UNRESOLVED') &&
+    (canOperateScope || (isClosingOrEnded && Boolean(onRetryTeacherRestore)));
+  const showOperatorGuidance =
+    !canOperateScope &&
+    (uiStatus === 'DESIRED' ||
+      uiStatus === 'DEGRADED' ||
+      uiStatus === 'FAILED' ||
+      isUnresolvedApply);
 
   const readBackLabel = statusData.verification.readBack
     ? statusData.verification.readBack.passed
@@ -636,6 +669,12 @@ function PolicyStatusPanelInner({
               </span>
             )}
           </div>
+        )}
+
+        {showOperatorGuidance && (
+          <p className="text-xs text-ink-2">
+            {en.restrictions.statusPanel.operatorActionNote}
+          </p>
         )}
 
         <p className="text-xs text-ink-3">

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useAuth } from '@/features/auth/auth-context';
 import {
   formatTime24,
   getPolicyUiStatusDisplay,
@@ -36,6 +37,10 @@ import {
 export function ClassroomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canOperateScope = Boolean(
+    user?.roles.some((role) => role === 'SYS' || role === 'NET'),
+  );
   const {
     profiles,
     getClassroomById,
@@ -241,31 +246,48 @@ export function ClassroomDetailPage() {
     if (!classroom) return;
     setRestoreError(null);
     setRetryingRestore(true);
-    const result = await restoreScopePolicyApi(classroom.scopeId, {
-      leaseId: scopePolicyStatus?.lease?.id,
-    });
-    setRetryingRestore(false);
-    if (result.status === 'ok') {
-      setScopePolicyEntry((prev) => ({
-        scopeId: result.data.scopeId,
-        data: {
+
+    if (canOperateScope) {
+      const result = await restoreScopePolicyApi(classroom.scopeId, {
+        leaseId: scopePolicyStatus?.lease?.id,
+      });
+      setRetryingRestore(false);
+      if (result.status === 'ok') {
+        setScopePolicyEntry((prev) => ({
           scopeId: result.data.scopeId,
-          scopeName: prev?.data.scopeName ?? classroom.scopeName,
-          adapterType: prev?.data.adapterType ?? 'ADGUARD_HOME',
-          networkSelector: prev?.data.networkSelector ?? '',
-          uiStatus: result.data.uiStatus,
-          statusFlags: result.data.statusFlags,
-          desired: result.data.desired,
-          lease: result.data.lease,
-          latestOperation: result.data.operation,
-          verification: result.data.verification,
-        },
-      }));
+          data: {
+            scopeId: result.data.scopeId,
+            scopeName: prev?.data.scopeName ?? classroom.scopeName,
+            adapterType: prev?.data.adapterType ?? 'ADGUARD_HOME',
+            networkSelector: prev?.data.networkSelector ?? '',
+            uiStatus: result.data.uiStatus,
+            statusFlags: result.data.statusFlags,
+            desired: result.data.desired,
+            lease: result.data.lease,
+            latestOperation: result.data.operation,
+            verification: result.data.verification,
+          },
+        }));
+        return;
+      }
+      setRestoreError(
+        result.message ?? en.restrictions.statusPanel.actionFailedFallback,
+      );
       return;
     }
-    setRestoreError(
-      result.message ?? en.restrictions.statusPanel.actionFailedFallback,
-    );
+
+    // Teacher-authorized restoration retry on ENDING/ENDED classroom (PR #81, T16.97).
+    const endResult = await endClassroom(classroom.id);
+    const refreshed = await getScopePolicyStatusApi(classroom.scopeId);
+    setRetryingRestore(false);
+    if (refreshed.status === 'ok') {
+      setScopePolicyEntry({ scopeId: classroom.scopeId, data: refreshed.data });
+    }
+    if (endResult.status !== 'ok') {
+      setRestoreError(
+        endResult.message ?? en.restrictions.statusPanel.actionFailedFallback,
+      );
+    }
   }
 
   const isClosingOrEnded =

@@ -586,7 +586,9 @@ export const en = {
       retryingEndButton: 'Retrying…',
       startConflicts: {
         restrictionsUnverified:
-          'This class has website restrictions selected, and restriction checking isn’t ready on this server yet. Edit the class to choose No restrictions, then press Start class.',
+          'Website restrictions for this class haven’t been applied and verified on this kit yet. Have a network administrator apply and verify them, or edit the class to choose No restrictions, then press Start class.',
+        existingRestrictionsUnrestored:
+          'Previous network restrictions on this kit haven’t been restored yet. Wait for restoration to finish or contact IT before starting a class without restrictions.',
         scopeOrCode:
           'Can’t start this class right now. Replace the join code if it expired, or check with IT that you still have access to this portable kit.',
         invalidState:
@@ -988,11 +990,14 @@ export const en = {
       statusArchived: 'Archived',
       editButton: 'Edit',
       viewButton: 'View',
+      inspectApproveButton: 'Inspect & approve',
       archiveButton: 'Archive',
       updatedPrefix: 'Updated',
       emptyTitle: 'No restriction profiles yet',
       emptyBody:
         'Create a profile to list websites to block or allow during a class. Saving a profile never changes any network until it is applied.',
+      netEmptyBody:
+        'No restriction profiles are assigned to your network scopes yet. System administrators create profiles and assign them to kits for network approval.',
       emptyFilteredBody: 'No profiles match this status filter.',
       showAllButton: 'Show all profiles',
       loading: 'Loading restriction profiles…',
@@ -1002,7 +1007,9 @@ export const en = {
       forbiddenError:
         'You don’t have permission to manage restriction profiles.',
       teacherScopeNote:
-        'Teachers only see active profiles. They can pick a profile for a class, but never edit its rules.',
+        'Teachers only see active profiles approved for kits they teach on. System administrators edit rules; network administrators approve each version for a kit.',
+      netSubtitle:
+        'Review restriction profiles assigned to your portable kits and approve saved versions before teachers can use them in class.',
       knownLimitsTitle: 'Known limits.',
       knownLimitsBody:
         'Rules work through the kit’s DNS filter: they block websites by name. A VPN, a custom DNS setting or a direct IP address can get around them. They are not full traffic control.',
@@ -1063,10 +1070,41 @@ export const en = {
         'It creates a new immutable version. Active classes stay on the version they started with until a new class or IT applies the updated version.',
       savedToastPrefix: 'Saved as version',
       savedToastSuffix:
-        '. Nothing changed on any network. Teachers can pick this version for new classes.',
+        '. Nothing changed on any network. A network administrator must approve this version for an assigned kit before classes can use it.',
       validationSummaryTitle:
         'Fix the highlighted website rules before saving.',
       saveErrorFallback: 'Couldn’t save this profile right now. Try again.',
+      scopeGrantForbiddenError:
+        'You need an active grant for every assigned network scope before saving this profile.',
+      scopesHeading: 'Assigned network scopes',
+      scopesHint:
+        'Add at least one network scope ID (UUID) where this profile can be approved and used.',
+      scopeInputLabel: 'Network scope ID',
+      scopeInputPlaceholder: 'f9c19484-8bd8-4506-b97e-4709776c201f',
+      addScopeButton: 'Add scope',
+      removeScopeAriaPrefix: 'Remove scope',
+      scopeInvalidUuidError:
+        'Enter a valid network scope ID (UUID format, e.g. f9c19484-8bd8-4506-b97e-4709776c201f).',
+      scopeDuplicateError: 'This network scope is already added.',
+      scopesRequiredError:
+        'Assign at least one network scope before saving this profile.',
+      netReadOnlyBannerTitle: 'Network approval view.',
+      netReadOnlyBannerBody:
+        'System administrators edit profile rules. As a network administrator, you approve a specific version for kits you manage.',
+      approveSectionHeading: 'Approve a version for your kit',
+      approveSectionBody:
+        'Approving makes that version selectable by teachers on the chosen kit. It never changes live network rules by itself.',
+      approveVersionLabel: 'Profile version',
+      approveScopeLabel: 'Network scope ID',
+      approveButton: 'Approve version',
+      approvingButton: 'Approving…',
+      approvedToastPrefix: 'Approved version',
+      approvedToastSuffix:
+        'for this network scope. Teachers on that kit can now select this profile.',
+      approveNotFoundError:
+        'Could not approve that version for this scope. Check that the profile is active, assigned to this scope, and that you hold an active grant for it.',
+      approveErrorFallback:
+        'Couldn’t approve this version right now. Try again.',
       notFoundTitle: 'Profile not found',
       notFoundBody:
         'This restriction profile could not be found. It may not exist on this server.',
@@ -1151,6 +1189,8 @@ export const en = {
       retryRestoreButton: 'Retry restore',
       restoringButton: 'Restoring…',
       safeRetryHint: 'Retrying is safe and never applies rules twice.',
+      operatorActionNote:
+        'Only a system or network administrator with access to this kit can apply or reconcile network rules directly.',
       loadingStatus: 'Checking network restriction status…',
       statusUnavailable:
         'Couldn’t reach the network status endpoint right now. Check the local server and try again — ClassroomCast never assumes restrictions or restore succeeded without checking.',
@@ -1222,6 +1262,53 @@ export const en = {
       closureRestoreFailedNote:
         'Network restore has not been confirmed yet. ClassroomCast keeps retrying and IT can inspect this kit. Your class remains closed.',
       openRestrictionsButton: 'Open website restrictions',
+    },
+    netApply: {
+      title: 'Apply and verify',
+      subtitle:
+        'Apply an approved restriction profile to a classroom network scope, verify it against the DNS filter, or restore the saved baseline rules.',
+      stepsAriaLabel: 'Apply and verify steps',
+      step1: '1 · Choose',
+      step2: '2 · Apply and verify',
+      step3: '3 · Result',
+      scopeSectionTitle: 'Inspect a network scope',
+      scopeSectionHint:
+        'Enter the network scope ID to load filter health, the pending or running class on that scope, and its approved profiles.',
+      loadScopeButton: 'Load scope status',
+      loadingScopeButton: 'Loading…',
+      scopeNotFoundError:
+        'That network scope ID was not found on this server. Check the UUID and try again.',
+      applyFormTitle: 'Choose class, profile, and expiry',
+      applyFormHint:
+        'Enter the class ID waiting on this scope and choose an approved profile. Current filter rules are saved first so they can be restored.',
+      detectedDesiredPrefix: 'Detected class on this scope using',
+      classroomIdLabel: 'Class session ID',
+      classroomIdPlaceholder: 'Paste the class UUID from the class URL',
+      classroomIdHint:
+        'Filled automatically when a class with a restriction profile is already waiting on this scope.',
+      invalidClassroomIdError:
+        'Enter a valid class session ID (UUID) before applying restrictions.',
+      profileLabel: 'Restriction profile',
+      profileHint:
+        'Approve the profile version for this scope first under Restriction profiles before applying.',
+      noProfilesOption: 'No active profiles assigned to this scope',
+      profileRequiredError: 'Choose an active restriction profile first.',
+      durationLabel: 'Automatic restore',
+      duration90: 'After 90 minutes — put back automatically',
+      duration120: 'After 120 minutes — put back automatically',
+      durationToday17: 'At 17:00 today — put back automatically',
+      applyButton: 'Save current rules and apply',
+      runCheckButton: 'Run check',
+      retryApplyButton: 'Retry apply',
+      appliedVerifiedNotice:
+        'Restrictions were applied and verified on this scope. The teacher can now start the class.',
+      applyNotVerifiedWarning:
+        'The apply operation finished without full verification. Check the verification results above or restore the baseline rules.',
+      reconcileDoneNotice: 'Verification check completed.',
+      restoredVerifiedNotice:
+        'Baseline network rules were restored and verified on this scope.',
+      restoreNotConfirmedWarning:
+        'Baseline restore was not confirmed yet. Retry restore safely or open Diagnostics and recovery.',
     },
   },
 } as const;

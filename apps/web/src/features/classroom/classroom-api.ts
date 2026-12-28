@@ -15,6 +15,9 @@ import { staffApiFetch } from '@/shared/lib/api-client';
 
 function mapStartConflictMessage(serverMessage?: string): string {
   const lower = (serverMessage ?? '').toLowerCase();
+  if (lower.includes('restored')) {
+    return en.classroom.detail.startConflicts.existingRestrictionsUnrestored;
+  }
   if (lower.includes('restriction')) {
     return en.classroom.detail.startConflicts.restrictionsUnverified;
   }

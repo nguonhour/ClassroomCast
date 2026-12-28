@@ -49,13 +49,27 @@ export type ListPolicyProfilesResult =
   | { status: 'ok'; profiles: PolicyProfileRecord[] }
   | { status: 'unauthorized' | 'forbidden' | 'error' };
 
-/** Calls GET /api/policy-profiles (optionally filtered by status for SYS/NET). */
+export interface ListPolicyProfilesOptions {
+  status?: PolicyProfileStatus;
+  scopeId?: string;
+}
+
+/** Calls GET /api/policy-profiles (optionally filtered by status or scopeId). */
 export async function listPolicyProfilesApi(
-  statusFilter?: PolicyProfileStatus,
+  options?: PolicyProfileStatus | ListPolicyProfilesOptions,
 ): Promise<ListPolicyProfilesResult> {
   try {
-    const query = statusFilter ? `?status=${statusFilter}` : '';
-    const response = await staffApiFetch(`/policy-profiles${query}`);
+    const params = new URLSearchParams();
+    if (typeof options === 'string') {
+      params.set('status', options);
+    } else if (options) {
+      if (options.status) params.set('status', options.status);
+      if (options.scopeId) params.set('scopeId', options.scopeId);
+    }
+    const qs = params.toString();
+    const response = await staffApiFetch(
+      `/policy-profiles${qs ? `?${qs}` : ''}`,
+    );
     if (response.ok) {
       const data = await readJsonSafe<PolicyProfileRecord[]>(response);
       return { status: 'ok', profiles: Array.isArray(data) ? data : [] };
@@ -72,12 +86,14 @@ export type GetPolicyProfileDetailResult =
   | { status: 'ok'; profile: PolicyProfileDetailResponse }
   | { status: 'unauthorized' | 'forbidden' | 'not_found' | 'error' };
 
-/** Calls GET /api/policy-profiles/:id. */
+/** Calls GET /api/policy-profiles/:id (optionally filtered by scopeId). */
 export async function getPolicyProfileDetailApi(
   id: string,
+  scopeId?: string,
 ): Promise<GetPolicyProfileDetailResult> {
   try {
-    const response = await staffApiFetch(`/policy-profiles/${id}`);
+    const query = scopeId ? `?scopeId=${encodeURIComponent(scopeId)}` : '';
+    const response = await staffApiFetch(`/policy-profiles/${id}${query}`);
     if (response.ok) {
       const data = await readJsonSafe<PolicyProfileDetailResponse>(response);
       if (data) return { status: 'ok', profile: data };
@@ -121,7 +137,16 @@ export async function createPolicyProfileApi(
       return { status: 'error' };
     }
     if (response.status === 401) return { status: 'unauthorized' };
-    if (response.status === 403) return { status: 'forbidden' };
+    if (response.status === 403) {
+      const forbiddenBody = await readJsonSafe<ApiErrorResponse>(response);
+      return {
+        status: 'forbidden',
+        message:
+          typeof forbiddenBody?.message === 'string'
+            ? forbiddenBody.message
+            : undefined,
+      };
+    }
 
     const body = await readJsonSafe<ApiErrorResponse>(response);
     const validation = extractValidationError(body);
@@ -225,6 +250,41 @@ export async function archivePolicyProfileApi(
         message: typeof body.message === 'string' ? body.message : undefined,
       };
     }
+    return {
+      status: 'error',
+      message: typeof body?.message === 'string' ? body.message : undefined,
+    };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+export type ApprovePolicyVersionResult =
+  | { status: 'ok' }
+  | {
+      status: 'unauthorized' | 'forbidden' | 'not_found' | 'error';
+      message?: string;
+    };
+
+/**
+ * Calls POST /api/policy-profiles/:id/scopes/:scopeId/versions/:versionId/approve
+ * (NET role only, T16.63).
+ */
+export async function approvePolicyVersionApi(params: {
+  profileId: string;
+  scopeId: string;
+  versionId: string;
+}): Promise<ApprovePolicyVersionResult> {
+  try {
+    const response = await staffApiFetch(
+      `/policy-profiles/${params.profileId}/scopes/${params.scopeId}/versions/${params.versionId}/approve`,
+      { method: 'POST' },
+    );
+    if (response.ok) return { status: 'ok' };
+    if (response.status === 401) return { status: 'unauthorized' };
+    if (response.status === 403) return { status: 'forbidden' };
+    if (response.status === 404) return { status: 'not_found' };
+    const body = await readJsonSafe<ApiErrorResponse>(response);
     return {
       status: 'error',
       message: typeof body?.message === 'string' ? body.message : undefined,

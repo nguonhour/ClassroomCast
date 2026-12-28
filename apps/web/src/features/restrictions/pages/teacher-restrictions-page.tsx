@@ -18,28 +18,12 @@ import { listPolicyProfilesApi } from '../restrictions-api';
  * separately from class & sharing status, plus active profiles available to select.
  */
 export function TeacherRestrictionsPage() {
-  const { classrooms, loadStatus } = useClassrooms();
+  const { classrooms, loadStatus, endClassroom } = useClassrooms();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedClassId = searchParams.get('classId');
 
   const [profiles, setProfiles] = useState<PolicyProfileRecord[]>([]);
   const [profilesLoading, setProfilesLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    void listPolicyProfilesApi().then((result) => {
-      if (!active) return;
-      if (result.status === 'ok') {
-        setProfiles(result.profiles.filter((p) => !p.archived));
-      } else {
-        setProfiles([]);
-      }
-      setProfilesLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const defaultClassroom = useMemo(() => {
     if (requestedClassId) {
@@ -56,6 +40,25 @@ export function TeacherRestrictionsPage() {
   }, [classrooms, requestedClassId]);
 
   const selectedClassroom = defaultClassroom;
+  const selectedScopeId = selectedClassroom?.scopeId;
+
+  useEffect(() => {
+    let active = true;
+    void listPolicyProfilesApi(
+      selectedScopeId ? { scopeId: selectedScopeId } : undefined,
+    ).then((result) => {
+      if (!active) return;
+      if (result.status === 'ok') {
+        setProfiles(result.profiles.filter((p) => !p.archived));
+      } else {
+        setProfiles([]);
+      }
+      setProfilesLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedScopeId]);
 
   const classStatus = selectedClassroom
     ? getClassStatusDisplay(
@@ -140,7 +143,16 @@ export function TeacherRestrictionsPage() {
             </div>
           )}
 
-          <PolicyStatusPanel classroom={selectedClassroom} />
+          <PolicyStatusPanel
+            classroom={selectedClassroom}
+            onRetryTeacherRestore={async () => {
+              const res = await endClassroom(selectedClassroom.id);
+              if (res.status === 'ok') return null;
+              return (
+                res.message ?? en.restrictions.statusPanel.actionFailedFallback
+              );
+            }}
+          />
         </div>
       )}
 
