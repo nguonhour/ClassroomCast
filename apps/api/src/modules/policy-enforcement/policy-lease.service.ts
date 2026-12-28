@@ -70,8 +70,33 @@ export class PolicyLeaseService {
     tx: Prisma.TransactionClient,
     userId: string,
     scopeId: string,
-    options: { allowInactiveForRecovery?: boolean } = {},
+    options: {
+      allowInactiveForRecovery?: boolean;
+      /**
+       * Recheck this staff role in the caller's transaction, with the same
+       * predicate as session authentication (active account, unrevoked
+       * assignment, active role). The assignment row is share-locked, so a
+       * revocation cannot commit between this check and the caller's commit.
+       */
+      requireRole?: 'NET';
+    } = {},
   ): Promise<LockedScopeRow> {
+    if (options.requireRole) {
+      const [role] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT ur.id
+        FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        JOIN users u ON u.id = ur.user_id
+        WHERE ur.user_id = ${userId}::uuid
+          AND ur.revoked_at IS NULL
+          AND r.code = ${options.requireRole}
+          AND r.status = 'ACTIVE'
+          AND u.account_status = 'ACTIVE'
+        LIMIT 1
+        FOR SHARE OF ur
+      `;
+      if (!role) throw new ForbiddenException({ code: 'ACCESS_DENIED' });
+    }
     const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
       SELECT
         id,

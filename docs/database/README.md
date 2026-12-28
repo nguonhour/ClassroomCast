@@ -10,6 +10,15 @@ This is the maintained entry point and the only canonical database documentation
 
 The confirmed MVP logical inventory contains **16 entities**:
 
+The later approved single-target AdGuard amendments add `PolicyTargetOwnership`,
+`PolicyRecoveryAttempt`, and `PolicyRecoveryFinding` to that original inventory.
+The Phase 4A preflight adds `PolicyRecoveryInspectionSnapshot` and
+`PolicyRecoveryExecutionPlan` for revision-bound inspection evidence and plans.
+The recovery persistence migrations are present in the repository; whether
+they have been deployed depends on the target database. The API recovery
+workflow uses these tables. See the [decision log](../project-management/decision-log.md)
+and [operator recovery design](../development/adguard-operator-recovery.md).
+
 | Domain                      | Entities                                                                                                 |  Count |
 | --------------------------- | -------------------------------------------------------------------------------------------------------- | -----: |
 | Identity and authentication | `User`, `Role`, `UserRole`, `AuthSession`, `AuthSessionToken`                                            |      5 |

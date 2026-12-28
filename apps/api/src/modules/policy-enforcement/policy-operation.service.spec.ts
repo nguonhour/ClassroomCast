@@ -220,6 +220,10 @@ function createHarness() {
         },
       ),
     },
+    // Status projection reads the shared target's ownership; free here.
+    policyTargetOwnership: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
     policyOperation: {
       findFirst: jest.fn(
         ({

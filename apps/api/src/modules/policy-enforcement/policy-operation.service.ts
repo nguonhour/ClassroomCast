@@ -41,6 +41,7 @@ import {
 import { derivePolicyStatus } from './policy-status.mapper';
 import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 import { policyRequestFingerprint } from './policy-request-fingerprint';
+import { ADGUARD_MVP_TARGET } from './policy-target';
 
 const EMPTY_VERIFICATION: PolicyVerificationSummary = {
   readBack: null,
@@ -987,6 +988,7 @@ export class PolicyOperationService {
         leaseState: null,
         operation: null,
         hasDesiredProfile: Boolean(desired),
+        targetOwnership: await this.targetOwnershipState(),
       });
 
       return {
@@ -1030,6 +1032,7 @@ export class PolicyOperationService {
         leaseState: null,
         operation: null,
         hasDesiredProfile: true,
+        targetOwnership: await this.targetOwnershipState(),
       });
       return {
         scopeId: scope.id,
@@ -1049,6 +1052,7 @@ export class PolicyOperationService {
       leaseState: latestLease.leaseState,
       operation: latestOperation,
       hasDesiredProfile: true,
+      targetOwnership: await this.targetOwnershipState(),
     });
 
     return {
@@ -1099,6 +1103,15 @@ export class PolicyOperationService {
     });
   }
 
+  /** The shared target's durable ownership state; null when it is free. */
+  private async targetOwnershipState(): Promise<string | null> {
+    const row = await this.db.policyTargetOwnership.findUnique({
+      where: { targetKey: ADGUARD_MVP_TARGET },
+      select: { state: true },
+    });
+    return row?.state ?? null;
+  }
+
   private async buildOperationResponse(
     scopeId: string,
     policyOperationRowId: string,
@@ -1119,6 +1132,7 @@ export class PolicyOperationService {
       leaseState: op.policyLease.leaseState,
       operation,
       hasDesiredProfile: true,
+      targetOwnership: await this.targetOwnershipState(),
     });
 
     return {

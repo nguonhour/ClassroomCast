@@ -18,8 +18,19 @@ export function derivePolicyStatus(params: {
   leaseState: string | null;
   operation: Pick<PolicyOperationRecord, 'resultState' | 'action'> | null;
   hasDesiredProfile: boolean;
+  /**
+   * State of the durable target ownership row, if any. `UNRESOLVED` means the
+   * shared AdGuard target is quarantined and is always shown as unresolved.
+   */
+  targetOwnership?: string | null;
 }): PolicyStatusProjection {
   const { leaseState, operation, hasDesiredProfile } = params;
+  const targetUnresolved = params.targetOwnership === 'UNRESOLVED';
+  // A lease restored by verified recovery keeps its last (unresolved) apply
+  // operation, because recovery creates no PolicyOperation (D27). The lease
+  // and ownership are authoritative; the stale operation is not.
+  const operationUnresolved =
+    operation?.resultState === 'UNRESOLVED' && leaseState !== 'RESTORED';
   const opFailed =
     operation?.resultState === 'FAILED' ||
     operation?.resultState === 'UNRESOLVED';
@@ -38,7 +49,7 @@ export function derivePolicyStatus(params: {
         failed: false,
         restoring: false,
         restored: false,
-        unresolved: false,
+        unresolved: targetUnresolved,
       },
     };
   }
@@ -82,7 +93,7 @@ export function derivePolicyStatus(params: {
       restoring: leaseState === 'RESTORING',
       restored: leaseState === 'RESTORED',
       unresolved:
-        leaseState === 'UNRESOLVED' || operation?.resultState === 'UNRESOLVED',
+        leaseState === 'UNRESOLVED' || operationUnresolved || targetUnresolved,
     },
   };
 }

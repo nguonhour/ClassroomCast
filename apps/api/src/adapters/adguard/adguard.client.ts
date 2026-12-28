@@ -70,6 +70,40 @@ export class AdGuardClient {
     };
   }
 
+  /** Recovery requires an authenticated management endpoint, not merely a
+   * successful response from an endpoint that might allow anonymous access. */
+  async verifyManagementAuthentication(): Promise<void> {
+    const { baseUrl, authHeader, timeoutMs } = this.resolveConfig();
+    if (
+      !authHeader ||
+      !this.config.get<string>('ADGUARD_USERNAME') ||
+      !this.config.get<string>('ADGUARD_PASSWORD')
+    ) {
+      throw new AdGuardUnavailableError(
+        'AdGuard recovery requires management credentials',
+      );
+    }
+
+    let anonymous: Response;
+    try {
+      anonymous = await fetch(`${baseUrl}/control/status`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw new AdGuardUnavailableError('AdGuard authentication check failed');
+    }
+    if (anonymous.status !== 401 && anonymous.status !== 403) {
+      throw new AdGuardUnavailableError(
+        'AdGuard management authentication could not be verified',
+      );
+    }
+    // The ordinary client request must also succeed with the configured credentials.
+    await this.getStatus();
+  }
+
   async getFilteringStatus(): Promise<AdGuardFilteringStatusPayload> {
     const raw = asRecord(
       await this.requestJson('GET', '/control/filtering/status'),

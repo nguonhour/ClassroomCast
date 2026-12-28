@@ -27,6 +27,19 @@ export class FakeAdGuardServer {
   afterNextSetRules: (() => Promise<void>) | null = null;
   /** Runs once, after the next rule read is captured but before it returns. */
   duringNextRulesRead: (() => Promise<void>) | null = null;
+  updateServicesCalls = 0;
+  /**
+   * When set, the next rule write is accepted but the caller times out at
+   * once; AdGuard applies the captured list only when this promise resolves,
+   * modelling a request processed after the client stopped waiting.
+   */
+  deferNextSetRules: Promise<void> | null = null;
+  /** Settles once a deferred rule write has been applied. */
+  deferredRulesApplied: Promise<void> | null = null;
+  /** Runs once, just before the next blocked-service write lands. */
+  beforeNextServicesUpdate: (() => Promise<void>) | null = null;
+  /** Runs once, just after the next blocked-service write lands. */
+  afterNextServicesUpdate: (() => Promise<void>) | null = null;
 
   reset(): void {
     this.version = 'v1.0.2';
@@ -43,6 +56,11 @@ export class FakeAdGuardServer {
     this.beforeNextSetRules = null;
     this.afterNextSetRules = null;
     this.duringNextRulesRead = null;
+    this.updateServicesCalls = 0;
+    this.deferNextSetRules = null;
+    this.deferredRulesApplied = null;
+    this.beforeNextServicesUpdate = null;
+    this.afterNextServicesUpdate = null;
   }
 
   asClient(): AdGuardClient {
@@ -74,6 +92,15 @@ export class FakeAdGuardServer {
       },
       setFilteringRules: async (rules: string[]) => {
         this.setRulesCalls += 1;
+        const deferred = this.deferNextSetRules;
+        if (deferred) {
+          this.deferNextSetRules = null;
+          const captured = [...rules];
+          this.deferredRulesApplied = deferred.then(() => {
+            this.userRules = captured;
+          });
+          throw new AdGuardUnavailableError('Request timed out');
+        }
         const before = this.beforeNextSetRules;
         this.beforeNextSetRules = null;
         await before?.();
@@ -100,20 +127,24 @@ export class FakeAdGuardServer {
           schedule: { ...this.blockedServices.schedule },
         });
       },
-      updateBlockedServices: (
+      updateBlockedServices: async (
         ids: string[],
         schedule: Record<string, unknown>,
       ) => {
+        this.updateServicesCalls += 1;
+        const before = this.beforeNextServicesUpdate;
+        this.beforeNextServicesUpdate = null;
+        await before?.();
         if (this.unreachable) {
-          return Promise.reject(
-            new AdGuardUnavailableError('AdGuard unreachable'),
-          );
+          throw new AdGuardUnavailableError('AdGuard unreachable');
         }
         this.blockedServices = {
           ids: [...ids],
           schedule: { ...schedule },
         };
-        return Promise.resolve();
+        const after = this.afterNextServicesUpdate;
+        this.afterNextServicesUpdate = null;
+        await after?.();
       },
     } as unknown as AdGuardClient;
   }
