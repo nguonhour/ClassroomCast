@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AdmissionState, ClassState } from '@classroomcast/shared';
 import { PrismaService } from '../../common/database/prisma.service';
+import { classStateOf } from './class-state';
 import { participantReference } from '../participants/participant-credential';
 import { ParticipantSessionService } from '../participants/participant-session.service';
 
@@ -96,17 +97,5 @@ export class StudentAdmissionService {
       params.now,
     );
     return { status: 'issued', participantId: own.id, ...session };
-  }
-}
-
-/** TODO(D27): the classroom state vocabulary is a candidate set. */
-function classStateOf(classroomState: string): ClassState {
-  switch (classroomState) {
-    case 'CREATED':
-      return 'NOT_STARTED';
-    case 'OPEN':
-      return 'OPEN';
-    default:
-      return 'ENDED';
   }
 }

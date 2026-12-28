@@ -5,6 +5,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -297,24 +298,22 @@ export class PolicyRecoveryPreflightService {
           plan: plan as unknown as Prisma.InputJsonObject,
         },
       });
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actor.id,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_PREFLIGHT_COMPLETED',
-          outcome: 'CONFIRMED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            inspectionRevision: revision,
-            planId: id,
-            baselineDigest: planned.baselineDigest,
-            currentDigest: planned.currentDigest,
-            expectedDigest: planned.expectedDigest,
-            retainedCount: planned.retained.length,
-            removalCount: planned.removals.length,
-          },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actor.id,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_PREFLIGHT_COMPLETED',
+        outcome: 'CONFIRMED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          inspectionRevision: revision,
+          planId: id,
+          baselineDigest: planned.baselineDigest,
+          currentDigest: planned.currentDigest,
+          expectedDigest: planned.expectedDigest,
+          retainedCount: planned.retained.length,
+          removalCount: planned.removals.length,
         },
       });
       return plan;

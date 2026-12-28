@@ -102,6 +102,12 @@ describe('T11.33: Policy baseline snapshot (database)', () => {
       });
       await prisma.policyOperation.deleteMany({ where: whereLease });
       await prisma.policyLease.deleteMany({ where: { id: { in: leaseIds } } });
+      await prisma.policyVersionApproval.deleteMany({
+        where: { profileId: { in: profileIds } },
+      });
+      await prisma.policyProfileScope.deleteMany({
+        where: { profileId: { in: profileIds } },
+      });
       await prisma.policyVersion.deleteMany({
         where: { profileId: { in: profileIds } },
       });
@@ -145,10 +151,17 @@ describe('T11.33: Policy baseline snapshot (database)', () => {
         profileId: profile.id,
         versionNumber: 1,
         content: {
-          defaultMode: 'ALLOW',
+          defaultMode: 'ALLOW_ALL',
           blockedDomains: ['example-distraction.test'],
-          exceptions: ['docs.local'],
+          allowedDomains: ['docs.local'],
         },
+      },
+    });
+    await prisma.policyProfileScope.create({
+      data: {
+        profileId: profile.id,
+        scopeId,
+        approvals: { create: { version: { connect: { id: version.id } } } },
       },
     });
 

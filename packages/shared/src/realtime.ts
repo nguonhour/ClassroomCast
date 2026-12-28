@@ -28,6 +28,7 @@ export interface BroadcastStateNotice {
 }
 
 export interface RealtimeEvents {
+  'attendance:changed': (notice: { classroomSessionId: string }) => void;
   'broadcast:state': (notice: BroadcastStateNotice) => void;
   'admission:requested': (notice: AdmissionNotice) => void;
   'admission:approved': (notice: AdmissionNotice) => void;

@@ -121,7 +121,11 @@ describe('Orphaned ACTIVE target takeover (PostgreSQL, fake AdGuard)', () => {
         versions: {
           create: {
             versionNumber: 1,
-            content: { blockedDomains: ['crash.test'] },
+            content: {
+              defaultMode: 'ALLOW_ALL',
+              allowedDomains: [],
+              blockedDomains: ['crash.test'],
+            },
           },
         },
       },
@@ -131,11 +135,33 @@ describe('Orphaned ACTIVE target takeover (PostgreSQL, fake AdGuard)', () => {
       scopeId: onScope,
       issuedAt: new Date(),
     });
+    await approveForScope(profile.id, onScope);
     await db.classroomSession.update({
       where: { id: classroom.id },
       data: { policyProfileId: profile.id },
     });
     return classroom.id;
+  }
+
+  /** A scope grant alone does not authorize a profile: approve it for the scope. */
+  async function approveForScope(profileId: string, scopeId: string) {
+    const assigned = await db.policyProfileScope.findUnique({
+      where: { profileId_scopeId: { profileId, scopeId } },
+    });
+    if (assigned) return;
+    const versions = await db.policyVersion.findMany({
+      where: { profileId },
+      select: { id: true },
+    });
+    await db.policyProfileScope.create({
+      data: {
+        profileId,
+        scopeId,
+        approvals: {
+          create: versions.map(({ id }) => ({ version: { connect: { id } } })),
+        },
+      },
+    });
   }
 
   const policy = (app: INestApplication<App>) =>
@@ -1018,7 +1044,8 @@ describe('Orphaned ACTIVE target takeover (PostgreSQL, fake AdGuard)', () => {
       return { started, commit: g.release, pid: () => pid };
     }
 
-    for (const state of ['OPEN', 'CREATED', 'ENDING'])
+    // A class that has not started closing may still rely on the policy.
+    for (const state of ['OPEN', 'CREATED'])
       it(`refuses when the classroom is ${state}, despite the operator confirmation`, async () => {
         const o = await orphan();
         await setState(o.classroomSessionId, state);
@@ -1042,6 +1069,80 @@ describe('Orphaned ACTIVE target takeover (PostgreSQL, fake AdGuard)', () => {
         classroomNoLongerRelyingOnPolicy: true,
       });
       await resumeFencedOwner(o.g, o.applying);
+      await recover(result.attemptId);
+    });
+
+    it('proceeds when the classroom is ENDING (closing, restoration pending) and records it', async () => {
+      const o = await orphan();
+      await setState(o.classroomSessionId, 'ENDING');
+      const result = await takeover().takeOver(actor(), scopeId, INPUT);
+      await expectQuarantined(result, o.token, o.leaseId, 'APPLYING');
+      const event = await db.auditEvent.findFirstOrThrow({
+        where: { action: 'POLICY_TARGET_TAKEN_OVER' },
+      });
+      expect(event.recoveryDetails).toMatchObject({
+        classroomSessionId: o.classroomSessionId,
+        classroomStateAtTakeover: 'ENDING',
+        classroomNoLongerRelyingOnPolicy: true,
+      });
+      await resumeFencedOwner(o.g, o.applying);
+      // Takeover changes no classroom state; the class stays closing.
+      expect(
+        (
+          await db.classroomSession.findUniqueOrThrow({
+            where: { id: o.classroomSessionId },
+          })
+        ).classroomState,
+      ).toBe('ENDING');
+      await recover(result.attemptId);
+    });
+
+    it('an ENDING class after an ambiguous write: a failed takeover keeps the orphan, a retry quarantines it', async () => {
+      const classroomSessionId = await createClass();
+      const g = gate();
+      fake.afterNextSetRules = g.hook;
+      const applying = policy(appA).applyPolicy(userId, scopeId, {
+        classroomSessionId,
+      });
+      await g.atHook;
+      expect(fake.userRules).toContain(CRASH_RULE);
+      const token = await activeToken();
+      const leaseId = await onlyLease();
+      await setState(classroomSessionId, 'ENDING');
+
+      const ownB = ownershipOf(appB);
+      const original = ownB.takeOverOrphan.bind(ownB);
+      jest
+        .spyOn(ownB, 'takeOverOrphan')
+        .mockImplementationOnce(async (tx, owner, attemptId) => {
+          await original(tx, owner, attemptId);
+          throw new Error('process crashed mid-transaction');
+        });
+      const before = await durable();
+      await expect(
+        takeover().takeOver(actor(), scopeId, INPUT),
+      ).rejects.toThrow('process crashed mid-transaction');
+      const after = await durable();
+      expect({ ...after, audits: 0 }).toEqual({ ...before, audits: 0 });
+      expect(after.target).toMatchObject({
+        state: 'ACTIVE',
+        ownerToken: token,
+      });
+      expect(after.operations[0].resultState).toBe('PENDING');
+
+      const result = await takeover().takeOver(actor(), scopeId, INPUT);
+      await expectQuarantined(result, token, leaseId, 'APPLYING');
+      await resumeFencedOwner(g, applying);
+      // Nothing released or removed the uncertain write: recovery decides.
+      expect(fake.userRules).toContain(CRASH_RULE);
+      expect(
+        await db.policyTargetOwnership.findUnique({
+          where: { targetKey: ADGUARD_MVP_TARGET },
+        }),
+      ).toMatchObject({
+        state: 'UNRESOLVED',
+        recoveryAttemptId: result.attemptId,
+      });
       await recover(result.attemptId);
     });
 

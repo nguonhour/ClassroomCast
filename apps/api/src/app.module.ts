@@ -9,6 +9,14 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
 import { PolicyEnforcementModule } from './modules/policy-enforcement/policy-enforcement.module';
 import { RestrictionProfilesModule } from './modules/restriction-profiles/restriction-profiles.module';
+import { RosterModule } from './modules/roster/roster.module';
+import { AttendanceModule } from './modules/attendance/attendance.module';
+
+import { StaffAdministrationModule } from './modules/administration/staff-administration.module';
+
+import { AuditLogModule } from './modules/audit/audit-log.module';
+
+import { SettingsModule } from './modules/settings/settings.module';
 
 @Module({
   imports: [
@@ -22,6 +30,11 @@ import { RestrictionProfilesModule } from './modules/restriction-profiles/restri
     ParticipantsModule,
     PolicyEnforcementModule,
     RestrictionProfilesModule,
+    RosterModule,
+    AttendanceModule,
+    StaffAdministrationModule,
+    AuditLogModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

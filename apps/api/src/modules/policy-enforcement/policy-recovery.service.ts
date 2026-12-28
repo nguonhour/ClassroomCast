@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
   ACTIVE_POLICY_LEASE_STATES,
@@ -78,20 +79,18 @@ export class PolicyRecoveryService {
           },
         });
         await this.ownership.acquireRecovery(tx, attempt.id);
-        await tx.auditEvent.create({
-          data: {
-            actorKind: 'USER',
-            actorUserId: actor.id,
-            scopeId,
-            action: 'RECOVERY_INITIATED',
-            outcome: 'CONFIRMED',
-            recoveryAttemptId: attempt.id,
-            recoveryDetails: {
-              schemaVersion: 1,
-              previousWorkersStopped: true,
-              adguardStoppedAndRestarted: true,
-              ownershipAcquired: true,
-            },
+        await recordAudit(tx, {
+          actorKind: 'USER',
+          actorUserId: actor.id,
+          scopeId,
+          action: 'RECOVERY_INITIATED',
+          outcome: 'CONFIRMED',
+          recoveryAttemptId: attempt.id,
+          recoveryDetails: {
+            schemaVersion: 1,
+            previousWorkersStopped: true,
+            adguardStoppedAndRestarted: true,
+            ownershipAcquired: true,
           },
         });
         return {
@@ -107,14 +106,12 @@ export class PolicyRecoveryService {
     } catch (error) {
       if (error instanceof ConflictException) {
         // This event is deliberately outside the rolled-back acquisition transaction.
-        await this.db.auditEvent.create({
-          data: {
-            actorKind: 'USER',
-            actorUserId: actor.id,
-            scopeId,
-            action: 'RECOVERY_INITIATION_REJECTED',
-            outcome: 'FAILED',
-          },
+        await recordAudit(this.db, {
+          actorKind: 'USER',
+          actorUserId: actor.id,
+          scopeId,
+          action: 'RECOVERY_INITIATION_REJECTED',
+          outcome: 'FAILED',
         });
       }
       throw error;

@@ -116,6 +116,252 @@ describe('staff login and logout (HTTP and PostgreSQL)', () => {
     return { accessCookie, refreshCookie, sessionId: sid };
   }
 
+  it('T16.99: provisions staff through SYS, records assignments and hides credentials', async () => {
+    const input = {
+      username: `provisioned-${randomUUID()}`,
+      fullName: 'Provisioned Staff',
+      password: randomUUID(),
+      roles: ['TCH', 'NET'],
+    };
+    const cookie = (await loginForExpiryTest()).accessCookie;
+    const createStaff = () => post('/api/admin/staff').set('Cookie', cookie);
+    await createStaff().send(input).expect(403);
+    await request(app.getHttpServer())
+      .get('/api/admin/staff')
+      .set('Cookie', cookie)
+      .expect(403);
+
+    for (const code of ['SYS', 'TCH', 'NET']) {
+      await db.role.upsert({
+        where: { code },
+        update: {},
+        create: { code, name: code, status: 'ACTIVE' },
+      });
+    }
+    const sys = await db.role.findUniqueOrThrow({ where: { code: 'SYS' } });
+    const assignment = await db.userRole.create({
+      data: { userId, roleId: sys.id, assignedBy: userId },
+    });
+    try {
+      await createStaff()
+        .send({ ...input, roles: ['SYS'] })
+        .expect(400);
+      const created = await createStaff().send(input).expect(201);
+      expect(created.body).toMatchObject({
+        username: input.username,
+        accountStatus: 'ACTIVE',
+        roles: ['TCH', 'NET'],
+      });
+      expect(created.body).not.toHaveProperty('password');
+      expect(created.body).not.toHaveProperty('passwordHash');
+
+      const saved = await db.user.findUniqueOrThrow({
+        where: { username: input.username },
+        include: { roleAssignments: { include: { role: true } } },
+      });
+      expect(saved.roleAssignments).toHaveLength(2);
+      expect(
+        saved.roleAssignments.every((role) => role.assignedBy === userId),
+      ).toBe(true);
+      expect(
+        await db.auditEvent.count({
+          where: {
+            actorUserId: userId,
+            action: 'CREATE_STAFF',
+            operationId: saved.id,
+          },
+        }),
+      ).toBe(1);
+      await createStaff().send(input).expect(409);
+
+      // T16.100: SYS lists accounts with current status and roles only.
+      const listStaff = () =>
+        request(app.getHttpServer())
+          .get('/api/admin/staff')
+          .set('Cookie', cookie);
+      const entry = async () =>
+        ((await listStaff().expect(200)).body as { id: string }[]).find(
+          (staff) => staff.id === saved.id,
+        );
+      expect(await entry()).toEqual({
+        id: saved.id,
+        username: input.username,
+        fullName: input.fullName,
+        email: null,
+        accountStatus: 'ACTIVE',
+        roles: ['NET', 'TCH'],
+      });
+      await db.userRole.updateMany({
+        where: { userId: saved.id, role: { code: 'NET' } },
+        data: { revokedAt: new Date(), revokedBy: userId },
+      });
+      await db.user.update({
+        where: { id: saved.id },
+        data: { accountStatus: 'DISABLED' },
+      });
+      expect(await entry()).toMatchObject({
+        accountStatus: 'DISABLED',
+        roles: ['TCH'],
+      });
+      await db.user.update({
+        where: { id: saved.id },
+        data: { accountStatus: 'ACTIVE' },
+      });
+      await request(app.getHttpServer()).get('/api/admin/staff').expect(401);
+
+      // T16.101: only the name and email change, and each change is audited.
+      const edit = (body: object, id = saved.id) =>
+        request(app.getHttpServer())
+          .patch(`/api/admin/staff/${id}`)
+          .set('Origin', webOrigin)
+          .set('Cookie', cookie)
+          .send(body);
+      const email = `${randomUUID()}@school.test`;
+      const change = { fullName: 'Renamed Staff', email };
+      expect((await edit(change).expect(200)).body).toMatchObject({
+        ...change,
+        username: input.username,
+        roles: ['TCH'],
+      });
+      await edit(change).expect(200);
+      expect(
+        await db.auditEvent.count({
+          where: { action: 'EDIT_STAFF', operationId: saved.id },
+        }),
+      ).toBe(1);
+      expect((await edit({ email: null }).expect(200)).body).toMatchObject({
+        fullName: 'Renamed Staff',
+        email: null,
+      });
+      await db.user.update({ where: { id: userId }, data: { email } });
+      await edit({ email }).expect(409);
+      await db.user.update({ where: { id: userId }, data: { email: null } });
+      for (const body of [
+        {},
+        { fullName: ' ' },
+        { username: 'other' },
+        { accountStatus: 'DISABLED' },
+        { roles: ['SYS'] },
+      ]) {
+        await edit(body).expect(400);
+      }
+      await edit(change, randomUUID()).expect(404);
+      await edit(change, 'not-a-uuid').expect(400);
+      await request(app.getHttpServer())
+        .patch(`/api/admin/staff/${saved.id}`)
+        .set('Cookie', cookie)
+        .send(change)
+        .expect(403);
+      // T16.103: SYS sets TCH and NET only, and SYS itself is never changed.
+      const setRoles = (id: string, roles: string[], as = cookie) =>
+        request(app.getHttpServer())
+          .put(`/api/admin/staff/${id}/roles`)
+          .set('Origin', webOrigin)
+          .set('Cookie', as)
+          .send({ roles });
+      expect(
+        (await setRoles(saved.id, ['TCH', 'NET']).expect(200)).body,
+      ).toMatchObject({ roles: ['NET', 'TCH'] });
+      await setRoles(saved.id, ['NET', 'TCH']).expect(200);
+      await setRoles(saved.id, ['SYS']).expect(400);
+      await setRoles(randomUUID(), ['TCH']).expect(404);
+      const history = await db.userRole.findMany({
+        where: { userId: saved.id },
+      });
+      expect(history).toHaveLength(3);
+      expect(history.filter((role) => !role.revokedAt)).toHaveLength(2);
+      expect(
+        await db.auditEvent.count({
+          where: { action: 'CHANGE_STAFF_ROLES', operationId: saved.id },
+        }),
+      ).toBe(1);
+
+      expect((await setRoles(userId, ['TCH']).expect(200)).body).toMatchObject({
+        roles: ['SYS', 'TCH'],
+      });
+      expect((await setRoles(userId, []).expect(200)).body).toMatchObject({
+        roles: ['SYS'],
+      });
+      await db.auditEvent.deleteMany({
+        where: { actorUserId: userId, operationId: userId },
+      });
+      await db.userRole.deleteMany({
+        where: { userId, id: { not: assignment.id } },
+      });
+
+      const signedIn = await login({
+        username: input.username,
+        password: input.password,
+      }).expect(200);
+
+      // T16.102: disabling ends access at once and blocks new sign-ins.
+      const cookieFor = (name: string) =>
+        signedIn
+          .get('Set-Cookie')!
+          .find((value) => value.startsWith(`${name}=`))!
+          .split(';')[0];
+      const disable = (id: string) =>
+        post(`/api/admin/staff/${id}/disable`).set('Cookie', cookie);
+      const own = cookieFor('staff_access');
+      await setRoles(saved.id, [], own).expect(403);
+      await setRoles(userId, ['TCH'], own).expect(403);
+      expect(
+        await db.userRole.count({
+          where: { userId: saved.id, revokedAt: null },
+        }),
+      ).toBe(2);
+      await disable(userId).expect(409);
+      await disable(randomUUID()).expect(404);
+      expect((await disable(saved.id).expect(200)).body).toMatchObject({
+        id: saved.id,
+        accountStatus: 'DISABLED',
+      });
+      await disable(saved.id).expect(200);
+      await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Cookie', cookieFor('staff_access'))
+        .expect(401);
+      await post('/api/auth/refresh')
+        .set('Cookie', cookieFor('staff_refresh'))
+        .expect(401);
+      await login({
+        username: input.username,
+        password: input.password,
+      }).expect(401);
+      expect(
+        await db.authSession.count({
+          where: { userId: saved.id, revokedAt: null },
+        }),
+      ).toBe(0);
+      expect(
+        await db.auditEvent.count({
+          where: { action: 'DISABLE_STAFF', operationId: saved.id },
+        }),
+      ).toBe(1);
+    } finally {
+      const saved = await db.user.findUnique({
+        where: { username: input.username },
+      });
+      if (saved) {
+        const createdUserId = saved.id;
+        await db.authSessionToken.deleteMany({
+          where: { authSession: { userId: createdUserId } },
+        });
+        await db.authSession.deleteMany({ where: { userId: createdUserId } });
+        await db.auditEvent.deleteMany({
+          where: { actorUserId: userId, operationId: createdUserId },
+        });
+        await db.userRole.deleteMany({ where: { userId: createdUserId } });
+        await db.user.delete({ where: { id: createdUserId } });
+      }
+      await db.userRole.delete({ where: { id: assignment.id } });
+      await db.authSessionToken.deleteMany({
+        where: { authSession: { userId } },
+      });
+      await db.authSession.deleteMany({ where: { userId } });
+    }
+  });
+
   it('validates request shape and rejects invalid credentials without a session', async () => {
     await login({ username, password: [] }).expect(400);
     const denied = async (body: object) => {

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
@@ -20,12 +21,20 @@ type Actor = { id: string; roles: readonly string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Classroom states that may still rely on the policy (D30 active set). */
-const ACTIVE_CLASSROOM_STATES: readonly string[] = [
-  'CREATED',
-  'OPEN',
-  'ENDING',
-];
+/**
+ * Classroom states in which the class may still rely on the policy: it has
+ * not started closing. Takeover is refused for these.
+ */
+const ACTIVE_CLASSROOM_STATES: readonly string[] = ['CREATED', 'OPEN'];
+
+/**
+ * Classroom states takeover accepts. ENDING only ever leads to ENDED (no
+ * transition reopens a closing class), and a closing class keeps ENDING while
+ * its lease is unrestored, so an orphaned target of a closing class must be
+ * recoverable before the class can reach ENDED (B1, approved 28 December 2026).
+ */
+const CLOSING_CLASSROOM_STATES = ['ENDING', 'ENDED'] as const;
+type ClosingClassroomState = (typeof CLOSING_CLASSROOM_STATES)[number];
 
 export const TARGET_TAKEN_OVER_EVENT = 'POLICY_TARGET_TAKEN_OVER';
 export const TARGET_TAKEOVER_REJECTED_EVENT = 'POLICY_TARGET_TAKEOVER_REJECTED';
@@ -148,7 +157,7 @@ export class PolicyTargetTakeoverService {
     if (active.length !== 1 || active[0].scopeId !== scopeId)
       throw new ConflictException({ code: 'RECOVERY_LEASE_REVIEW_REQUIRED' });
     const lease = active[0];
-    const classroomState = await this.lockEndedClassroom(tx, lease);
+    const classroomState = await this.lockClosingClassroom(tx, lease);
     const now = new Date();
     // completed_at here means ordinary processing ended, not that AdGuard
     // applied the operation: the result is UNRESOLVED.
@@ -186,7 +195,7 @@ export class PolicyTargetTakeoverService {
       attempt.id,
     );
     const evidence = {
-      schemaVersion: 1,
+      schemaVersion: 1 as const,
       reason,
       previousWorkersStopped: true,
       adguardStoppedAndRestarted: true,
@@ -205,34 +214,29 @@ export class PolicyTargetTakeoverService {
       ownershipAcquiredAt: target.createdAt.toISOString(),
       workerInstanceId: this.workerInstanceId,
     };
-    const event = await tx.auditEvent.create({
-      data: {
-        actorKind: 'USER',
-        actorUserId: actorId,
-        scopeId,
-        classroomSessionId: lease.classroomSessionId,
-        recoveryAttemptId: attempt.id,
-        action: TARGET_TAKEN_OVER_EVENT,
-        outcome: 'CONFIRMED',
-        recoveryDetails: evidence,
-      },
-      select: { occurredAt: true },
+    const event = await recordAudit(tx, {
+      actorKind: 'USER',
+      actorUserId: actorId,
+      scopeId,
+      classroomSessionId: lease.classroomSessionId,
+      recoveryAttemptId: attempt.id,
+      action: TARGET_TAKEN_OVER_EVENT,
+      outcome: 'CONFIRMED',
+      recoveryDetails: evidence,
     });
-    await tx.auditEvent.create({
-      data: {
-        actorKind: 'USER',
-        actorUserId: actorId,
-        scopeId,
-        recoveryAttemptId: attempt.id,
-        action: 'RECOVERY_INITIATED',
-        outcome: 'CONFIRMED',
-        recoveryDetails: {
-          schemaVersion: 1,
-          previousWorkersStopped: true,
-          adguardStoppedAndRestarted: true,
-          ownershipAcquired: true,
-          takeover: true,
-        },
+    await recordAudit(tx, {
+      actorKind: 'USER',
+      actorUserId: actorId,
+      scopeId,
+      recoveryAttemptId: attempt.id,
+      action: 'RECOVERY_INITIATED',
+      outcome: 'CONFIRMED',
+      recoveryDetails: {
+        schemaVersion: 1,
+        previousWorkersStopped: true,
+        adguardStoppedAndRestarted: true,
+        ownershipAcquired: true,
+        takeover: true,
       },
     });
     return {
@@ -250,18 +254,19 @@ export class PolicyTargetTakeoverService {
 
   /**
    * The operator's confirmation is not enough on its own: the lease's
-   * classroom must be persisted as ENDED, the only state no transition leaves.
+   * classroom must be persisted as closing (ENDING or ENDED). Neither state
+   * leads back to CREATED or OPEN.
    * The row is locked FOR SHARE (after the ownership row and scope, which no
    * classroom transaction takes), so a concurrent classroom transition either
    * commits first and is seen here, or waits until the takeover commits.
-   * CREATED, OPEN and ENDING classrooms may still rely on the policy; a
-   * missing classroom, one on another scope, or an unrecognised state cannot
-   * be established as ended. All are refused before any write.
+   * CREATED and OPEN classrooms may still rely on the policy; a missing
+   * classroom, one on another scope, or an unrecognised state cannot be
+   * established as closing. All are refused before any write.
    */
-  private async lockEndedClassroom(
+  private async lockClosingClassroom(
     tx: Prisma.TransactionClient,
     lease: { classroomSessionId: string; scopeId: string },
-  ): Promise<'ENDED'> {
+  ): Promise<ClosingClassroomState> {
     const [classroom] = await tx.$queryRaw<
       { state: string; scopeId: string }[]
     >`
@@ -272,7 +277,10 @@ export class PolicyTargetTakeoverService {
       throw new ConflictException({
         code: 'TARGET_TAKEOVER_CLASSROOM_UNVERIFIED',
       });
-    if (classroom.state === 'ENDED') return 'ENDED';
+    const closing = CLOSING_CLASSROOM_STATES.find(
+      (state) => state === classroom.state,
+    );
+    if (closing) return closing;
     if (ACTIVE_CLASSROOM_STATES.includes(classroom.state))
       throw new ConflictException({
         code: 'TARGET_TAKEOVER_CLASSROOM_ACTIVE',
@@ -295,14 +303,12 @@ export class PolicyTargetTakeoverService {
         select: { id: true },
       });
       if (!scope) return;
-      await this.db.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actorId,
-          scopeId,
-          action: TARGET_TAKEOVER_REJECTED_EVENT,
-          outcome: 'FAILED',
-        },
+      await recordAudit(this.db, {
+        actorKind: 'USER',
+        actorUserId: actorId,
+        scopeId,
+        action: TARGET_TAKEOVER_REJECTED_EVENT,
+        outcome: 'FAILED',
       });
     } catch {
       // The original rejection is the result.

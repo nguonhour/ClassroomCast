@@ -100,7 +100,16 @@ describe('Shared AdGuard target during recovery (PostgreSQL, fake AdGuard)', () 
       data: {
         name: `shared-${randomUUID()}`,
         status: 'ACTIVE',
-        versions: { create: { versionNumber: 1, content: { blockedDomains } } },
+        versions: {
+          create: {
+            versionNumber: 1,
+            content: {
+              defaultMode: 'ALLOW_ALL',
+              allowedDomains: [],
+              blockedDomains,
+            },
+          },
+        },
       },
     });
     return profile.id;
@@ -116,12 +125,35 @@ describe('Shared AdGuard target during recovery (PostgreSQL, fake AdGuard)', () 
       issuedAt: new Date(),
       state: options.state,
     });
-    if (options.profileId)
+    if (options.profileId) {
+      await approveForScope(options.profileId, scopeId);
       await db.classroomSession.update({
         where: { id: classroom.id },
         data: { policyProfileId: options.profileId },
       });
+    }
     return classroom.id;
+  }
+
+  /** A scope grant alone does not authorize a profile: approve it for the scope. */
+  async function approveForScope(profileId: string, scopeId: string) {
+    const assigned = await db.policyProfileScope.findUnique({
+      where: { profileId_scopeId: { profileId, scopeId } },
+    });
+    if (assigned) return;
+    const versions = await db.policyVersion.findMany({
+      where: { profileId },
+      select: { id: true },
+    });
+    await db.policyProfileScope.create({
+      data: {
+        profileId,
+        scopeId,
+        approvals: {
+          create: versions.map(({ id }) => ({ version: { connect: { id } } })),
+        },
+      },
+    });
   }
 
   const policy = () => app.get(PolicyOperationService);
@@ -270,9 +302,16 @@ describe('Shared AdGuard target during recovery (PostgreSQL, fake AdGuard)', () 
     const a = await classroomAInRecovery();
     await recover(a.attemptId, removeOnlyCrash);
     const live = [...fake.userRules];
+    const profileB = await createProfile(['b-class.test']);
+    await approveForScope(profileB, scopeY);
+    // APPLY enforces only the profile pinned to the class.
+    await db.classroomSession.update({
+      where: { id: a.classB },
+      data: { policyProfileId: profileB },
+    });
     const applied = await policy().applyPolicy(userId, scopeY, {
       classroomSessionId: a.classB,
-      policyProfileId: await createProfile(['b-class.test']),
+      policyProfileId: profileB,
     });
     expect(applied.lease.leaseState).toBe('VERIFIED');
     const leaseB = await db.policyLease.findUniqueOrThrow({

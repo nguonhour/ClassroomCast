@@ -1,14 +1,15 @@
 import type { Prisma } from '@prisma/client';
+import { recordAudit, type AuditAction } from './audit.service';
 
-// TODO(D27): keep lifecycle labels local until the audit vocabulary is finalized.
-type LifecycleAction =
-  | 'CREATE_CLASSROOM'
-  | 'EDIT_CLASSROOM'
+type LifecycleAction = Extract<
+  AuditAction,
+  | `${string}_CLASSROOM`
+  | `${string}_CLASSROOM_CLOSURE`
   | 'ROTATE_JOIN_CODE'
-  | 'START_CLASSROOM'
-  | 'BEGIN_CLASSROOM_CLOSURE'
-  | 'END_CLASSROOM'
-  | 'CANCEL_CLASSROOM';
+  | `${string}_ROSTER_ENTRY`
+  | 'IMPORT_ROSTER'
+  | `${string}ATTENDANCE${string}`
+>;
 
 // Use the caller's transaction so a failed write cannot leave an unaudited change.
 export async function auditClassroom(
@@ -16,17 +17,22 @@ export async function auditClassroom(
   actorUserId: string,
   classroomSessionId: string,
   action: LifecycleAction,
-  operationId?: string,
+  ...args:
+    | [operationId?: string]
+    | [
+        details: {
+          rosterEntryId: string;
+          oldStatus: string;
+          newStatus: string;
+          reason: string;
+        },
+      ]
 ) {
-  await tx.auditEvent.create({
-    data: {
-      actorKind: 'USER',
-      actorUserId,
-      classroomSessionId,
-      action,
-      operationId,
-      occurredAt: new Date(),
-      outcome: 'CONFIRMED',
-    },
+  await recordAudit(tx, {
+    actorUserId,
+    classroomSessionId,
+    action,
+    operationId: typeof args[0] === 'string' ? args[0] : undefined,
+    correctionDetails: typeof args[0] === 'object' ? args[0] : undefined,
   });
 }

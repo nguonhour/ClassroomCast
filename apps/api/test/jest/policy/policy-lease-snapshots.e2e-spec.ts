@@ -60,10 +60,32 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
       data: {
         name: `e2e-lease-${randomUUID()}`,
         status: 'ACTIVE',
-        versions: { create: { versionNumber: 1, content: rules } },
+        versions: {
+          create: {
+            versionNumber: 1,
+            content: {
+              defaultMode: 'ALLOW_ALL',
+              blockedDomains: [],
+              allowedDomains: [],
+              ...rules,
+            },
+          },
+        },
       },
     });
+    const version = await db.policyVersion.findFirstOrThrow({
+      where: { profileId: profile.id },
+    });
+
     profileIds.push(profile.id);
+
+    await db.policyProfileScope.create({
+      data: {
+        profileId: profile.id,
+        scopeId,
+        approvals: { create: { version: { connect: { id: version.id } } } },
+      },
+    });
     const classroom = await fixtures.createClassroom({
       teacherId: userId,
       scopeId,
@@ -71,7 +93,9 @@ describe('Policy lease and saved settings (T16.77, T16.79, T16.87)', () => {
     });
     await db.classroomSession.update({
       where: { id: classroom.id },
-      data: { policyProfileId: profile.id },
+      // A restricted class cannot open before D04, and APPLY is refused while
+      // another classroom is open on the shared target.
+      data: { policyProfileId: profile.id, classroomState: 'CREATED' },
     });
     return classroom.id;
   }

@@ -350,8 +350,48 @@ attestations that the server cannot verify. None releases the target.
   AdGuard applied the change), and creates a recovery attempt in
   `INSPECTING`. It is refused when there is no lease or more than one, when
   this API process still holds the owner token (`TARGET_OWNER_MAY_BE_RUNNING`),
-  when the confirmation is missing, and when the lease's classroom is `OPEN`
-  or its state cannot be established (`TARGET_TAKEOVER_CLASSROOM_ACTIVE`,
-  `TARGET_TAKEOVER_CLASSROOM_UNVERIFIED`). Audit events:
+  when the confirmation is missing, and when the lease's classroom is
+  `CREATED` or `OPEN` or its state cannot be established
+  (`TARGET_TAKEOVER_CLASSROOM_ACTIVE`, `TARGET_TAKEOVER_CLASSROOM_UNVERIFIED`).
+  A closing classroom (`ENDING` or `ENDED`) is accepted: a class stays
+  `ENDING` while its lease is unrestored, so it must be recoverable before it
+  can end. Takeover changes no classroom state and no class operation; after
+  finalization, retrying Cancel or End finishes the class, and a pending
+  `CANCEL_CLASSROOM` keeps its operation ID. Audit events:
   `POLICY_TARGET_TAKEN_OVER`, `POLICY_TARGET_TAKEOVER_REJECTED`. The target
   stays quarantined until normal Phase 6 finalization.
+
+## Startup check and classroom closure
+
+These came from `origin/develop` (T16.92, T16.97) and were joined to target
+ownership when that branch was merged.
+
+- **Startup check** — when the API starts, it marks leases whose work was
+  interrupted, or whose class ended without restoration, as `UNRESOLVED`. It
+  does so only when no ownership row exists, and claims the row for that
+  transaction so no operation can start meanwhile. If any lease was marked,
+  the row is kept as an `UNRESOLVED` target with a new token and no attempt,
+  so operator recovery can start from it. Otherwise the row is removed. When
+  a row already exists (an operation may still be running in another API
+  process, or recovery owns the target), the check changes nothing and leaves
+  the case to takeover or recovery. It writes no audit event.
+- **Classroom closure** — ending or cancelling a class with an active lease
+  restores it through the ordinary owner-checked path: the target is acquired,
+  the owner is checked before every AdGuard write and at final persistence,
+  and it is released only when restoration finishes cleanly. A failed or
+  uncertain restoration leaves the target `UNRESOLVED` for recovery. A
+  `PENDING` operation found on the lease is treated as interrupted: the lease
+  and operation become `UNRESOLVED` and the target is quarantined, never
+  released. If the target is owned elsewhere, nothing is sent and the class
+  stays `ENDING` until ending or cancelling is retried. The class becomes
+  `ENDED` only once no lease of it is active or unresolved. An APPLY or
+  reconciliation that finishes after its class began closing restores the
+  lease before releasing the target. Ending or cancelling a class with no
+  active lease does not touch the target. A cancellation keeps a pending
+  `CANCEL_CLASSROOM` class operation until restoration is verified, so
+  retrying, ending the class or closing its media cannot turn it into an
+  ordinary end.
+- **Shared target** — because AdGuard rules are global, APPLY is refused
+  (`OTHER_CLASSROOM_OPEN`) while any other classroom is `OPEN` or `ENDING`,
+  and an unrestricted class cannot start while a lease is active. Both checks
+  run under the target advisory lock, so they cannot both pass.

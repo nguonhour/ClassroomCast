@@ -19,6 +19,7 @@ import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
 import { RealtimeServer } from '../realtime/realtime.server';
+import { recordAudit } from '../audit/audit.service';
 
 // Classroom states in which the owning teacher may control broadcasting.
 // TODO(D27): classroom state vocabulary (candidate CREATED/OPEN/ENDING/ENDED)
@@ -281,7 +282,9 @@ export class BroadcastService {
       );
     }
 
-    if (!ACTIVE_CLASSROOM_STATES.includes(classroom.classroomState)) {
+    const allowedStates =
+      params.action === 'RESUME_BROADCAST' ? ['OPEN'] : ACTIVE_CLASSROOM_STATES;
+    if (!allowedStates.includes(classroom.classroomState)) {
       throw new ConflictException(
         'Classroom session is not open for broadcast control',
       );
@@ -367,7 +370,11 @@ export class BroadcastService {
       // classroom closure (ENDING) cannot race with start, pause, or resume.
       const [active] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM classroom_sessions
-        WHERE id = ${classroom.id}::uuid AND classroom_state IN ('CREATED', 'OPEN') FOR UPDATE`;
+        WHERE id = ${classroom.id}::uuid
+          AND teacher_id = ${params.teacher.userId}::uuid
+          AND classroom_state IN ('CREATED', 'OPEN')
+          AND (${action} <> 'RESUME_BROADCAST' OR classroom_state = 'OPEN')
+        FOR UPDATE`;
       if (!active)
         throw new ConflictException('Classroom is closed to broadcasting');
       const activeBroadcast = await tx.broadcastSession.findFirst({
@@ -496,16 +503,14 @@ export class BroadcastService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: params.action,
-          outcome: 'CONFIRMED',
-          classroomSessionId: classroom.id,
-          operationId,
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: params.action,
+        outcome: 'CONFIRMED',
+        classroomSessionId: classroom.id,
+        operationId,
+        occurredAt: now,
       });
 
       return {
@@ -655,16 +660,14 @@ export class BroadcastService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: 'STOP_BROADCAST',
-          outcome: resultState,
-          classroomSessionId: params.classroomSessionId,
-          operationId: params.operationId,
-          occurredAt: params.now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: 'STOP_BROADCAST',
+        outcome: resultState,
+        classroomSessionId: params.classroomSessionId,
+        operationId: params.operationId,
+        occurredAt: params.now,
       });
 
       return {

@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import type { PrismaService } from '../../common/database/prisma.service';
 
 export type RecoveryRejectionAction =
@@ -61,29 +62,27 @@ export async function auditRecoveryRejection(
       select: { id: true },
     });
     if (!attempt) return;
-    await db.auditEvent.create({
-      data: {
-        actorKind: 'USER',
-        actorUserId: input.actorId,
-        scopeId: input.scopeId,
-        recoveryAttemptId: input.attemptId,
-        action: input.action,
-        outcome: 'FAILED',
-        recoveryDetails: {
-          schemaVersion: 1,
-          code,
-          httpStatus,
-          ...(typeof input.inspectionRevision === 'number' &&
-          Number.isSafeInteger(input.inspectionRevision)
-            ? { inspectionRevision: input.inspectionRevision }
-            : {}),
-          ...(typeof input.findingId === 'string' && UUID.test(input.findingId)
-            ? { findingId: input.findingId }
-            : {}),
-          ...(typeof input.planId === 'string' && UUID.test(input.planId)
-            ? { planId: input.planId }
-            : {}),
-        },
+    await recordAudit(db, {
+      actorKind: 'USER',
+      actorUserId: input.actorId,
+      scopeId: input.scopeId,
+      recoveryAttemptId: input.attemptId,
+      action: input.action,
+      outcome: 'FAILED',
+      recoveryDetails: {
+        schemaVersion: 1,
+        code,
+        httpStatus,
+        ...(typeof input.inspectionRevision === 'number' &&
+        Number.isSafeInteger(input.inspectionRevision)
+          ? { inspectionRevision: input.inspectionRevision }
+          : {}),
+        ...(typeof input.findingId === 'string' && UUID.test(input.findingId)
+          ? { findingId: input.findingId }
+          : {}),
+        ...(typeof input.planId === 'string' && UUID.test(input.planId)
+          ? { planId: input.planId }
+          : {}),
       },
     });
   } catch {

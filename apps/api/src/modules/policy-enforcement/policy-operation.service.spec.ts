@@ -136,7 +136,16 @@ function createHarness() {
       findUnique: jest.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(where.id === classroom.id ? classroom : null),
       ),
-      findFirst: jest.fn(() => Promise.resolve(classroom)),
+      // The only classroom: lease acquisition's search for another open or
+      // ending classroom (`id: { not }`) finds none.
+      findFirst: jest.fn(({ where }: { where?: { id?: { not?: string } } }) =>
+        Promise.resolve(where?.id?.not === classroom.id ? null : classroom),
+      ),
+    },
+    policyVersion: {
+      findUnique: jest.fn(({ where }: { where: { id: string } }) =>
+        Promise.resolve(where.id === version.id ? version : null),
+      ),
     },
     policyProfile: {
       findUnique: jest.fn(({ where }: { where: { id: string } }) =>
@@ -170,7 +179,10 @@ function createHarness() {
                   where.leaseState.in.includes(l.leaseState)),
             );
           if (!found) return Promise.resolve(null);
-          const hydrated = hydrateLease(found);
+          const hydrated = {
+            ...hydrateLease(found),
+            classroomSession: classroom,
+          };
           const opIdFilter = include?.operations?.where?.operationId;
           if (opIdFilter) {
             return Promise.resolve({

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { PolicyLeaseService } from './policy-lease.service';
@@ -151,24 +152,21 @@ export class PolicyRecoveryFenceService {
         return value;
       }),
     );
-    const event = await tx.auditEvent.create({
-      data: {
-        actorKind: 'USER',
-        actorUserId: actorId,
-        scopeId,
-        recoveryAttemptId: attemptId,
-        action: WRITE_FENCE_EVENT,
-        outcome: 'CONFIRMED',
-        recoveryDetails: {
-          schemaVersion: 1,
-          executionIds: [executionId],
-          inspectionRevisionAtFence,
-          previousWorkersStopped: true,
-          adguardStoppedAndRestarted: true,
-          workerInstanceId: this.workerInstanceId,
-        },
+    const event = await recordAudit(tx, {
+      actorKind: 'USER',
+      actorUserId: actorId,
+      scopeId,
+      recoveryAttemptId: attemptId,
+      action: WRITE_FENCE_EVENT,
+      outcome: 'CONFIRMED',
+      recoveryDetails: {
+        schemaVersion: 1,
+        executionIds: [executionId],
+        inspectionRevisionAtFence,
+        previousWorkersStopped: true,
+        adguardStoppedAndRestarted: true,
+        workerInstanceId: this.workerInstanceId,
       },
-      select: { id: true, occurredAt: true },
     });
     return {
       attemptId,

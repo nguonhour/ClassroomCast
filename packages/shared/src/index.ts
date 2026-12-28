@@ -71,3 +71,9 @@ export * from './realtime.js';
 export * from './policy-enforcement.js';
 export * from './policy-profile.js';
 export * from './affected-client-probe.js';
+export * from './roster.js';
+export * from './attendance.js';
+
+export * from './staff-administration.js';
+export * from './audit.js';
+export * from './settings.js';

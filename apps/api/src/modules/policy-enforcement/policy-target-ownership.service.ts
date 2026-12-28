@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Prisma } from '@prisma/client';
@@ -229,16 +230,14 @@ export class PolicyTargetOwnershipService {
             completedAt: status === 'FAILED' ? new Date() : null,
           },
         });
-        await tx.auditEvent.create({
-          data: {
-            actorKind: 'SERVICE',
-            actorReference: 'policy-recovery-service',
-            scopeId: attempt.scopeId,
-            recoveryAttemptId,
-            action: 'RECOVERY_STATE_CHANGED',
-            outcome: 'CONFIRMED',
-            recoveryDetails: { schemaVersion: 1, status },
-          },
+        await recordAudit(tx, {
+          actorKind: 'SERVICE',
+          actorReference: 'policy-recovery-service',
+          scopeId: attempt.scopeId,
+          recoveryAttemptId,
+          action: 'RECOVERY_STATE_CHANGED',
+          outcome: 'CONFIRMED',
+          recoveryDetails: { schemaVersion: 1, status },
         });
       });
     } catch (error) {
@@ -248,15 +247,13 @@ export class PolicyTargetOwnershipService {
           select: { scopeId: true },
         });
         if (attempt)
-          await this.db.auditEvent.create({
-            data: {
-              actorKind: 'SERVICE',
-              actorReference: 'policy-recovery-service',
-              scopeId: attempt.scopeId,
-              recoveryAttemptId,
-              action: 'RECOVERY_OWNER_REJECTED',
-              outcome: 'FAILED',
-            },
+          await recordAudit(this.db, {
+            actorKind: 'SERVICE',
+            actorReference: 'policy-recovery-service',
+            scopeId: attempt.scopeId,
+            recoveryAttemptId,
+            action: 'RECOVERY_OWNER_REJECTED',
+            outcome: 'FAILED',
           });
       }
       throw error;

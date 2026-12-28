@@ -63,7 +63,7 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
     return `2001:db8::${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}`;
   }
 
-  async function signInTeacher() {
+  async function signInStaff(code: 'TCH' | 'NET') {
     const id = await fixtures.createTeacher();
     const password = randomUUID();
     const user = await db.user.update({
@@ -71,9 +71,13 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
       data: { passwordHash: await hash(password) },
     });
     const role = await db.role.upsert({
-      where: { code: 'TCH' },
+      where: { code },
       update: {},
-      create: { code: 'TCH', name: 'Teacher', status: 'ACTIVE' },
+      create: {
+        code,
+        name: code === 'TCH' ? 'Teacher' : 'Network administrator',
+        status: 'ACTIVE',
+      },
     });
     await db.userRole.create({
       data: { userId: id, roleId: role.id, assignedBy: id },
@@ -84,6 +88,17 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
       .send({ username: user.username, password })
       .expect(200);
     return { id, cookie: cookieFrom(response, 'staff_access') };
+  }
+
+  const signInTeacher = () => signInStaff('TCH');
+
+  /** A NET operator with a grant for the scope, who may APPLY and RESTORE. */
+  async function signInNetOperator(scopeId: string) {
+    const operator = await signInStaff('NET');
+    await db.userScopeGrant.create({
+      data: { userId: operator.id, scopeId, grantedBy: operator.id },
+    });
+    return operator;
   }
 
   async function createClass(
@@ -111,6 +126,15 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
           allowedDomains: [],
           blockedServices: [],
         },
+      },
+    });
+    // A scope grant alone does not authorize a profile: the profile must be
+    // assigned to the scope and this version approved for it.
+    await db.policyProfileScope.create({
+      data: {
+        profileId: profile.id,
+        scopeId,
+        approvals: { create: { version: { connect: { id: version.id } } } },
       },
     });
     const classroom = await fixtures.createClassroom({
@@ -332,15 +356,18 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
     await app?.close();
   }, 30_000);
 
-  it('teacher applies restrictions, a device probes, AdGuard records it and the system confirms the block', async () => {
+  it('an operator applies restrictions, a device probes, AdGuard records it and the system confirms the block', async () => {
     const teacher = await signInTeacher();
     const { classroom, scopeId } = await createClass(teacher);
+    const operator = await signInNetOperator(scopeId);
 
-    // Teacher applies the restriction through the ordinary APPLY path.
+    // A NET operator applies the approved version through the ordinary APPLY
+    // path (policy operations are limited to SYS/NET); the class teacher runs
+    // the probe.
     const applied = await http()
       .post(`/api/scopes/${scopeId}/policy-operations`)
       .set('Origin', origin)
-      .set('Cookie', teacher.cookie)
+      .set('Cookie', operator.cookie)
       .send({
         classroomSessionId: classroom.id,
         operationId: `op-${randomUUID()}`,
@@ -413,7 +440,7 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
     await http()
       .post(`/api/scopes/${scopeId}/restore`)
       .set('Origin', origin)
-      .set('Cookie', teacher.cookie)
+      .set('Cookie', operator.cookie)
       .send({ leaseId: operation.lease.id })
       .expect(200);
   }, 60_000);

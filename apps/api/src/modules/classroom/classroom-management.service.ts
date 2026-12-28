@@ -1,3 +1,9 @@
+import {
+  type ClosingRestoreOutcome,
+  PolicyOperationService,
+} from '../policy-enforcement/policy-operation.service';
+import { ACTIVE_POLICY_LEASE_STATES } from '../policy-enforcement/policy-lease.service';
+import { ADGUARD_MVP_TARGET } from '../policy-enforcement/policy-target';
 import { RestrictionProfilesService } from '../restriction-profiles/restriction-profiles.service';
 import { NetworkScopesService } from '../network-scopes/network-scopes.service';
 import { auditClassroom } from '../audit/classroom-audit';
@@ -17,6 +23,10 @@ import type {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/database/prisma.service';
 import { ClassroomCodeService } from './classroom-code.service';
+import {
+  CANCEL_CLASSROOM_ACTION,
+  findPendingCancellation,
+} from './classroom-cancellation';
 
 const relations = {
   scope: { select: { name: true } },
@@ -99,6 +109,7 @@ export class ClassroomManagementService {
     private readonly codes: ClassroomCodeService,
     private readonly config: ConfigService,
     private readonly closure: MediaClosureService,
+    private readonly policyOperations: PolicyOperationService,
   ) {}
 
   async create(teacherId: string, input: CreateClassroomRequest) {
@@ -113,7 +124,12 @@ export class ClassroomManagementService {
           }))
         )
           throw new BadRequestException('Select an active network scope');
-        await this.restrictionProfiles.checkProfile(tx, input.policyProfileId);
+        await this.restrictionProfiles.checkProfile(
+          tx,
+          input.policyProfileId,
+          input.scopeId,
+          teacherId,
+        );
         const issued = await this.codes.issueUnused(tx, new Date());
         const row = await tx.classroomSession.create({
           data: {
@@ -166,6 +182,9 @@ export class ClassroomManagementService {
 
   async edit(teacherId: string, id: string, patch: UpdateClassroomRequest) {
     return this.db.$transaction(async (tx) => {
+      // Scope first, as lease acquisition: a profile change and an APPLY are
+      // serialized, and APPLY re-checks the profile under this lock.
+      await this.lockOwnedScope(tx, teacherId, id);
       const row = await this.lockOwned(tx, teacherId, id);
       if (!['CREATED', 'OPEN'].includes(row.state))
         throw new ConflictException('Classroom is closed to edits');
@@ -177,7 +196,18 @@ export class ClassroomManagementService {
           throw new ConflictException(
             'The profile can only change before start',
           );
-        await this.restrictionProfiles.checkProfile(tx, patch.policyProfileId);
+        if (await this.hasActiveLease(tx, id))
+          throw new ConflictException({
+            code: 'POLICY_LEASE_ACTIVE',
+            message:
+              'Restore the network restrictions before changing the profile',
+          });
+        await this.restrictionProfiles.checkProfile(
+          tx,
+          patch.policyProfileId,
+          row.scopeId,
+          teacherId,
+        );
       }
       if (
         patch.capacity !== undefined &&
@@ -206,27 +236,74 @@ export class ClassroomManagementService {
     id: string,
   ) {
     const [row] = await tx.$queryRaw<
-      { state: string; profile: string | null; opened: Date | null }[]
+      {
+        state: string;
+        profile: string | null;
+        opened: Date | null;
+        scopeId: string;
+      }[]
     >`
-      SELECT classroom_state AS state, policy_profile_id AS profile, opened_at AS opened
+      SELECT classroom_state AS state, policy_profile_id AS profile, opened_at AS opened, scope_id AS "scopeId"
       FROM classroom_sessions WHERE id = ${id}::uuid AND teacher_id = ${teacherId}::uuid FOR UPDATE`;
     if (!row) throw new NotFoundException('Classroom not found');
     return row;
   }
 
+  private async lockOwnedScope(
+    tx: Prisma.TransactionClient,
+    teacherId: string,
+    id: string,
+  ) {
+    // Take the scope lock first, matching policy lease acquisition.
+    await tx.$queryRaw`
+        SELECT id FROM enforcement_scopes
+        WHERE id = (
+          SELECT scope_id FROM classroom_sessions
+          WHERE id = ${id}::uuid AND teacher_id = ${teacherId}::uuid
+        )
+        FOR UPDATE
+      `;
+  }
+
   async start(teacherId: string, id: string) {
     return this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, teacherId, id);
       const row = await this.lockOwned(tx, teacherId, id);
       if (row.state !== 'CREATED' || row.opened)
         throw new ConflictException(
           'Only an unstarted classroom can be started',
         );
 
-      // TODO(D04, T16.96): require verified enforcement before opening with restrictions.
+      // TODO(D04, T16.96): restricted start stays disabled until the approved
+      // teacher-start policy trigger (D04) and an approved restoration
+      // procedure are in place. origin/develop's gate, which opens a class
+      // after an operator pre-applied a verified lease, was not adopted in
+      // this merge; it needs an owner decision because it changes who
+      // triggers the policy. Unrestricted start is unchanged.
       if (row.profile)
         throw new ConflictException(
           'Restriction enforcement has not been verified',
         );
+
+      // Every classroom shares one AdGuard target, so an unrestricted class
+      // must not open while a restriction may be applied there: an active,
+      // unresolved or unrestored lease, or an operation or recovery owning
+      // the target. The advisory lock is the one lease acquisition takes, so
+      // no lease can be created between this check and the commit.
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${ADGUARD_MVP_TARGET}))::text
+      `;
+      if (
+        (await tx.policyTargetOwnership.count()) ||
+        (await tx.policyLease.count({
+          where: { leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] } },
+        }))
+      )
+        throw new ConflictException({
+          code: 'NETWORK_RESTRICTIONS_NOT_RESTORED',
+          message:
+            'Existing network restrictions must be restored before opening',
+        });
 
       const openedAt = new Date();
       const opened = await tx.classroomSession.updateMany({
@@ -255,9 +332,24 @@ export class ClassroomManagementService {
 
   async end(user: { id: string; fullName: string }, id: string) {
     const operationId = randomUUID();
-    await this.db.$transaction(async (tx) => {
+    const row = await this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, user.id, id);
       const row = await this.lockOwned(tx, user.id, id);
-      if (row.state === 'ENDING') return;
+      // A pending cancellation is completed as a cancellation, never as an end.
+      if (await findPendingCancellation(tx, id))
+        return { ...row, cancelling: true };
+      if (row.state === 'ENDING') return row;
+      if (
+        row.state === 'ENDED' &&
+        (await tx.policyLease.count({
+          where: {
+            classroomSessionId: id,
+            scopeId: row.scopeId,
+            leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+          },
+        }))
+      )
+        return row;
       if (row.state !== 'OPEN')
         throw new ConflictException('Only an open classroom can be ended');
       await tx.classroomSession.update({
@@ -271,21 +363,89 @@ export class ClassroomManagementService {
         'BEGIN_CLASSROOM_CLOSURE',
         operationId,
       );
+      return row;
     });
 
-    // Commit the join barrier before contacting LiveKit. Each retry needs a fresh verification.
-    await this.closure.closeClassroomMedia({
-      classroomSessionId: id,
-      teacher: { userId: user.id, fullName: user.fullName },
-      operationId,
-    });
+    if ('cancelling' in row) {
+      await this.resumeCancellation(user.id, id, row.scopeId);
+      return this.detail(user.id, id);
+    }
+
+    // Close admission first. Each subsystem records its own outcome.
+    const [media, network] = await Promise.allSettled([
+      row.state === 'ENDED'
+        ? Promise.resolve()
+        : this.closure.closeClassroomMedia({
+            classroomSessionId: id,
+            teacher: { userId: user.id, fullName: user.fullName },
+            operationId,
+          }),
+      this.policyOperations.restoreClosingClassroom(user.id, row.scopeId, id),
+    ]);
+    if (media.status === 'rejected') throw media.reason;
+    if (network.status === 'rejected') throw network.reason;
+    // Media closure ends the class only when no restriction remains; finish
+    // it here once restoration is verified. Otherwise the class stays ENDING
+    // and ending it again retries restoration.
+    if (row.state === 'ENDING' || row.state === 'OPEN')
+      await this.completeEnd(user.id, id, operationId);
     return this.detail(user.id, id);
   }
 
-  async cancel(teacherId: string, id: string) {
+  /** ENDING becomes ENDED once media is closed and no lease is unrestored. */
+  private async completeEnd(
+    teacherId: string,
+    id: string,
+    operationId: string,
+  ) {
     await this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, teacherId, id);
       const row = await this.lockOwned(tx, teacherId, id);
-      if (row.state !== 'CREATED' || row.opened)
+      if (row.state !== 'ENDING' || (await findPendingCancellation(tx, id)))
+        return;
+      const media = await tx.classOperation.findFirst({
+        where: { classroomSessionId: id, action: 'CLOSE_CLASSROOM_MEDIA' },
+        orderBy: { completedAt: 'desc' },
+        select: { resultState: true },
+      });
+      if (
+        media?.resultState !== 'CONFIRMED' ||
+        (await this.hasActiveLease(tx, id))
+      )
+        return;
+      await tx.classroomSession.update({
+        where: { id },
+        data: { classroomState: 'ENDED', endedAt: new Date() },
+      });
+      await auditClassroom(tx, teacherId, id, 'END_CLASSROOM', operationId);
+    });
+  }
+
+  private async hasActiveLease(tx: Prisma.TransactionClient, id: string) {
+    return (
+      (await tx.policyLease.count({
+        where: {
+          classroomSessionId: id,
+          leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+        },
+      })) > 0
+    );
+  }
+
+  /**
+   * Cancels an unstarted class. Lock order matches lease acquisition (scope,
+   * then classroom), so an APPLY either sees the class cancelled and refuses,
+   * or its lease is found here. With an active lease, the cancellation is
+   * recorded as a PENDING `CANCEL_CLASSROOM` operation and the class stays
+   * ENDING until the lease is restored and verified; cancelling (or ending)
+   * again retries with the same operation.
+   */
+  async cancel(teacherId: string, id: string) {
+    const scopeId = await this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, teacherId, id);
+      const row = await this.lockOwned(tx, teacherId, id);
+      const intent = await findPendingCancellation(tx, id);
+      if (!intent && (row.state !== 'CREATED' || row.opened))
         throw new ConflictException(
           'Only an unstarted classroom can be cancelled',
         );
@@ -297,12 +457,97 @@ export class ClassroomManagementService {
         throw new ConflictException(
           'Stop the active broadcast before cancelling',
         );
-      await tx.classroomSession.update({
-        where: { id },
-        data: { classroomState: 'ENDED', endedAt: new Date() },
-      });
-      await auditClassroom(tx, teacherId, id, 'CANCEL_CLASSROOM');
+      if (!(await this.hasActiveLease(tx, id))) {
+        await this.finishCancel(tx, teacherId, id, intent);
+        return null;
+      }
+      if (!intent) {
+        const operationId = randomUUID();
+        await tx.classOperation.create({
+          data: {
+            classroomSessionId: id,
+            operationId,
+            action: CANCEL_CLASSROOM_ACTION,
+            progressState: 'STARTED',
+            resultState: 'PENDING',
+          },
+        });
+        await tx.classroomSession.update({
+          where: { id },
+          data: { classroomState: 'ENDING' },
+        });
+        await auditClassroom(
+          tx,
+          teacherId,
+          id,
+          'BEGIN_CLASSROOM_CLOSURE',
+          operationId,
+        );
+      }
+      return row.scopeId;
     });
+    if (!scopeId) return;
+
+    const result = await this.resumeCancellation(teacherId, id, scopeId);
+    if (result !== 'CANCELLED') throw cancellationPending(result);
+  }
+
+  /**
+   * Restores the lease of a class whose cancellation is pending, then
+   * completes the cancellation if no lease remains active. Otherwise the class
+   * stays ENDING with its cancellation still PENDING.
+   */
+  private async resumeCancellation(
+    teacherId: string,
+    id: string,
+    scopeId: string,
+  ): Promise<'CANCELLED' | ClosingRestoreOutcome> {
+    const outcome = await this.policyOperations.restoreClosingClassroom(
+      teacherId,
+      scopeId,
+      id,
+    );
+    const cancelled = await this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, teacherId, id);
+      const row = await this.lockOwned(tx, teacherId, id);
+      const intent = await findPendingCancellation(tx, id);
+      // Completed by a concurrent retry.
+      if (!intent) return row.state === 'ENDED';
+      if (await this.hasActiveLease(tx, id)) return false;
+      await this.finishCancel(tx, teacherId, id, intent);
+      return true;
+    });
+    return cancelled ? 'CANCELLED' : outcome;
+  }
+
+  private async finishCancel(
+    tx: Prisma.TransactionClient,
+    teacherId: string,
+    id: string,
+    intent: { id: string; operationId: string } | null,
+  ) {
+    const now = new Date();
+    await tx.classroomSession.update({
+      where: { id },
+      data: { classroomState: 'ENDED', endedAt: now },
+    });
+    if (intent)
+      await tx.classOperation.update({
+        where: { id: intent.id },
+        data: {
+          progressState: 'COMPLETED',
+          resultState: 'CONFIRMED',
+          completedAt: now,
+          verifiedAt: now,
+        },
+      });
+    await auditClassroom(
+      tx,
+      teacherId,
+      id,
+      'CANCEL_CLASSROOM',
+      intent?.operationId,
+    );
   }
 
   async rotate(teacherId: string, classroomSessionId: string) {
@@ -313,4 +558,21 @@ export class ClassroomManagementService {
       throw new ConflictException('Classroom is closed');
     return { code: result.code, expiresAt: result.expiresAt };
   }
+}
+
+/** The class stays ENDING: its restriction is not yet verified as restored. */
+function cancellationPending(outcome: ClosingRestoreOutcome) {
+  return new ConflictException(
+    outcome === 'TARGET_BUSY'
+      ? {
+          code: 'NETWORK_RESTORE_PENDING',
+          message:
+            'Network restrictions are still being changed. Try cancelling again shortly',
+        }
+      : {
+          code: 'NETWORK_RESTORE_UNRESOLVED',
+          message:
+            'Network restrictions could not be confirmed as removed and need recovery',
+        },
+  );
 }

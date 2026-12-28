@@ -24,7 +24,7 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
   let sysCookie: string;
   let netCookie: string;
   let tchCookie: string;
-  let sysUserId: string;
+  let scopeId: string;
   let tchUserId: string;
 
   const userIds: string[] = [];
@@ -78,11 +78,18 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
     const sys = await createSignedInUser('SYS');
     const net = await createSignedInUser('NET');
     const tch = await createSignedInUser('TCH');
-    sysUserId = sys.id;
     sysCookie = sys.cookie;
     netCookie = net.cookie;
     tchUserId = tch.id;
     tchCookie = tch.cookie;
+    scopeId = await fixtures.createScope();
+    await db.userScopeGrant.createMany({
+      data: [sys.id, net.id, tch.id].map((userId) => ({
+        scopeId,
+        userId,
+        grantedBy: sys.id,
+      })),
+    });
   });
 
   afterAll(async () => {
@@ -110,6 +117,12 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
         });
         await db.userRole.deleteMany({
           where: { userId: { in: userIds } },
+        });
+        await db.policyVersionApproval.deleteMany({
+          where: { profileId: { in: profileIds } },
+        });
+        await db.policyProfileScope.deleteMany({
+          where: { profileId: { in: profileIds } },
         });
         await fixtures.cleanup();
         if (profileIds.length > 0) {
@@ -144,8 +157,6 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
   });
 
   it('rejects invalid domains, conflicting rules, and protected local paths without persisting rows (T16.61, T16.62, T16.64, T16.71)', async () => {
-    const beforeCount = await db.policyProfile.count();
-
     const invalidCases: {
       name: string;
       blockedDomains: string[];
@@ -229,6 +240,7 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
         .set('Origin', webOrigin)
         .set('Cookie', sysCookie)
         .send({
+          scopeIds: [scopeId],
           name: testCase.name,
           blockedDomains: testCase.blockedDomains,
           allowedDomains: testCase.allowedDomains ?? [],
@@ -242,7 +254,12 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
       );
     }
 
-    expect(await db.policyProfile.count()).toBe(beforeCount);
+    // Only the names tried here: other test files add profiles meanwhile.
+    expect(
+      await db.policyProfile.count({
+        where: { name: { in: invalidCases.map((testCase) => testCase.name) } },
+      }),
+    ).toBe(0);
   });
 
   it('creates v1, edits to immutable v2 without mutating active PolicyLease v1, and archives while preserving history (T16.57–T16.60)', async () => {
@@ -251,6 +268,7 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
       .set('Origin', webOrigin)
       .set('Cookie', sysCookie)
       .send({
+        scopeIds: [scopeId],
         name: `Exam Restriction ${randomUUID().slice(0, 8)}`,
         description: 'Block social media and AI sites',
         blockedDomains: ['  YouTube.COM. ', 'chatgpt.com', 'youtube.com'],
@@ -278,10 +296,29 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
 
     // Attach an active PolicyLease pinned to version 1 so we verify edit does
     // not overwrite or mutate the active lease's applied PolicyVersion.
-    const scopeId = await fixtures.createScope();
-    await db.userScopeGrant.create({
-      data: { scopeId, userId: tchUserId, grantedBy: sysUserId },
-    });
+    await http()
+      .get(`/api/policy-profiles/${created.id}`)
+      .set('Cookie', tchCookie)
+      .expect(404);
+    const otherScopeId = await fixtures.createScope();
+    await http()
+      .post(
+        `/api/policy-profiles/${created.id}/scopes/${otherScopeId}/versions/${created.latestVersion.id}/approve`,
+      )
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .expect(404);
+    const approveUrl = `/api/policy-profiles/${created.id}/scopes/${scopeId}/versions/${created.latestVersion.id}/approve`;
+    await http()
+      .post(approveUrl)
+      .set('Origin', webOrigin)
+      .set('Cookie', sysCookie)
+      .expect(403);
+    await http()
+      .post(approveUrl)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .expect(204);
     const session = await fixtures.createClassroom({
       teacherId: tchUserId,
       issuedAt: new Date(),
@@ -303,11 +340,11 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
     });
     leaseIds.push(lease.id);
 
-    // Edit as NET admin: creates immutable v2.
+    // Edit as SYS admin: creates immutable v2.
     const updateRes = await http()
       .patch(`/api/policy-profiles/${created.id}`)
       .set('Origin', webOrigin)
-      .set('Cookie', netCookie)
+      .set('Cookie', sysCookie)
       .send({
         description: 'Updated for finals',
         blockedDomains: ['chatgpt.com', 'tiktok.com', 'youtube.com'],
@@ -356,7 +393,9 @@ describe('Restriction profile APIs and rule validation (T16.57–T16.62, T16.64,
         .set('Cookie', tchCookie)
         .expect(200)
     ).body as PolicyProfileRecord[];
-    expect(teacherListBefore.some((p) => p.id === created.id)).toBe(true);
+    expect(
+      teacherListBefore.find((p) => p.id === created.id)?.versionNumber,
+    ).toBe(1);
 
     // Archive as SYS admin.
     const archiveRes = await http()

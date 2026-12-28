@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -22,8 +23,8 @@ import {
   extractProtectedHosts,
   validatePolicyRules,
 } from './policy-rule-validator';
+import { recordAudit } from '../audit/audit.service';
 
-const ADMIN_ROLES: readonly string[] = ['SYS', 'NET'];
 const MAX_NAME_LENGTH = 200;
 
 interface VersionRow {
@@ -43,8 +44,23 @@ interface ProfileWithVersionsRow {
   versions: VersionRow[];
 }
 
-function isPolicyAdmin(roles: readonly string[]): boolean {
-  return roles.some((role) => ADMIN_ROLES.includes(role));
+function authorizedScope(userId: string): Prisma.EnforcementScopeWhereInput {
+  return { status: 'ACTIVE', grants: { some: { userId, revokedAt: null } } };
+}
+
+function profileAccess(
+  userId: string,
+  roles: readonly string[],
+): Prisma.PolicyProfileWhereInput[] {
+  const scope = authorizedScope(userId);
+  const paths: Prisma.PolicyProfileWhereInput[] = [];
+  if (roles.includes('SYS')) {
+    paths.push({ scopes: { some: {}, every: { scope } } });
+  }
+  if (roles.includes('NET')) {
+    paths.push({ scopes: { some: { scope } } });
+  }
+  return paths;
 }
 
 function parseRuleContent(raw: Prisma.JsonValue): PolicyProfileRuleContent {
@@ -132,70 +148,40 @@ export class RestrictionProfilesService {
     });
   }
 
-  /**
-   * Lists active profile options for teacher classroom creation/selection.
-   * Retained for internal callers.
-   */
-  async profiles() {
-    const rows = await this.db.policyProfile.findMany({
-      where: { status: 'ACTIVE' },
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        versions: {
-          orderBy: { versionNumber: 'desc' },
-          take: 1,
-          select: { versionNumber: true },
-        },
-      },
-    });
-    return rows.flatMap((row) =>
-      row.versions.length
-        ? [
-            {
-              id: row.id,
-              name: row.name,
-              summary: row.description ?? '',
-              versionNumber: row.versions[0].versionNumber,
-            },
-          ]
-        : [],
-    );
-  }
-
-  /** Validates that a selected classroom profile is active and has a version. */
-  async checkProfile(tx: Prisma.TransactionClient, id?: string | null) {
+  async checkProfile(
+    tx: Prisma.TransactionClient,
+    id: string | null | undefined,
+    scopeId: string,
+    teacherId: string,
+  ) {
     if (
       id &&
-      !(await tx.policyProfile.count({
-        where: { id, status: 'ACTIVE', versions: { some: {} } },
+      !(await tx.policyVersionApproval.count({
+        where: {
+          profileId: id,
+          scopeId,
+          assignment: {
+            profile: { status: 'ACTIVE' },
+            scope: authorizedScope(teacherId),
+          },
+        },
       }))
-    )
+    ) {
       throw new BadRequestException(
-        'Select an active restriction profile with a version',
+        'Select a profile approved for this network scope',
       );
+    }
   }
 
-  /**
-   * Lists restriction profiles visible to the signed-in staff user (T16.58):
-   * - `SYS` / `NET`: all profiles (`ACTIVE` and `INACTIVE`/archived), optionally
-   *   filtered by `statusFilter`.
-   * - `TCH`: only `ACTIVE` profiles that have at least one saved version.
-   */
   async listForStaff(params: {
+    userId: string;
     roles: readonly string[];
     statusFilter?: PolicyProfileStatus;
+    scopeId?: string;
   }): Promise<PolicyProfileRecord[]> {
-    const admin = isPolicyAdmin(params.roles);
-    const statusWhere = admin ? params.statusFilter : 'ACTIVE';
-
+    const { where, versions } = this.readAccess(params);
     const rows = await this.db.policyProfile.findMany({
-      where: {
-        ...(statusWhere ? { status: statusWhere } : {}),
-        versions: { some: {} },
-      },
+      where,
       orderBy: [{ status: 'asc' }, { name: 'asc' }],
       select: {
         id: true,
@@ -205,6 +191,7 @@ export class RestrictionProfilesService {
         createdAt: true,
         updatedAt: true,
         versions: {
+          where: versions,
           orderBy: { versionNumber: 'desc' },
           take: 1,
           select: {
@@ -225,11 +212,13 @@ export class RestrictionProfilesService {
   /** Returns one profile and its immutable version history. */
   async getById(params: {
     id: string;
+    userId: string;
     roles: readonly string[];
+    scopeId?: string;
   }): Promise<PolicyProfileDetailResponse> {
-    const admin = isPolicyAdmin(params.roles);
-    const row = await this.db.policyProfile.findUnique({
-      where: { id: params.id },
+    const { where, versions } = this.readAccess(params);
+    const row = await this.db.policyProfile.findFirst({
+      where: { ...where, id: params.id },
       select: {
         id: true,
         name: true,
@@ -238,6 +227,7 @@ export class RestrictionProfilesService {
         createdAt: true,
         updatedAt: true,
         versions: {
+          where: versions,
           orderBy: { versionNumber: 'desc' },
           select: {
             id: true,
@@ -252,14 +242,87 @@ export class RestrictionProfilesService {
     if (!row || row.versions.length === 0) {
       throw new NotFoundException({ code: 'NOT_FOUND' });
     }
-    if (!admin && row.status !== 'ACTIVE') {
-      throw new NotFoundException({ code: 'NOT_FOUND' });
-    }
 
     return {
       ...toProfileRecord(row),
       versions: row.versions.map(toVersionRecord),
     };
+  }
+
+  private readAccess(params: {
+    userId: string;
+    roles: readonly string[];
+    statusFilter?: PolicyProfileStatus;
+    scopeId?: string;
+  }) {
+    const administrative = profileAccess(params.userId, params.roles);
+    const approved: Prisma.PolicyVersionWhereInput = {
+      approvals: {
+        some: {
+          scopeId: params.scopeId,
+          assignment: { scope: authorizedScope(params.userId) },
+        },
+      },
+    };
+    const teacher: Prisma.PolicyProfileWhereInput = {
+      status: 'ACTIVE',
+      versions: { some: approved },
+    };
+    const teacherAccess = params.roles.includes('TCH');
+    return {
+      where: {
+        OR: [...administrative, ...(teacherAccess ? [teacher] : [])],
+        status: administrative.length ? params.statusFilter : undefined,
+      },
+      versions: {
+        OR: [
+          { profile: { OR: administrative } },
+          ...(teacherAccess
+            ? [{ ...approved, profile: { status: 'ACTIVE' } }]
+            : []),
+        ],
+      } satisfies Prisma.PolicyVersionWhereInput,
+    };
+  }
+
+  async approve(
+    actorUserId: string,
+    profileId: string,
+    scopeId: string,
+    versionId: string,
+  ) {
+    await this.db.$transaction(async (tx) => {
+      const assignment = await tx.policyProfileScope.findFirst({
+        where: {
+          profileId,
+          scopeId,
+          scope: authorizedScope(actorUserId),
+          profile: { status: 'ACTIVE', versions: { some: { id: versionId } } },
+        },
+      });
+      if (!assignment) throw new NotFoundException({ code: 'NOT_FOUND' });
+      await tx.policyVersionApproval.upsert({
+        where: {
+          profileId_scopeId_versionId: { profileId, scopeId, versionId },
+        },
+        create: { profileId, scopeId, versionId },
+        update: {},
+      });
+    });
+  }
+
+  private async requireProfileControl(
+    tx: Prisma.TransactionClient,
+    id: string,
+    userId: string,
+  ) {
+    if (
+      !(await tx.policyProfile.count({
+        where: { id, OR: profileAccess(userId, ['SYS']) },
+      }))
+    ) {
+      throw new NotFoundException({ code: 'NOT_FOUND' });
+    }
   }
 
   /**
@@ -296,11 +359,26 @@ export class RestrictionProfilesService {
     const content = validated.content as unknown as Prisma.InputJsonValue;
 
     return this.db.$transaction(async (tx) => {
+      const scopeIds = [...new Set(params.input.scopeIds)];
+      if (
+        !scopeIds.length ||
+        (await tx.enforcementScope.count({
+          where: {
+            id: { in: scopeIds },
+            ...authorizedScope(params.actorUserId),
+          },
+        })) !== scopeIds.length
+      ) {
+        throw new ForbiddenException(
+          'An active grant is required for every profile scope',
+        );
+      }
       const profile = await tx.policyProfile.create({
         data: {
           name,
           description,
           status: 'ACTIVE',
+          scopes: { create: scopeIds.map((scopeId) => ({ scopeId })) },
         },
         select: {
           id: true,
@@ -327,14 +405,12 @@ export class RestrictionProfilesService {
       });
 
       // TODO(D27): policy profile audit action names are candidate values.
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.actorUserId,
-          action: 'CREATE_POLICY_PROFILE',
-          outcome: 'CONFIRMED',
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.actorUserId,
+        action: 'CREATE_POLICY_PROFILE',
+        outcome: 'CONFIRMED',
+        occurredAt: now,
       });
 
       return toProfileRecord({
@@ -374,6 +450,7 @@ export class RestrictionProfilesService {
       if (!locked) {
         throw new NotFoundException({ code: 'NOT_FOUND' });
       }
+      await this.requireProfileControl(tx, locked.id, params.actorUserId);
       if (locked.status !== 'ACTIVE') {
         throw new ConflictException({
           code: 'PROFILE_ARCHIVED',
@@ -458,14 +535,12 @@ export class RestrictionProfilesService {
       });
 
       // TODO(D27): policy profile audit action names are candidate values.
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.actorUserId,
-          action: 'UPDATE_POLICY_PROFILE',
-          outcome: 'CONFIRMED',
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.actorUserId,
+        action: 'UPDATE_POLICY_PROFILE',
+        outcome: 'CONFIRMED',
+        occurredAt: now,
       });
 
       return toProfileRecord({
@@ -497,6 +572,7 @@ export class RestrictionProfilesService {
       if (!locked) {
         throw new NotFoundException({ code: 'NOT_FOUND' });
       }
+      await this.requireProfileControl(tx, locked.id, params.actorUserId);
       if (locked.status === 'INACTIVE') {
         throw new ConflictException({
           code: 'ALREADY_ARCHIVED',
@@ -535,14 +611,12 @@ export class RestrictionProfilesService {
       }
 
       // TODO(D27): policy profile audit action names are candidate values.
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.actorUserId,
-          action: 'ARCHIVE_POLICY_PROFILE',
-          outcome: 'CONFIRMED',
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.actorUserId,
+        action: 'ARCHIVE_POLICY_PROFILE',
+        outcome: 'CONFIRMED',
+        occurredAt: now,
       });
 
       return toProfileRecord(archivedProfile);

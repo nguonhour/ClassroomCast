@@ -43,6 +43,23 @@ import { PolicyTargetOwnershipService } from './policy-target-ownership.service'
 import { policyRequestFingerprint } from './policy-request-fingerprint';
 import { ADGUARD_MVP_TARGET } from './policy-target';
 
+/** Lets `ownership.run` release the target when a closing restore found no work. */
+const NOTHING_RESTORED = { lease: { leaseState: 'NONE' } } as const;
+
+/**
+ * What happened to a closing (ending or cancelled) classroom's restrictions.
+ * Only NOTHING_TO_RESTORE and RESTORED mean no restriction remains.
+ */
+export type ClosingRestoreOutcome =
+  /** The class had no active lease. */
+  | 'NOTHING_TO_RESTORE'
+  /** Owned changes were removed and restoration was verified. */
+  | 'RESTORED'
+  /** Another operation or recovery owns the target; nothing was sent. Retry. */
+  | 'TARGET_BUSY'
+  /** Restoration failed, was ambiguous or was interrupted: recovery decides. */
+  | 'UNRESOLVED';
+
 const EMPTY_VERIFICATION: PolicyVerificationSummary = {
   readBack: null,
   blockedDomainCheck: null,
@@ -85,8 +102,45 @@ export class PolicyOperationService {
     input: ApplyScopePolicyRequest,
   ): Promise<PolicyOperationStatusResponse> {
     await this.leases.authorizeScopeRead(actorUserId, scopeId);
-    return this.ownership.run(() =>
-      this.applyOwned(actorUserId, scopeId, input),
+    return this.ownership.run(async () =>
+      this.restoreIfClassClosed(
+        actorUserId,
+        scopeId,
+        await this.applyOwned(actorUserId, scopeId, input),
+      ),
+    );
+  }
+
+  /**
+   * An APPLY or reconciliation that finishes after its class began ending or
+   * cancelling must not leave the restriction behind. The target is still
+   * owned here, so restore the lease before ownership is released. A class
+   * that starts closing after this check finds the target busy, keeps ENDING
+   * and restores on retry.
+   */
+  private async restoreIfClassClosed(
+    actorUserId: string,
+    scopeId: string,
+    result: PolicyOperationStatusResponse,
+  ): Promise<PolicyOperationStatusResponse> {
+    if (!['VERIFIED', 'DEGRADED'].includes(result.lease.leaseState)) {
+      return result;
+    }
+    const { classroomSessionId } = result.lease;
+    const classroom = await this.db.classroomSession.findUnique({
+      where: { id: classroomSessionId },
+      select: { classroomState: true },
+    });
+    if (!classroom || !['ENDING', 'ENDED'].includes(classroom.classroomState)) {
+      return result;
+    }
+    return (
+      (await this.restoreScopePolicy(
+        actorUserId,
+        scopeId,
+        { leaseId: result.lease.id },
+        { classroomSessionId },
+      )) ?? result
     );
   }
 
@@ -105,13 +159,6 @@ export class PolicyOperationService {
 
     const classroom = await this.db.classroomSession.findUnique({
       where: { id: input.classroomSessionId },
-      include: {
-        policyProfile: {
-          include: {
-            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
-          },
-        },
-      },
     });
     if (!classroom || classroom.scopeId !== scopeId) {
       throw new NotFoundException({
@@ -119,31 +166,46 @@ export class PolicyOperationService {
         message: 'Classroom session was not found on this enforcement scope',
       });
     }
-    if (classroom.classroomState === 'ENDED') {
+    if (['ENDING', 'ENDED'].includes(classroom.classroomState)) {
       throw new ConflictException({
         code: 'CLASSROOM_ENDED',
-        message: 'Cannot apply network restrictions to an ended classroom',
+        message:
+          'Cannot apply network restrictions to a closing or ended classroom',
       });
     }
 
-    const targetProfileId = input.policyProfileId ?? classroom.policyProfileId;
+    // APPLY enforces the profile the teacher pinned to the class. It never
+    // adds restrictions to an unrestricted class or swaps in another profile.
+    const targetProfileId = classroom.policyProfileId;
     if (!targetProfileId) {
       throw new BadRequestException({
         code: 'POLICY_PROFILE_REQUIRED',
         message: 'Classroom has no restriction profile selected',
       });
     }
+    if (input.policyProfileId && input.policyProfileId !== targetProfileId) {
+      throw new ConflictException({
+        code: 'POLICY_PROFILE_MISMATCH',
+        message:
+          "The requested profile is not the classroom's selected profile",
+      });
+    }
 
     const profile = await this.db.policyProfile.findUnique({
       where: { id: targetProfileId },
       include: {
-        versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+        versions: {
+          where: { approvals: { some: { scopeId } } },
+          orderBy: { versionNumber: 'desc' },
+          take: 1,
+        },
       },
     });
     if (!profile || profile.status !== 'ACTIVE' || !profile.versions[0]) {
       throw new BadRequestException({
         code: 'INVALID_POLICY_PROFILE',
-        message: 'Select an active restriction profile with a saved version',
+        message:
+          'Select an active restriction profile approved for this network scope',
       });
     }
 
@@ -432,16 +494,83 @@ export class PolicyOperationService {
     input: RestoreScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
     await this.leases.authorizeScopeRead(actorUserId, scopeId);
-    return this.ownership.run(() =>
-      this.restoreOwned(actorUserId, scopeId, input),
-    );
+    const restored = await this.ownership.run(async () => {
+      const result = await this.restoreScopePolicy(actorUserId, scopeId, input);
+      if (!result)
+        throw new NotFoundException({ code: 'ACTIVE_LEASE_NOT_FOUND' });
+      return result;
+    });
+    return restored;
   }
 
-  private async restoreOwned(
+  /**
+   * Restores the closing classroom's own lease, if it has one, under the same
+   * durable target ownership as a manual restore. A class with no active lease
+   * never contends for the shared AdGuard target, so ending an unrestricted
+   * class is unaffected. The class is already ENDING or ENDED, and lease
+   * acquisition refuses such classes, so no lease can appear after the check.
+   *
+   * Never retries by itself: a busy target sends nothing to AdGuard and the
+   * caller keeps the class ENDING for a retry, and a failed or ambiguous
+   * restoration leaves the lease and the target UNRESOLVED for recovery.
+   */
+  async restoreClosingClassroom(
+    actorUserId: string,
+    scopeId: string,
+    classroomSessionId: string,
+  ): Promise<ClosingRestoreOutcome> {
+    const leases = await this.db.policyLease.count({
+      where: {
+        scopeId,
+        classroomSessionId,
+        leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+      },
+    });
+    if (!leases) return 'NOTHING_TO_RESTORE';
+    let result: { lease: { leaseState: string } };
+    try {
+      result = await this.ownership.run(
+        async () =>
+          (await this.restoreScopePolicy(
+            actorUserId,
+            scopeId,
+            {},
+            { classroomSessionId, teacherId: actorUserId },
+          )) ?? NOTHING_RESTORED,
+      );
+    } catch (error) {
+      const code =
+        error instanceof ConflictException
+          ? (error.getResponse() as { code?: unknown }).code
+          : undefined;
+      if (code === 'ADGUARD_TARGET_BUSY') {
+        // Busy for now, or quarantined until operator recovery finishes.
+        const target = await this.db.policyTargetOwnership.findUnique({
+          where: { targetKey: ADGUARD_MVP_TARGET },
+          select: { state: true },
+        });
+        return target?.state === 'UNRESOLVED' ? 'UNRESOLVED' : 'TARGET_BUSY';
+      }
+      if (code === 'ADGUARD_TARGET_UNRESOLVED') return 'UNRESOLVED';
+      throw error;
+    }
+    if (result.lease.leaseState === 'RESTORED') return 'RESTORED';
+    if (result.lease.leaseState === 'NONE') return 'NOTHING_TO_RESTORE';
+    return 'UNRESOLVED';
+  }
+
+  private async restoreScopePolicy(
     actorUserId: string,
     scopeId: string,
     input: RestoreScopePolicyRequest,
-  ): Promise<PolicyOperationStatusResponse> {
+    /**
+     * Restores a closing class's lease. `teacherId` is set when the class's
+     * own teacher ends or cancels it; without it, the caller already owns the
+     * target for an operation on this class (an APPLY that finished late).
+     */
+    closing?: { classroomSessionId: string; teacherId?: string },
+  ): Promise<PolicyOperationStatusResponse | undefined> {
+    const closingClassroomId = closing?.classroomSessionId;
     const operationId = input.operationId?.trim() || `restore-${randomUUID()}`;
     const requestFingerprint = policyRequestFingerprint(
       'RESTORE',
@@ -468,29 +597,52 @@ export class PolicyOperationService {
       return this.buildOperationResponse(scopeId, previous.id);
     }
 
+    let interruptedOperationId: string | undefined;
     const prep = await this.db.$transaction(async (tx) => {
       await this.ownership.assertCurrentOwner(tx);
-      const scope = await this.leases.lockAndAuthorizeScope(
-        tx,
-        actorUserId,
-        scopeId,
-        { allowInactiveForRecovery: true },
-      );
+      // The closing path is started by the class's own teacher and checked
+      // against the class below; a manual restore needs the scope grant.
+      const scope = closingClassroomId
+        ? await this.leases.lockScope(tx, scopeId)
+        : await this.leases.lockAndAuthorizeScope(tx, actorUserId, scopeId, {
+            allowInactiveForRecovery: true,
+          });
+      if (
+        closingClassroomId &&
+        !(await tx.classroomSession.count({
+          where: {
+            id: closingClassroomId,
+            scopeId,
+            ...(closing?.teacherId ? { teacherId: closing.teacherId } : {}),
+            classroomState: { in: ['ENDING', 'ENDED'] },
+          },
+        }))
+      ) {
+        throw new NotFoundException({ code: 'CLASSROOM_NOT_FOUND' });
+      }
 
       const lease = input.leaseId
         ? await tx.policyLease.findFirst({
-            where: { id: input.leaseId, scopeId },
+            where: {
+              id: input.leaseId,
+              scopeId,
+              ...(closingClassroomId
+                ? { classroomSessionId: closingClassroomId }
+                : {}),
+            },
             include: { policyVersion: true },
           })
         : await tx.policyLease.findFirst({
             where: {
               scopeId,
+              classroomSessionId: closingClassroomId,
               leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
             },
             orderBy: { createdAt: 'desc' },
             include: { policyVersion: true },
           });
 
+      if (!lease && closingClassroomId) return null;
       if (!lease) {
         throw new NotFoundException({
           code: 'ACTIVE_LEASE_NOT_FOUND',
@@ -547,6 +699,43 @@ export class PolicyOperationService {
         }
       }
 
+      if (closingClassroomId) {
+        // This call owns the target, so no operation on this lease can still
+        // be running: a PENDING one was interrupted and its effect on AdGuard
+        // is unknown. Never treat it as restored. Quarantine it, as the
+        // startup check does, so the target stays owned for recovery.
+        const interrupted = await tx.policyOperation.findMany({
+          where: { policyLeaseId: lease.id, resultState: 'PENDING' },
+          orderBy: { requestedAt: 'desc' },
+          select: { id: true, operationId: true },
+        });
+        if (interrupted.length) {
+          await tx.policyLease.update({
+            where: { id: lease.id },
+            data: { leaseState: 'UNRESOLVED' },
+          });
+          await tx.policyOperation.updateMany({
+            where: { id: { in: interrupted.map(({ id }) => id) } },
+            data: {
+              resultState: 'UNRESOLVED',
+              verifiedState: 'UNRESOLVED',
+              verifiedAt: null,
+              completedAt: new Date(),
+            },
+          });
+          await auditPolicyEvent(tx, {
+            actorUserId,
+            action: 'RESTORE_POLICY',
+            outcome: 'UNRESOLVED',
+            classroomSessionId: lease.classroomSessionId,
+            scopeId,
+            operationId: interrupted[0].operationId,
+          });
+          interruptedOperationId = interrupted[0].id;
+          return null;
+        }
+      }
+
       await tx.policyLease.update({
         where: { id: lease.id },
         data: { leaseState: 'RESTORING' },
@@ -567,6 +756,10 @@ export class PolicyOperationService {
       return { scope, lease, operation, replayed: false };
     });
 
+    if (interruptedOperationId) {
+      return this.buildOperationResponse(scopeId, interruptedOperationId);
+    }
+    if (!prep) return undefined;
     if (prep.replayed) {
       return this.buildOperationResponse(scopeId, prep.operation.id);
     }
@@ -758,8 +951,12 @@ export class PolicyOperationService {
     input: ReconcileScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
     await this.leases.authorizeScopeRead(actorUserId, scopeId);
-    return this.ownership.run(() =>
-      this.reconcileOwned(actorUserId, scopeId, input),
+    return this.ownership.run(async () =>
+      this.restoreIfClassClosed(
+        actorUserId,
+        scopeId,
+        await this.reconcileOwned(actorUserId, scopeId, input),
+      ),
     );
   }
 
@@ -806,6 +1003,7 @@ export class PolicyOperationService {
         ? await tx.policyLease.findFirst({
             where: { id: input.leaseId, scopeId },
             include: {
+              classroomSession: { select: { classroomState: true } },
               operations: { orderBy: { requestedAt: 'desc' } },
             },
           })
@@ -816,6 +1014,7 @@ export class PolicyOperationService {
             },
             orderBy: { createdAt: 'desc' },
             include: {
+              classroomSession: { select: { classroomState: true } },
               operations: { orderBy: { requestedAt: 'desc' } },
             },
           });
@@ -837,6 +1036,7 @@ export class PolicyOperationService {
       // Once a lease has entered restoration, reconciliation always completes restoration.
       const isRestoreFlow =
         lease.leaseState === 'RESTORING' ||
+        ['ENDING', 'ENDED'].includes(lease.classroomSession.classroomState) ||
         lease.operations.some(
           (o) => o.action === 'RESTORE' || o.action === 'RECONCILE_RESTORE',
         );
@@ -964,7 +1164,11 @@ export class PolicyOperationService {
       include: {
         policyProfile: {
           include: {
-            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+            versions: {
+              where: { approvals: { some: { scopeId } } },
+              orderBy: { versionNumber: 'desc' },
+              take: 1,
+            },
           },
         },
       },

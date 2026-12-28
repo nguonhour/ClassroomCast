@@ -396,7 +396,7 @@ export class PolicyEnforcementController {
 
   @Post('scopes/:scopeId/policy-operations')
   @HttpCode(HttpStatus.OK)
-  @RequireStaffRole('SYS', 'NET', 'TCH')
+  @RequireStaffRole('SYS', 'NET')
   @ApiBody({
     schema: {
       type: 'object',
@@ -425,7 +425,7 @@ export class PolicyEnforcementController {
 
   @Post('scopes/:scopeId/restore')
   @HttpCode(HttpStatus.OK)
-  @RequireStaffRole('SYS', 'NET', 'TCH')
+  @RequireStaffRole('SYS', 'NET')
   @ApiBody({
     required: false,
     schema: {
@@ -452,7 +452,7 @@ export class PolicyEnforcementController {
 
   @Post('scopes/:scopeId/reconcile')
   @HttpCode(HttpStatus.OK)
-  @RequireStaffRole('SYS', 'NET', 'TCH')
+  @RequireStaffRole('SYS', 'NET')
   @ApiBody({
     required: false,
     schema: {

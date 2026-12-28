@@ -195,6 +195,9 @@ export function GuestJoinPage() {
         case 'BLOCKED':
           setTerminalOutcome('blocked');
           return;
+        // TODO(UI12): show this beside the student number field once the form
+        // has one. The form sends no reference yet, so the API never returns it.
+        case 'INVALID_REFERENCE':
         case 'INVALID_REQUEST':
           setCodeServerError(en.guestJoin.codeFormatError);
           return;

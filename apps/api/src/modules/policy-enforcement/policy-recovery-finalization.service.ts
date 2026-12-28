@@ -4,6 +4,11 @@ import {
   HttpException,
   Injectable,
 } from '@nestjs/common';
+import {
+  type AuditOutcome,
+  type RecoveryAuditAction,
+  recordAudit,
+} from '../audit/audit.service';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
@@ -267,7 +272,7 @@ export class PolicyRecoveryFinalizationService {
     await this.recheck(tx, actorId, scopeId, attemptId, evidence);
     const finalizationId = randomUUID();
     const identity = {
-      schemaVersion: 1,
+      schemaVersion: 1 as const,
       finalizationId,
       planId: evidence.plan.id,
       executionId: evidence.executionId,
@@ -275,18 +280,19 @@ export class PolicyRecoveryFinalizationService {
       verificationId: evidence.verificationId,
       verificationSequence: evidence.verificationSequence,
     };
-    const audit = (action: string, outcome: string, extra = {}) =>
-      tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actorId,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action,
-          outcome,
-          recoveryDetails: { ...identity, ...extra },
-        },
-        select: { occurredAt: true },
+    const audit = (
+      action: RecoveryAuditAction,
+      outcome: AuditOutcome,
+      extra = {},
+    ) =>
+      recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actorId,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action,
+        outcome,
+        recoveryDetails: { ...identity, ...extra },
       });
     await audit('RECOVERY_FINALIZATION_STARTED', 'REQUESTED');
     // Owner-checked lease transition (the ownership row stays locked).
@@ -364,38 +370,36 @@ export class PolicyRecoveryFinalizationService {
         where: { id: attemptId },
         data: { status: 'INSPECTING' },
       });
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actorId,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_FINALIZATION_FAILED',
-          outcome: 'FAILED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            planId: evidence.plan.id,
-            executionId: evidence.executionId,
-            inspectionRevision: evidence.plan.inspectionRevision,
-            verificationId: evidence.verificationId,
-            verificationSequence: evidence.verificationSequence,
-            code,
-            categories: Object.fromEntries(
-              VERIFICATION_CATEGORIES.map((c) => [
-                c,
-                comparison ? comparison.categories[c] : 'NOT_CHECKED',
-              ]),
-            ),
-            expectedDigest: evidence.plan.expectedDigest,
-            ...(comparison
-              ? {
-                  observedDigest: comparison.observedDigest,
-                  missingEntries: comparison.missingEntries,
-                  unexpectedEntries: comparison.unexpectedEntries,
-                }
-              : {}),
-            reopenedForInspection: true,
-          },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actorId,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_FINALIZATION_FAILED',
+        outcome: 'FAILED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          planId: evidence.plan.id,
+          executionId: evidence.executionId,
+          inspectionRevision: evidence.plan.inspectionRevision,
+          verificationId: evidence.verificationId,
+          verificationSequence: evidence.verificationSequence,
+          code,
+          categories: Object.fromEntries(
+            VERIFICATION_CATEGORIES.map((c) => [
+              c,
+              comparison ? comparison.categories[c] : 'NOT_CHECKED',
+            ]),
+          ),
+          expectedDigest: evidence.plan.expectedDigest,
+          ...(comparison
+            ? {
+                observedDigest: comparison.observedDigest,
+                missingEntries: comparison.missingEntries,
+                unexpectedEntries: comparison.unexpectedEntries,
+              }
+            : {}),
+          reopenedForInspection: true,
         },
       });
     });

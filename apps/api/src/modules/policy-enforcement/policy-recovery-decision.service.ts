@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { PrismaService } from '../../common/database/prisma.service';
 import { PolicyLeaseService } from './policy-lease.service';
 import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
@@ -191,23 +192,20 @@ export class PolicyRecoveryDecisionService {
         target.ownerToken,
         attemptId,
       );
-      const event = await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actor.id,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_FINDING_DECISION',
-          outcome: 'CONFIRMED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            findingId,
-            inspectionRevision: input.inspectionRevision,
-            decision: input.decision,
-            reason,
-          },
+      const event = await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actor.id,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_FINDING_DECISION',
+        outcome: 'CONFIRMED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          findingId,
+          inspectionRevision: input.inspectionRevision,
+          decision: input.decision,
+          reason,
         },
-        select: { id: true, occurredAt: true },
       });
       return {
         attemptId,

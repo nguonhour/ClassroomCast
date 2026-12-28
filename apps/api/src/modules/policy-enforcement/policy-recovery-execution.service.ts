@@ -5,6 +5,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import type { ObservedConfiguration } from '@classroomcast/shared';
@@ -257,27 +258,24 @@ export class PolicyRecoveryExecutionService {
         where: { id: attemptId },
         data: { status: 'VERIFYING' },
       });
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actor.id,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_EXECUTION_STARTED',
-          outcome: 'REQUESTED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            executionId,
-            planId,
-            inspectionRevision: plan.inspectionRevision,
-            workerInstanceId: this.workerInstanceId,
-            ruleRemovalCount: plan.removals.filter(
-              (r) => r.kind === 'USER_RULE',
-            ).length,
-            serviceRemovalCount: plan.removals.filter(
-              (r) => r.kind === 'BLOCKED_SERVICE',
-            ).length,
-          },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actor.id,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_EXECUTION_STARTED',
+        outcome: 'REQUESTED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          executionId,
+          planId,
+          inspectionRevision: plan.inspectionRevision,
+          workerInstanceId: this.workerInstanceId,
+          ruleRemovalCount: plan.removals.filter((r) => r.kind === 'USER_RULE')
+            .length,
+          serviceRemovalCount: plan.removals.filter(
+            (r) => r.kind === 'BLOCKED_SERVICE',
+          ).length,
         },
       });
       return {
@@ -370,26 +368,23 @@ export class PolicyRecoveryExecutionService {
         allowInactiveForRecovery: true,
         requireRole: 'NET',
       });
-      const event = await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actorId,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_EXECUTION_COMPLETED',
-          outcome: 'CONFIRMED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            executionId: started.executionId,
-            planId: started.plan.id,
-            inspectionRevision: started.plan.inspectionRevision,
-            ruleRemovals: writes.ruleRemovals,
-            serviceRemovals: writes.serviceRemovals,
-            rulesWritten: writes.userRules !== null,
-            servicesWritten: writes.blockedServices !== null,
-          },
+      const event = await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actorId,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_EXECUTION_COMPLETED',
+        outcome: 'CONFIRMED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          executionId: started.executionId,
+          planId: started.plan.id,
+          inspectionRevision: started.plan.inspectionRevision,
+          ruleRemovals: writes.ruleRemovals,
+          serviceRemovals: writes.serviceRemovals,
+          rulesWritten: writes.userRules !== null,
+          servicesWritten: writes.blockedServices !== null,
         },
-        select: { occurredAt: true },
       });
       return {
         attemptId,
@@ -460,24 +455,22 @@ export class PolicyRecoveryExecutionService {
           });
           reopened = true;
         }
-        await tx.auditEvent.create({
-          data: {
-            actorKind: 'USER',
-            actorUserId: actorId,
-            scopeId,
-            recoveryAttemptId: attemptId,
-            action: 'RECOVERY_EXECUTION_FAILED',
-            outcome: result.adguardMayHaveChanged ? 'UNRESOLVED' : 'FAILED',
-            recoveryDetails: {
-              schemaVersion: 1,
-              executionId: started.executionId,
-              planId: started.plan.id,
-              code: result.code,
-              stage: result.stage,
-              adguardMayHaveChanged: result.adguardMayHaveChanged,
-              rulesWritten: result.rulesWritten,
-              reopenedForInspection: reopened,
-            },
+        await recordAudit(tx, {
+          actorKind: 'USER',
+          actorUserId: actorId,
+          scopeId,
+          recoveryAttemptId: attemptId,
+          action: 'RECOVERY_EXECUTION_FAILED',
+          outcome: result.adguardMayHaveChanged ? 'UNRESOLVED' : 'FAILED',
+          recoveryDetails: {
+            schemaVersion: 1,
+            executionId: started.executionId,
+            planId: started.plan.id,
+            code: result.code,
+            stage: result.stage,
+            adguardMayHaveChanged: result.adguardMayHaveChanged,
+            rulesWritten: result.rulesWritten,
+            reopenedForInspection: reopened,
           },
         });
       });

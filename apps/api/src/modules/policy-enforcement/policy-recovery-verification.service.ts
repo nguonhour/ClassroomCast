@@ -4,6 +4,7 @@ import {
   HttpException,
   Injectable,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import type { ObservedConfiguration } from '@classroomcast/shared';
@@ -333,22 +334,20 @@ export class PolicyRecoveryVerificationService {
           code: 'RECOVERY_VERIFICATION_CONCURRENT',
         });
       const verificationId = randomUUID();
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actor.id,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_VERIFICATION_STARTED',
-          outcome: 'REQUESTED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            verificationId,
-            sequence,
-            executionId,
-            planId,
-            inspectionRevision: plan.inspectionRevision,
-          },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actor.id,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_VERIFICATION_STARTED',
+        outcome: 'REQUESTED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          verificationId,
+          sequence,
+          executionId,
+          planId,
+          inspectionRevision: plan.inspectionRevision,
         },
       });
       return {
@@ -463,46 +462,43 @@ export class PolicyRecoveryVerificationService {
           : 'RECOVERY_VERIFICATION_MISMATCH';
       const comparison =
         outcome.kind === 'COMPARED' ? outcome.comparison : null;
-      const event = await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actorId,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: passed
-            ? 'RECOVERY_VERIFICATION_PASSED'
-            : 'RECOVERY_VERIFICATION_FAILED',
-          outcome: passed ? 'CONFIRMED' : 'FAILED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            verificationId: started.verificationId,
-            sequence: started.sequence,
-            executionId: started.executionId,
-            planId: started.plan.id,
-            inspectionRevision: started.plan.inspectionRevision,
-            result: passed ? 'PASSED' : 'FAILED',
-            ...(code ? { code } : {}),
-            // Categories are NOT_CHECKED when AdGuard could not be read.
-            categories: Object.fromEntries(
-              VERIFICATION_CATEGORIES.map((c) => [
-                c,
-                comparison ? comparison.categories[c] : 'NOT_CHECKED',
-              ]),
-            ),
-            expectedDigest: started.plan.expectedDigest,
-            ...(comparison
-              ? {
-                  observedDigest: comparison.observedDigest,
-                  missingEntries: comparison.missingEntries,
-                  unexpectedEntries: comparison.unexpectedEntries,
-                  userRuleCount: comparison.userRuleCount,
-                  blockedServiceCount: comparison.blockedServiceCount,
-                }
-              : {}),
-            reopenedForInspection: !passed,
-          },
+      const event = await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actorId,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: passed
+          ? 'RECOVERY_VERIFICATION_PASSED'
+          : 'RECOVERY_VERIFICATION_FAILED',
+        outcome: passed ? 'CONFIRMED' : 'FAILED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          verificationId: started.verificationId,
+          sequence: started.sequence,
+          executionId: started.executionId,
+          planId: started.plan.id,
+          inspectionRevision: started.plan.inspectionRevision,
+          result: passed ? 'PASSED' : 'FAILED',
+          ...(code ? { code } : {}),
+          // Categories are NOT_CHECKED when AdGuard could not be read.
+          categories: Object.fromEntries(
+            VERIFICATION_CATEGORIES.map((c) => [
+              c,
+              comparison ? comparison.categories[c] : 'NOT_CHECKED',
+            ]),
+          ),
+          expectedDigest: started.plan.expectedDigest,
+          ...(comparison
+            ? {
+                observedDigest: comparison.observedDigest,
+                missingEntries: comparison.missingEntries,
+                unexpectedEntries: comparison.unexpectedEntries,
+                userRuleCount: comparison.userRuleCount,
+                blockedServiceCount: comparison.blockedServiceCount,
+              }
+            : {}),
+          reopenedForInspection: !passed,
         },
-        select: { occurredAt: true },
       });
       return { code, comparison, verifiedAt: event.occurredAt.toISOString() };
     });

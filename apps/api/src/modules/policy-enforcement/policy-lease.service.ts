@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
@@ -55,11 +57,87 @@ export interface AcquireLeaseInput {
 }
 
 @Injectable()
-export class PolicyLeaseService {
+export class PolicyLeaseService implements OnApplicationBootstrap {
   constructor(
     private readonly db: PrismaService,
     private readonly ownership: PolicyTargetOwnershipService,
   ) {}
+
+  /**
+   * T16.92: after a restart, mark leases whose work was interrupted, or whose
+   * class closed without restoration, as UNRESOLVED so the need for recovery
+   * stays visible. Nothing is released.
+   *
+   * It defers to durable target ownership. Every APPLY, RESTORE and
+   * RECONCILE holds the ownership row from before its lease changes until
+   * final persistence, so a row means an operation may still be running (in
+   * this or another API process) or that recovery owns the target. Then
+   * nothing changes here: operator takeover and recovery, with their
+   * attestations and audit, decide. The row is taken for the length of this
+   * transaction, as `acquire()` does, so no operation can start meanwhile.
+   *
+   * When leases were marked UNRESOLVED the row is kept as an UNRESOLVED
+   * target, as `markUnresolved` does after a failed operation: operator
+   * recovery starts only from a quarantined target, and new operations stay
+   * refused. Otherwise the row is removed and the target stays available.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const claimed = await tx.$executeRaw`
+        INSERT INTO policy_target_ownership (target_key, owner_token, state)
+        VALUES (${ADGUARD_MVP_TARGET}, ${`bootstrap-${randomUUID()}`}, 'ACTIVE')
+        ON CONFLICT (target_key) DO NOTHING
+      `;
+      if (claimed !== 1) return;
+      if (await this.relabelInterrupted(tx)) {
+        await tx.$executeRaw`
+          UPDATE policy_target_ownership
+          SET state = 'UNRESOLVED', owner_token = ${randomUUID()}, updated_at = NOW()
+          WHERE target_key = ${ADGUARD_MVP_TARGET}
+        `;
+      } else {
+        await tx.$executeRaw`
+          DELETE FROM policy_target_ownership WHERE target_key = ${ADGUARD_MVP_TARGET}
+        `;
+      }
+    });
+  }
+
+  /** Returns whether any lease was left UNRESOLVED. */
+  private async relabelInterrupted(
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const interrupted = await tx.policyLease.findMany({
+      where: {
+        leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+        OR: [
+          { leaseState: { in: ['APPLYING', 'RESTORING'] } },
+          { operations: { some: { resultState: 'PENDING' } } },
+          {
+            classroomSession: { classroomState: { in: ['ENDING', 'ENDED'] } },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!interrupted.length) return false;
+
+    const leaseIds = interrupted.map(({ id }) => id);
+    await tx.policyLease.updateMany({
+      where: { id: { in: leaseIds }, leaseState: { not: 'UNRESOLVED' } },
+      data: { leaseState: 'UNRESOLVED' },
+    });
+    await tx.policyOperation.updateMany({
+      where: { policyLeaseId: { in: leaseIds }, resultState: 'PENDING' },
+      data: {
+        resultState: 'UNRESOLVED',
+        verifiedState: 'UNRESOLVED',
+        verifiedAt: null,
+        completedAt: new Date(),
+      },
+    });
+    return true;
+  }
 
   /**
    * Serializes policy mutations on a scope with `SELECT ... FOR UPDATE` and
@@ -97,23 +175,7 @@ export class PolicyLeaseService {
       `;
       if (!role) throw new ForbiddenException({ code: 'ACCESS_DENIED' });
     }
-    const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
-      SELECT
-        id,
-        name,
-        adapter_type AS "adapterType",
-        network_selector AS "networkSelector",
-        status
-      FROM enforcement_scopes
-      WHERE id = ${scopeId}::uuid
-      FOR UPDATE
-    `;
-    if (!scope) {
-      throw new NotFoundException({
-        code: 'SCOPE_NOT_FOUND',
-        message: 'Enforcement scope not found',
-      });
-    }
+    const scope = await this.lockScope(tx, scopeId);
 
     const grant = await tx.userScopeGrant.findFirst({
       where: { userId, scopeId, revokedAt: null },
@@ -130,6 +192,31 @@ export class PolicyLeaseService {
       throw new ConflictException({
         code: 'SCOPE_INACTIVE',
         message: 'Enforcement scope is inactive',
+      });
+    }
+
+    return scope;
+  }
+
+  async lockScope(
+    tx: Prisma.TransactionClient,
+    scopeId: string,
+  ): Promise<LockedScopeRow> {
+    const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
+      SELECT
+        id,
+        name,
+        adapter_type AS "adapterType",
+        network_selector AS "networkSelector",
+        status
+      FROM enforcement_scopes
+      WHERE id = ${scopeId}::uuid
+      FOR UPDATE
+    `;
+    if (!scope) {
+      throw new NotFoundException({
+        code: 'SCOPE_NOT_FOUND',
+        message: 'Enforcement scope not found',
       });
     }
 
@@ -196,6 +283,22 @@ export class PolicyLeaseService {
         SELECT pg_advisory_xact_lock(hashtext(${ADGUARD_MVP_TARGET}))::text
       `;
 
+      const classroom = await tx.classroomSession.findUnique({
+        where: { id: input.classroomSessionId },
+        select: { scopeId: true, classroomState: true, policyProfileId: true },
+      });
+      if (
+        !classroom ||
+        classroom.scopeId !== input.scopeId ||
+        ['ENDING', 'ENDED'].includes(classroom.classroomState)
+      ) {
+        throw new ConflictException({
+          code: 'CLASSROOM_ENDED',
+          message:
+            'Policy can only be acquired for a class on this scope that is not closing',
+        });
+      }
+
       // Every policy lease in this MVP uses the single configured target.
       const existingActive = await tx.policyLease.findFirst({
         where: {
@@ -239,6 +342,40 @@ export class PolicyLeaseService {
             'The AdGuard target already has an active or unresolved policy lease',
           activeLeaseId: existingActive.id,
           activeLeaseState: existingActive.leaseState,
+        });
+      }
+
+      // The profile is re-read under the scope lock, which profile edits also
+      // take: a profile changed since APPLY read it is refused before any
+      // AdGuard write.
+      const version = await tx.policyVersion.findUnique({
+        where: { id: input.policyVersionId },
+        select: { profileId: true },
+      });
+      if (!version || version.profileId !== classroom.policyProfileId) {
+        throw new ConflictException({
+          code: 'POLICY_PROFILE_CHANGED',
+          message: "The classroom's restriction profile changed; try again",
+        });
+      }
+
+      // TODO(D06/D07): every classroom shares one AdGuard target, so a policy
+      // would also restrict any other class in progress. Interim rule: refuse
+      // while another class is OPEN or ENDING. Classes open only under this
+      // advisory lock (start), so none can open between this check and commit;
+      // once the lease commits, start refuses until it is restored.
+      const otherInProgress = await tx.classroomSession.findFirst({
+        where: {
+          id: { not: input.classroomSessionId },
+          classroomState: { in: ['OPEN', 'ENDING'] },
+        },
+        select: { id: true },
+      });
+      if (otherInProgress) {
+        throw new ConflictException({
+          code: 'OTHER_CLASSROOM_OPEN',
+          message:
+            'Another classroom is open or ending; restrictions would apply to it too',
         });
       }
 

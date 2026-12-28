@@ -86,6 +86,8 @@ describe('Recovery finalization (PostgreSQL, fake AdGuard)', () => {
           create: {
             versionNumber: 1,
             content: {
+              defaultMode: 'ALLOW_ALL',
+              allowedDomains: [],
               blockedDomains: ['example.test', 'second.test'],
               blockedServices: ['example-service'],
             },

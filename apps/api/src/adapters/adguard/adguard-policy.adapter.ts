@@ -95,9 +95,10 @@ export class AdGuardPolicyAdapter {
 
   /**
    * Extracts normalized domains and services from `PolicyVersion.content`.
-   * TODO(D07): supports both `{ blockedDomains, allowedDomains }` (profile APIs)
-   * and `{ blockedDomains, exceptions, blockedServices }` (policy E2E fixtures)
-   * until D07 finalizes the rule document contract.
+   * New versions always have `blockedDomains` and `allowedDomains` (D34).
+   * `exceptions` is read only for older development rows. `blockedServices` is
+   * optional; no API writes it yet.
+   * TODO(D07): which rule wins is unresolved.
    */
   extractPolicyRules(content: unknown): CompiledPolicyRules {
     const record =

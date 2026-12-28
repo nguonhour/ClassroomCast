@@ -36,6 +36,30 @@ export function detectSystemAudioCapability(
 }
 
 /**
+ * Returns a plain-English browser and OS label for the UI07 ScreenShare
+ * compatibility sidebar (e.g. "Chrome on Windows", "Safari on Mac").
+ */
+export function detectBrowserLabel(
+  userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '',
+): string {
+  if (!userAgent) return 'Desktop browser';
+
+  const isEdge = /edg\//i.test(userAgent);
+  const isFirefox = /firefox/i.test(userAgent);
+  const isChrome = /chrome|chromium/i.test(userAgent) && !isEdge;
+  const isSafari = /safari/i.test(userAgent) && !isChrome && !isEdge;
+  const isMac = /macintosh|mac os x/i.test(userAgent);
+  const isWindows = /windows/i.test(userAgent);
+  const osLabel = isWindows ? 'Windows' : isMac ? 'Mac' : 'Linux / desktop';
+
+  if (isFirefox) return `Firefox on ${osLabel}`;
+  if (isSafari) return isMac ? 'Safari on Mac' : 'Safari';
+  if (isEdge) return `Edge on ${osLabel}`;
+  if (isChrome) return `Chrome on ${osLabel}`;
+  return `Desktop browser on ${osLabel}`;
+}
+
+/**
  * Returns true when `getDisplayMedia({ audio: true })` failed because the
  * browser/OS rejected the audio constraint rather than user cancellation.
  */

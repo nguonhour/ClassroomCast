@@ -4,6 +4,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from '@prisma/client';
@@ -76,19 +77,17 @@ export class PolicyRecoveryInspectionService {
     const inspectionToken = randomUUID();
     const initial = await this.db.$transaction(async (tx) => {
       const evidence = await this.evidence(tx, actor.id, scopeId, attemptId);
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actor.id,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_INSPECTION_STARTED',
-          outcome: 'REQUESTED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            inspectionToken,
-            expectedRevision: evidence.nextRevision,
-          },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actor.id,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_INSPECTION_STARTED',
+        outcome: 'REQUESTED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          inspectionToken,
+          expectedRevision: evidence.nextRevision,
         },
       });
       return evidence;
@@ -151,21 +150,19 @@ export class PolicyRecoveryInspectionService {
         where: { id: attemptId },
         data: { status: 'AWAITING_OPERATOR_DECISIONS' },
       });
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: actor.id,
-          scopeId,
-          recoveryAttemptId: attemptId,
-          action: 'RECOVERY_INSPECTION_COMPLETED',
-          outcome: 'CONFIRMED',
-          recoveryDetails: {
-            schemaVersion: 1,
-            inspectionRevision: revision,
-            observedDigest,
-            ambiguousCount: classification.ambiguous.length,
-            missingCount: classification.missing.length,
-          },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: actor.id,
+        scopeId,
+        recoveryAttemptId: attemptId,
+        action: 'RECOVERY_INSPECTION_COMPLETED',
+        outcome: 'CONFIRMED',
+        recoveryDetails: {
+          schemaVersion: 1,
+          inspectionRevision: revision,
+          observedDigest,
+          ambiguousCount: classification.ambiguous.length,
+          missingCount: classification.missing.length,
         },
       });
       const findings = await tx.policyRecoveryFinding.findMany({

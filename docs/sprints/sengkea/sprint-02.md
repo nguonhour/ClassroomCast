@@ -8,7 +8,7 @@ Teacher, administrator and guest UI, frontend integration and UX
 
 ## Current position
 
-In progress (22 December 2026). Participant management UI (`T16.09–T16.13`) is implemented and tested locally on `feat/participant-ui`, wired directly to the merged participant management APIs (PR #53) and participant media revocation API (PR #54). Guest screens (`T16.14–T16.15`, `T16.48–T16.51`) are already present in `apps/web/src/features/guest/`. Waiting for upstream backend PRs before integrating broadcast controls (`feat/broadcast-controls-audio`), restriction profile CRUD, CR-01 roster/attendance, and administration APIs.
+In progress (25 December 2026). Participant management UI (`T16.09–T16.13`) is merged into `develop` (PR #63). Teacher broadcast controls UI (`T16.44–T16.47`) is implemented and tested locally on `feat/broadcast-controls-ui` on top of merged PR #60 (`feat/broadcast-controls-audio`). Restriction profiles & policy enforcement APIs (PR #61, PR #66, PR #67) are now merged on `develop` and ready for UI integration (`T16.65–T16.70`, `T16.93–T16.95`).
 
 ## Participant management
 
@@ -40,16 +40,16 @@ Prerequisite from the roadmap — Confirmed attendance rules; admission.
 
 Prerequisite from the roadmap — Basic broadcast verified.
 
-| Task   | Deliverable                     | What you do                                                                                | Size / priority | Status  | Evidence |
-| ------ | ------------------------------- | ------------------------------------------------------------------------------------------ | --------------- | ------- | -------- |
-| T16.44 | Create microphone toggle        | Let the teacher mute or unmute the microphone and see its current state.                   | S / Must        | Planned | —        |
-| T16.45 | Create pause and resume buttons | Connect pause and resume controls to the broadcast and show the confirmed state.           | S / Must        | Planned | —        |
-| T16.46 | Create stop dialog              | Ask the teacher to confirm before stopping the shared stream.                              | S / Must        | Planned | —        |
-| T16.47 | Create broadcast status         | Display whether media is starting, live, paused, stopped or experiencing a failure.        | S / Must        | Planned | —        |
-| T16.48 | Create fullscreen control       | Let a guest expand the viewing area to fullscreen and return to the page.                  | S / Must        | Planned | —        |
-| T16.49 | Create volume control           | Let each guest adjust their own playback volume.                                           | S / Must        | Planned | —        |
-| T16.50 | Create paused state             | Tell viewers that the teacher paused sharing while they remain connected to the classroom. | S / Must        | Planned | —        |
-| T16.51 | Create waiting state            | Show a waiting message when an admitted guest has no active stream to watch yet.           | S / Must        | Planned | —        |
+| Task   | Deliverable                     | What you do                                                                                | Size / priority | Status         | Evidence                                                                                                                                                                         |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------ | --------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T16.44 | Create microphone toggle        | Let the teacher mute or unmute the microphone and see its current state.                   | S / Must        | Tested locally | `feat/broadcast-controls-ui` (+ PR #60): `audio-capabilities.ts`, `components/broadcast-controls-bar.tsx`, `components/screen-capture-preview.tsx`, `media-recovery.test.tsx`    |
+| T16.45 | Create pause and resume buttons | Connect pause and resume controls to the broadcast and show the confirmed state.           | S / Must        | Tested locally | `feat/broadcast-controls-ui` (+ PR #60): `teacher-publication.ts`, `components/broadcast-controls-bar.tsx`, `components/screen-capture-preview.tsx`, `media-recovery.test.tsx`   |
+| T16.46 | Create stop dialog              | Ask the teacher to confirm before stopping the shared stream.                              | S / Must        | Tested locally | `feat/broadcast-controls-ui`: `components/stop-broadcast-dialog.tsx`, `components/screen-capture-preview.tsx`, `broadcast-controls.test.tsx`                                     |
+| T16.47 | Create broadcast status         | Display whether media is starting, live, paused, stopped or experiencing a failure.        | S / Must        | Tested locally | `feat/broadcast-controls-ui`: `components/broadcast-status-indicator.tsx`, `components/screen-capture-preview.tsx`, `pages/screen-share-page.tsx`, `broadcast-controls.test.tsx` |
+| T16.48 | Create fullscreen control       | Let a guest expand the viewing area to fullscreen and return to the page.                  | S / Must        | Tested locally | Already present in `apps/web/src/features/guest/components/guest-player.tsx` (`guest-admission.test.tsx`); reassigned to Nguonhour in Sprint 2 day-by-day plan                   |
+| T16.49 | Create volume control           | Let each guest adjust their own playback volume.                                           | S / Must        | Tested locally | Already present in `apps/web/src/features/guest/components/guest-player.tsx` (`guest-admission.test.tsx`); reassigned to Nguonhour in Sprint 2 day-by-day plan                   |
+| T16.50 | Create paused state             | Tell viewers that the teacher paused sharing while they remain connected to the classroom. | S / Must        | Tested locally | Present in `apps/web/src/features/guest/components/guest-player.tsx` & `guest-stream.ts` (wired to `broadcast:state` in PR #60); reassigned to Nguonhour                         |
+| T16.51 | Create waiting state            | Show a waiting message when an admitted guest has no active stream to watch yet.           | S / Must        | Tested locally | Already present in `apps/web/src/features/guest/components/guest-player.tsx` (`guest-admission.test.tsx`); reassigned to Nguonhour in Sprint 2 day-by-day plan                   |
 
 ## Restriction profiles
 
@@ -107,10 +107,12 @@ Prerequisite from the roadmap — Integrated core features.
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
 
-- **Participant management UI (T16.09–T16.13), 22 December 2026.** Implemented on `feat/participant-ui` off updated `develop` (`a954793`), integrated directly with `@classroomcast/shared`, PR #53 (`GET /api/sessions/:id/participants`, `GET /api/sessions/:id/participants/:pid`, `POST .../actions` for `REMOVE`/`BLOCK` with `operationId`), and PR #54 (`POST .../media/revoke`).
+- **Teacher broadcast controls UI (T16.44–T16.47), 25 December 2026.** Rebased onto `develop` (`c4634d5`, including PR #60) on `feat/broadcast-controls-ui`. Restores `RealtimeModule` deduplication, `RealtimeServer.notifyBroadcastState`, and `'broadcast:state'` in `packages/shared/src/realtime.ts` (dropped during merge commit `7dc83f0`), and adds `StopBroadcastDialog` (`T16.46`), `BroadcastStatusIndicator` (`T16.47`), `BroadcastControlsBar`, and browser detection on UI07 `ScreenSharePage`.
+  - **D08 / D09 pending:** Pause mutes video, screen audio, and mic while keeping the class open (`TODO(D08)`); browser audio warnings follow UI07 `ScreenShare.dc.html` (`TODO(D09)`).
+- **Participant management UI (T16.09–T16.13), 22 December 2026.** Merged into `develop` via PR #63 (`1340876`), integrated directly with `@classroomcast/shared`, PR #53, and PR #54.
   - **CR-01 boundary:** Attendance and expected-roster columns from UI08 remain omitted until `CR-01` is approved.
   - **D03 pending:** Block confirmation dialog and footer note explicitly state that guest blocking applies to one browser on one device for this class (`TODO(D03)`).
-  - **Cross-module note for backend (`ParticipantDirectoryService.latestMediaAccess`):** PR #54 writes `action: 'REVOKE_PARTICIPANT_MEDIA'`, while `ParticipantDirectoryService.latestMediaAccess` currently queries only `REMOVE_PARTICIPANT` and `BLOCK_PARTICIPANT`. The UI preserves a confirmed retry in session state for that removal/block timestamp; aligning `latestMediaAccess` on the backend will also keep `mediaAccess: 'ENDED'` after a full page reload.
-  - **Upstream dependencies still pending merge on `develop`:** Broadcast controls (`feat/broadcast-controls-audio`), Restriction profile CRUD (`T16.55–T16.64`), Expected roster & attendance (`CR-01`, `T16.18–T16.29`), Staff administration/audit/settings (`T16.99–T16.107`), and Policy apply/restore (`T16.72–T16.97`).
+  - **Cross-module note for backend (`ParticipantDirectoryService.latestMediaAccess`):** Fixed on `develop` in commit `2a5511d` (PR #58).
+  - **Upstream dependencies still pending merge on `develop`:** Expected roster & attendance (`CR-01`, `T16.18–T16.29`) and Staff administration/audit/settings (`T16.99–T16.107`).
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)

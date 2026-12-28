@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { recordAudit } from '../audit/audit.service';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { PolicyLeaseService } from './policy-lease.service';
@@ -161,31 +162,28 @@ export class PolicyRecoverySupersessionService {
       target.ownerToken,
       attemptId,
     );
-    const event = await tx.auditEvent.create({
-      data: {
-        actorKind: 'USER',
-        actorUserId: actorId,
-        scopeId,
-        recoveryAttemptId: attemptId,
-        action: 'RECOVERY_SUPERSEDED',
-        outcome: 'CONFIRMED',
-        recoveryDetails: {
-          schemaVersion: 1,
-          reason,
-          previousAttemptStatus: 'VERIFYING',
-          blockedBy:
-            latest.action === 'RECOVERY_EXECUTION_STARTED'
-              ? 'INTERRUPTED_EXECUTION'
-              : 'UNREOPENED_EXECUTION_FAILURE',
-          ...(executionId ? { executionId } : {}),
-          previousOwnerTokenDigest: ownerTokenDigest(target.ownerToken),
-          newOwnerTokenDigest: ownerTokenDigest(nextToken),
-          previousWorkersStopped: true,
-          adguardStoppedAndRestarted: true,
-          workerInstanceId: this.workerInstanceId,
-        },
+    const event = await recordAudit(tx, {
+      actorKind: 'USER',
+      actorUserId: actorId,
+      scopeId,
+      recoveryAttemptId: attemptId,
+      action: 'RECOVERY_SUPERSEDED',
+      outcome: 'CONFIRMED',
+      recoveryDetails: {
+        schemaVersion: 1,
+        reason,
+        previousAttemptStatus: 'VERIFYING',
+        blockedBy:
+          latest.action === 'RECOVERY_EXECUTION_STARTED'
+            ? 'INTERRUPTED_EXECUTION'
+            : 'UNREOPENED_EXECUTION_FAILURE',
+        ...(executionId ? { executionId } : {}),
+        previousOwnerTokenDigest: ownerTokenDigest(target.ownerToken),
+        newOwnerTokenDigest: ownerTokenDigest(nextToken),
+        previousWorkersStopped: true,
+        adguardStoppedAndRestarted: true,
+        workerInstanceId: this.workerInstanceId,
       },
-      select: { occurredAt: true },
     });
     return {
       attemptId,

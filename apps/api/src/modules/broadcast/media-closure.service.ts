@@ -12,10 +12,14 @@ import type {
   CloseClassroomMediaResponse,
   RoomTerminationOutcome,
 } from '@classroomcast/shared';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
 import { RealtimeServer } from '../realtime/realtime.server';
+import { recordAudit } from '../audit/audit.service';
+import { ACTIVE_POLICY_LEASE_STATES } from '../policy-enforcement/policy-lease.service';
+import { findPendingCancellation } from '../classroom/classroom-cancellation';
 
 const CLOSE_ACTION = 'CLOSE_CLASSROOM_MEDIA';
 const MAX_OPERATION_ID_LENGTH = 128;
@@ -55,12 +59,19 @@ function toOperationSummary(row: OperationRow): BroadcastOperationSummary {
  *    reject future requests.
  * 2. Terminates every active LiveKit room for the classroom (`deleteRoom`)
  *    and verifies closure (`listRooms`).
- * 3. Only marks `ClassroomSession = 'ENDED'`, broadcasts `STOPPED`, and
- *    connected participants `DISCONNECTED` after LiveKit confirms termination.
- *    If LiveKit fails or is unreachable, the class remains `ENDING` with
- *    `UNRESOLVED` status so the teacher can safely retry.
- * 4. Preserves all historical rows without physical deletion (D24). Policy
- *    restoration remains a separate lifecycle tracked on `PolicyLease`.
+ * 3. Only marks broadcasts `STOPPED` and connected participants
+ *    `DISCONNECTED` after LiveKit confirms termination. If LiveKit fails or is
+ *    unreachable, the class remains `ENDING` with `UNRESOLVED` status so the
+ *    teacher can safely retry.
+ * 4. Marks `ClassroomSession = 'ENDED'` only when, in addition, the class has
+ *    no active policy lease. Otherwise it stays `ENDING` until restoration is
+ *    verified and ending the class is retried; restoration itself is tracked
+ *    on `PolicyLease`.
+ * 5. Preserves all historical rows without physical deletion (D24).
+ *
+ * Both transactions lock the enforcement scope before the classroom, the
+ * order lease acquisition uses, so no lease can be created for a class that
+ * is closing.
  */
 @Injectable()
 export class MediaClosureService {
@@ -150,6 +161,14 @@ export class MediaClosureService {
       throw new ConflictException('Classroom session has already ended');
     }
 
+    // A pending cancellation finishes as a cancellation, never as an end.
+    if (await findPendingCancellation(this.prisma, classroom.id)) {
+      throw new ConflictException({
+        code: 'CLASSROOM_CANCELLATION_PENDING',
+        message: 'This classroom is being cancelled',
+      });
+    }
+
     if (!CLOSABLE_STATES.includes(classroom.classroomState)) {
       throw new ConflictException(
         'Classroom session cannot be closed from its current state',
@@ -160,6 +179,7 @@ export class MediaClosureService {
     // joins, and broadcast starts while SFU teardown runs.
     if (classroom.classroomState !== 'ENDING') {
       await this.prisma.$transaction(async (tx) => {
+        await lockClassroomScope(tx, classroom.id);
         const transition = await tx.classroomSession.updateMany({
           where: {
             id: classroom.id,
@@ -225,10 +245,23 @@ export class MediaClosureService {
     const progressState = confirmedClosed ? 'COMPLETED' : 'FAILED';
 
     const response = await this.prisma.$transaction(async (tx) => {
+      await lockClassroomScope(tx, classroom.id);
+      // Media is closed, but the class is not ended while a restriction may
+      // still be applied on the shared AdGuard target, nor while a
+      // cancellation is pending (re-checked here, under the scope lock).
+      const ended =
+        confirmedClosed &&
+        !(await findPendingCancellation(tx, classroom.id)) &&
+        !(await tx.policyLease.count({
+          where: {
+            classroomSessionId: classroom.id,
+            leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+          },
+        }));
       // Concurrent retries can finish out of order. Only the first confirmation sets endedAt.
       const transition = await tx.classroomSession.updateMany({
         where: { id: classroom.id, classroomState: 'ENDING' },
-        data: confirmedClosed
+        data: ended
           ? { classroomState: 'ENDED', endedAt: now }
           : { classroomState: 'ENDING' },
       });
@@ -279,15 +312,17 @@ export class MediaClosureService {
         });
         disconnectedParticipantCount = disconnectedParticipants.count;
 
-        await auditClassroom(
-          tx,
-          params.teacher.userId,
-          classroom.id,
-          'END_CLASSROOM',
-          operationId,
-        );
-        finalClassroomState = 'ENDED';
-        finalEndedAt = now;
+        if (ended) {
+          await auditClassroom(
+            tx,
+            params.teacher.userId,
+            classroom.id,
+            'END_CLASSROOM',
+            operationId,
+          );
+          finalClassroomState = 'ENDED';
+          finalEndedAt = now;
+        }
       } else {
         await tx.broadcastSession.updateMany({
           where: {
@@ -328,16 +363,14 @@ export class MediaClosureService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: CLOSE_ACTION,
-          outcome: resultState,
-          classroomSessionId: classroom.id,
-          operationId,
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: CLOSE_ACTION,
+        outcome: resultState,
+        classroomSessionId: classroom.id,
+        operationId,
+        occurredAt: now,
       });
 
       return {
@@ -365,4 +398,17 @@ export class MediaClosureService {
 
     return response;
   }
+}
+
+/** Lock order: enforcement scope, then classroom (as lease acquisition). */
+async function lockClassroomScope(
+  tx: Prisma.TransactionClient,
+  classroomSessionId: string,
+): Promise<void> {
+  await tx.$queryRaw`
+    SELECT s.id FROM enforcement_scopes s
+    JOIN classroom_sessions c ON c.scope_id = s.id
+    WHERE c.id = ${classroomSessionId}::uuid
+    FOR UPDATE OF s
+  `;
 }

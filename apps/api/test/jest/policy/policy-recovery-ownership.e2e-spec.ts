@@ -70,6 +70,8 @@ describe('Recovery authorization and durable ownership (PostgreSQL)', () => {
           create: {
             versionNumber: 1,
             content: {
+              defaultMode: 'ALLOW_ALL',
+              allowedDomains: [],
               blockedDomains: ['example.test', 'second.test'],
               blockedServices: ['example-service'],
             },
