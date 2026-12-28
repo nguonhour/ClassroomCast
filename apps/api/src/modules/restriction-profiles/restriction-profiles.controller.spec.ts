@@ -33,7 +33,14 @@ describe('RestrictionProfilesController', () => {
   });
 
   it('attaches RequestOriginGuard -> StaffAuthGuard -> StaffRoleGuard on all routes', () => {
-    const handlers = ['list', 'detail', 'create', 'update', 'archive'] as const;
+    const handlers = [
+      'list',
+      'detail',
+      'create',
+      'update',
+      'archive',
+      'approve',
+    ] as const;
     for (const handler of handlers) {
       const descriptor = Object.getOwnPropertyDescriptor(
         RestrictionProfilesController.prototype,
@@ -56,6 +63,8 @@ describe('RestrictionProfilesController', () => {
     await controller.list(staffReq(['SYS']), 'inactive');
     expect(service.listForStaff).toHaveBeenCalledWith({
       roles: ['SYS'],
+      userId: 'actor-1',
+      scopeId: undefined,
       statusFilter: 'INACTIVE',
     });
 
@@ -68,6 +77,8 @@ describe('RestrictionProfilesController', () => {
     expect(service.getById).toHaveBeenCalledWith({
       id: PROFILE_ID,
       roles: ['TCH'],
+      userId: 'actor-1',
+      scopeId: undefined,
     });
   });
 
@@ -75,6 +86,7 @@ describe('RestrictionProfilesController', () => {
     service.create.mockResolvedValue({ id: PROFILE_ID });
     await controller.create(staffReq(['SYS'], 'sys-1'), {
       name: 'Exam Mode',
+      scopeIds: [PROFILE_ID],
       blockedDomains: ['youtube.com'],
       allowedDomains: [],
     });
@@ -82,6 +94,7 @@ describe('RestrictionProfilesController', () => {
       actorUserId: 'sys-1',
       input: {
         name: 'Exam Mode',
+        scopeIds: [PROFILE_ID],
         blockedDomains: ['youtube.com'],
         allowedDomains: [],
       },
@@ -104,17 +117,17 @@ describe('RestrictionProfilesController', () => {
       }),
     ).toThrow(BadRequestException);
 
-    expect(() => controller.update(staffReq(['NET']), PROFILE_ID, {})).toThrow(
+    expect(() => controller.update(staffReq(['SYS']), PROFILE_ID, {})).toThrow(
       BadRequestException,
     );
 
     service.update.mockResolvedValue({ id: PROFILE_ID });
-    await controller.update(staffReq(['NET'], 'net-1'), PROFILE_ID, {
+    await controller.update(staffReq(['SYS'], 'sys-1'), PROFILE_ID, {
       blockedDomains: ['tiktok.com'],
     });
     expect(service.update).toHaveBeenCalledWith({
       id: PROFILE_ID,
-      actorUserId: 'net-1',
+      actorUserId: 'sys-1',
       input: { blockedDomains: ['tiktok.com'] },
     });
 

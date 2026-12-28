@@ -434,6 +434,7 @@ model PolicyProfile {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  scopes     PolicyProfileScope[]
   versions   PolicyVersion[]
   classrooms ClassroomSession[]
 
@@ -453,9 +454,11 @@ model PolicyVersion {
   content       Json     @db.JsonB
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  profile PolicyProfile @relation(fields: [profileId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_version_profile_fk")
-  leases  PolicyLease[]
+  profile   PolicyProfile           @relation(fields: [profileId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_version_profile_fk")
+  approvals PolicyVersionApproval[]
+  leases    PolicyLease[]
 
+  @@unique([profileId, id])
   @@unique([profileId, versionNumber], map: "policy_version_profile_number_uq")
   @@map("policy_versions")
 }
@@ -471,6 +474,7 @@ model EnforcementScope {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  profiles    PolicyProfileScope[]
   grants      UserScopeGrant[]
   leases      PolicyLease[]
   classrooms  ClassroomSession[]
@@ -602,7 +606,7 @@ model SystemSetting {
 // TODO(D24): append-only DB privileges and retention purge role are
 // deployment work, not part of this migration.
 model AuditEvent {
-  correctionDetails Json? @map("correction_details") @db.JsonB
+  correctionDetails  Json?    @map("correction_details") @db.JsonB
   id                 String   @id @default(uuid()) @db.Uuid
   actorKind          String   @map("actor_kind") @db.Text
   actorUserId        String?  @map("actor_user_id") @db.Uuid
@@ -626,4 +630,27 @@ model AuditEvent {
   @@index([classroomSessionId, occurredAt(sort: Desc)], map: "audit_event_classroom_idx")
   @@index([scopeId, occurredAt(sort: Desc)], map: "audit_event_scope_idx")
   @@map("audit_events")
+}
+
+model PolicyProfileScope {
+  profileId String                  @map("profile_id") @db.Uuid
+  scopeId   String                  @map("scope_id") @db.Uuid
+  profile   PolicyProfile           @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  scope     EnforcementScope        @relation(fields: [scopeId], references: [id], onDelete: Restrict)
+  approvals PolicyVersionApproval[]
+
+  @@id([profileId, scopeId])
+  @@map("policy_profile_scopes")
+}
+
+model PolicyVersionApproval {
+  profileId  String             @map("profile_id") @db.Uuid
+  scopeId    String             @map("scope_id") @db.Uuid
+  versionId  String             @map("version_id") @db.Uuid
+  assignment PolicyProfileScope @relation(fields: [profileId, scopeId], references: [profileId, scopeId], onDelete: Restrict)
+  version    PolicyVersion      @relation(fields: [profileId, versionId], references: [profileId, id], onDelete: Restrict)
+
+  @@id([profileId, scopeId, versionId])
+  @@index([profileId, versionId])
+  @@map("policy_version_approvals")
 }

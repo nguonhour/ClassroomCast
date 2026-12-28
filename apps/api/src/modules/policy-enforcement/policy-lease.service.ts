@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
@@ -52,8 +53,44 @@ export interface AcquireLeaseInput {
 }
 
 @Injectable()
-export class PolicyLeaseService {
+export class PolicyLeaseService implements OnApplicationBootstrap {
   constructor(private readonly db: PrismaService) {}
+
+  // The portable deployment runs one API process against this database.
+  // At bootstrap there are no in-flight requests from this process.
+  async onApplicationBootstrap(): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const interrupted = await tx.policyLease.findMany({
+        where: {
+          leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+          OR: [
+            { leaseState: { in: ['APPLYING', 'RESTORING'] } },
+            { operations: { some: { resultState: 'PENDING' } } },
+            {
+              classroomSession: { classroomState: { in: ['ENDING', 'ENDED'] } },
+            },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!interrupted.length) return;
+
+      const leaseIds = interrupted.map(({ id }) => id);
+      await tx.policyLease.updateMany({
+        where: { id: { in: leaseIds }, leaseState: { not: 'UNRESOLVED' } },
+        data: { leaseState: 'UNRESOLVED' },
+      });
+      await tx.policyOperation.updateMany({
+        where: { policyLeaseId: { in: leaseIds }, resultState: 'PENDING' },
+        data: {
+          resultState: 'UNRESOLVED',
+          verifiedState: 'UNRESOLVED',
+          verifiedAt: null,
+          completedAt: new Date(),
+        },
+      });
+    });
+  }
 
   /**
    * Serializes policy mutations on a scope with `SELECT ... FOR UPDATE` and
@@ -66,23 +103,7 @@ export class PolicyLeaseService {
     scopeId: string,
     options: { allowInactiveForRecovery?: boolean } = {},
   ): Promise<LockedScopeRow> {
-    const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
-      SELECT
-        id,
-        name,
-        adapter_type AS "adapterType",
-        network_selector AS "networkSelector",
-        status
-      FROM enforcement_scopes
-      WHERE id = ${scopeId}::uuid
-      FOR UPDATE
-    `;
-    if (!scope) {
-      throw new NotFoundException({
-        code: 'SCOPE_NOT_FOUND',
-        message: 'Enforcement scope not found',
-      });
-    }
+    const scope = await this.lockScope(tx, scopeId);
 
     const grant = await tx.userScopeGrant.findFirst({
       where: { userId, scopeId, revokedAt: null },
@@ -99,6 +120,31 @@ export class PolicyLeaseService {
       throw new ConflictException({
         code: 'SCOPE_INACTIVE',
         message: 'Enforcement scope is inactive',
+      });
+    }
+
+    return scope;
+  }
+
+  async lockScope(
+    tx: Prisma.TransactionClient,
+    scopeId: string,
+  ): Promise<LockedScopeRow> {
+    const [scope] = await tx.$queryRaw<LockedScopeRow[]>`
+      SELECT
+        id,
+        name,
+        adapter_type AS "adapterType",
+        network_selector AS "networkSelector",
+        status
+      FROM enforcement_scopes
+      WHERE id = ${scopeId}::uuid
+      FOR UPDATE
+    `;
+    if (!scope) {
+      throw new NotFoundException({
+        code: 'SCOPE_NOT_FOUND',
+        message: 'Enforcement scope not found',
       });
     }
 
@@ -156,6 +202,22 @@ export class PolicyLeaseService {
 
     return this.db.$transaction(async (tx) => {
       await this.lockAndAuthorizeScope(tx, input.actorUserId, input.scopeId);
+
+      const classroom = await tx.classroomSession.findUnique({
+        where: { id: input.classroomSessionId },
+        select: { scopeId: true, classroomState: true },
+      });
+      if (
+        !classroom ||
+        classroom.scopeId !== input.scopeId ||
+        ['ENDING', 'ENDED'].includes(classroom.classroomState)
+      ) {
+        throw new ConflictException({
+          code: 'CLASSROOM_ENDED',
+          message:
+            'Policy can only be acquired for a class on this scope that is not closing',
+        });
+      }
 
       // Check for an existing active lease on the scope (D06 exclusivity).
       const existingActive = await tx.policyLease.findFirst({

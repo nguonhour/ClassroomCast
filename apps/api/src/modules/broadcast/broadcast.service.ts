@@ -19,6 +19,7 @@ import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import type { AuthenticatedTeacher } from '../auth/teacher-session.guard';
 import { RealtimeServer } from '../realtime/realtime.server';
+import { recordAudit } from '../audit/audit.service';
 
 // Classroom states in which the owning teacher may control broadcasting.
 // TODO(D27): classroom state vocabulary (candidate CREATED/OPEN/ENDING/ENDED)
@@ -502,16 +503,14 @@ export class BroadcastService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: params.action,
-          outcome: 'CONFIRMED',
-          classroomSessionId: classroom.id,
-          operationId,
-          occurredAt: now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: params.action,
+        outcome: 'CONFIRMED',
+        classroomSessionId: classroom.id,
+        operationId,
+        occurredAt: now,
       });
 
       return {
@@ -661,16 +660,14 @@ export class BroadcastService {
         },
       });
 
-      await tx.auditEvent.create({
-        data: {
-          actorKind: 'USER',
-          actorUserId: params.teacher.userId,
-          action: 'STOP_BROADCAST',
-          outcome: resultState,
-          classroomSessionId: params.classroomSessionId,
-          operationId: params.operationId,
-          occurredAt: params.now,
-        },
+      await recordAudit(tx, {
+        actorKind: 'USER',
+        actorUserId: params.teacher.userId,
+        action: 'STOP_BROADCAST',
+        outcome: resultState,
+        classroomSessionId: params.classroomSessionId,
+        operationId: params.operationId,
+        occurredAt: params.now,
       });
 
       return {

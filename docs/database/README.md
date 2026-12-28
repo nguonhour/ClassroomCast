@@ -128,3 +128,10 @@ The detailed design's essential field matrix is authoritative. In particular, ac
 The detailed design is canonical for entity definitions and status. The ERD is canonical for diagram presentation. The historical review and the supplied comparison PDF are context only; neither overrides the maintained design or establishes implementation.
 
 The comparison PDF is an external proposal, not repository documentation, and `ClassroomCast_Data_Design_and_Future_Comparison.pdf` was not found in the repository during this review. Its proposed entities do not become MVP requirements by appearing in prior notes. Expected rosters and attendance were added separately by D32. Nothing in this documentation claims that authentication or authorization is implemented.
+
+
+### Scoped restriction profiles (T16.63)
+
+`policy_profile_scopes` assigns profiles to network scopes. `policy_version_approvals` records approval for a specific version and assigned scope. Effective policy uses the highest approved version for that scope. Existing leases remain pinned to their stored version.
+
+The migration leaves existing profiles unassigned. A database maintainer must provision the agreed profile and scope pairs in `policy_profile_scopes` before a NET user with a scope grant can approve a version. Classroom or lease history does not create assignments or approvals.

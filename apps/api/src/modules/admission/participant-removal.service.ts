@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { LiveKitRoomService } from '../../adapters/livekit/livekit-room.service';
 import { REVOKE_ACTION } from '../broadcast/participant-media-revocation.service';
+import { recordAudit } from '../audit/audit.service';
 
 // TODO(D03): a block reaches only rows sharing this browser's
 // classroom-scoped reference. Clearing browser data or using another device
@@ -305,15 +306,13 @@ export class ParticipantRemovalService {
     params: Params,
     outcome: 'REQUESTED' | 'CONFIRMED' | 'UNRESOLVED',
   ) {
-    await tx.auditEvent.create({
-      data: {
-        actorKind: 'USER',
-        actorUserId: params.teacherId,
-        action: RULES[params.action].operation,
-        outcome,
-        classroomSessionId: params.classroomSessionId,
-        operationId: params.operationId,
-      },
+    await recordAudit(tx, {
+      actorKind: 'USER',
+      actorUserId: params.teacherId,
+      action: RULES[params.action].operation,
+      outcome,
+      classroomSessionId: params.classroomSessionId,
+      operationId: params.operationId,
     });
   }
 }

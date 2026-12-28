@@ -1,3 +1,4 @@
+import { PolicyEnforcementModule } from '../policy-enforcement/policy-enforcement.module';
 import { ConfigurationModule } from '../../common/config/configuration.module';
 import { Module } from '@nestjs/common';
 import { ClassroomCodeModule } from './classroom-code.module';
@@ -22,6 +23,7 @@ import { ClassroomManagementController } from './classroom-management.controller
     RealtimeModule,
     NetworkScopesModule,
     RestrictionProfilesModule,
+    PolicyEnforcementModule,
   ],
   controllers: [ClassroomManagementController],
   providers: [ClassroomManagementService],

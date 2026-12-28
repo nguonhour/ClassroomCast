@@ -29,6 +29,7 @@ const domainListSchema = Joi.array().items(Joi.string().max(300)).max(500);
 const defaultModeSchema = Joi.string().valid('ALLOW_ALL', 'BLOCK_ALL');
 
 const createSchema = Joi.object<CreatePolicyProfileRequest>({
+  scopeIds: Joi.array().items(Joi.string().uuid()).min(1).unique().required(),
   name: Joi.string().trim().min(1).max(200).required(),
   description: Joi.string().trim().max(1000).allow('', null),
   defaultMode: defaultModeSchema,
@@ -77,10 +78,6 @@ function parseStatusQuery(raw?: string): PolicyProfileStatus | undefined {
  * Canonical `/api/policy-profiles` endpoints (docs/architecture/05-api-design.md,
  * F09, T16.57–T16.60).
  *
- * TODO(D15): exact SYS vs NET scope-level profile approval permissions remain
- * subject to D15 and T16.63; currently SYS and NET staff may create, edit, and
- * archive profiles, while TCH staff may read active profiles for classroom
- * selection.
  */
 @ApiTags('Restriction profiles')
 @ApiCookieAuth('staff_access')
@@ -100,9 +97,12 @@ export class RestrictionProfilesController {
   list(
     @Req() req: StaffRequest,
     @Query('status') status?: string,
+    @Query('scopeId', new ParseUUIDPipe({ optional: true })) scopeId?: string,
   ): Promise<PolicyProfileRecord[]> {
     return this.profiles.listForStaff({
       roles: req.user.roles,
+      userId: req.user.id,
+      scopeId,
       statusFilter: parseStatusQuery(status),
     });
   }
@@ -112,18 +112,29 @@ export class RestrictionProfilesController {
   detail(
     @Req() req: StaffRequest,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query('scopeId', new ParseUUIDPipe({ optional: true })) scopeId?: string,
   ): Promise<PolicyProfileDetailResponse> {
-    return this.profiles.getById({ id, roles: req.user.roles });
+    return this.profiles.getById({
+      id,
+      roles: req.user.roles,
+      userId: req.user.id,
+      scopeId,
+    });
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @RequireStaffRole('SYS', 'NET')
+  @RequireStaffRole('SYS')
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['name', 'blockedDomains'],
+      required: ['name', 'blockedDomains', 'scopeIds'],
       properties: {
+        scopeIds: {
+          type: 'array',
+          items: { type: 'string', format: 'uuid' },
+          minItems: 1,
+        },
         name: { type: 'string', maxLength: 200 },
         description: { type: 'string', nullable: true },
         defaultMode: { type: 'string', enum: ['ALLOW_ALL', 'BLOCK_ALL'] },
@@ -144,7 +155,7 @@ export class RestrictionProfilesController {
 
   @Patch(':id')
   @HttpCode(HttpStatus.OK)
-  @RequireStaffRole('SYS', 'NET')
+  @RequireStaffRole('SYS')
   @ApiBody({
     schema: {
       type: 'object',
@@ -172,11 +183,22 @@ export class RestrictionProfilesController {
 
   @Post(':id/archive')
   @HttpCode(HttpStatus.OK)
-  @RequireStaffRole('SYS', 'NET')
+  @RequireStaffRole('SYS')
   archive(
     @Req() req: StaffRequest,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<PolicyProfileRecord> {
     return this.profiles.archive({ id, actorUserId: req.user.id });
+  }
+  @Post(':id/scopes/:scopeId/versions/:versionId/approve')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireStaffRole('NET')
+  approve(
+    @Req() req: StaffRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('scopeId', ParseUUIDPipe) scopeId: string,
+    @Param('versionId', ParseUUIDPipe) versionId: string,
+  ): Promise<void> {
+    return this.profiles.approve(req.user.id, id, scopeId, versionId);
   }
 }
