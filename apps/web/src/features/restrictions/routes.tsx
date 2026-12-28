@@ -1,6 +1,7 @@
 import { Route } from 'react-router';
 import { AdminProfileEditorPage } from './pages/admin-profile-editor-page';
 import { AdminProfilesPage } from './pages/admin-profiles-page';
+import { NetApplyPage } from './pages/net-apply-page';
 import { TeacherRestrictionsPage } from './pages/teacher-restrictions-page';
 
 /** System administrator restriction profile routes (`/sys/profiles/*`). */
@@ -19,17 +20,15 @@ export const sysRestrictionRoutes = (
 );
 
 /**
- * Network administrator restriction profile routes (`/net/profiles/*`).
- * TODO(D15): NET write access remains aligned with RestrictionProfilesController
- * until D15 finalizes SYS vs NET profile governance.
+ * Network administrator restriction profile and enforcement routes
+ * (`/net/profiles/*`, `/net/apply`).
+ * NET views profiles assigned to their scopes, approves versions per scope
+ * (`T16.63`), and applies/verifies/restores policies on scopes (`UI16b`).
  */
 export const netRestrictionRoutes = (
   <>
+    <Route element={<NetApplyPage />} path="apply" />
     <Route element={<AdminProfilesPage portal="net" />} path="profiles" />
-    <Route
-      element={<AdminProfileEditorPage portal="net" />}
-      path="profiles/new"
-    />
     <Route
       element={<AdminProfileEditorPage portal="net" />}
       path="profiles/:id"

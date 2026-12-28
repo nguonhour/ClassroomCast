@@ -60,7 +60,6 @@ const NET_NAV_ITEMS: readonly AppNavItem[] = [
     to: '/net/apply',
     label: en.nav.applyAndVerify,
     icon: SlidersHorizontal,
-    disabled: true,
   },
   {
     to: '/net/profiles',
