@@ -48,6 +48,10 @@ The HTML report is generated locally at `playwright-report/classroom-api/index.h
 
 Start with the strategy, then the relevant test/evaluation plan and catalogue. Use traceability to connect requirements to planned checks. Record execution results only when supported by actual evidence.
 
+## API PostgreSQL e2e isolation
+
+Every API Jest e2e suite (`pnpm --filter @classroomcast/api test:e2e`) runs in its own disposable PostgreSQL schema, never in the configured `public` schema. The Jest global setup reads `DATABASE_URL` (or `apps/api/.env`), refuses non-local hosts, and chooses a unique `cc_e2e_<run>_` prefix. Before each test file loads, it creates `cc_e2e_<run>_<file>` and applies the repository migrations with the repository Prisma CLI. The global teardown drops only that run's schemas, one per transaction. Concurrent runs and parallel workers do not share tables. The database user needs permission to create and drop schemas. If a run is killed before teardown, its `cc_e2e_*` schemas remain; drop them by their exact run prefix once no run is using them. The Playwright browser suites under `tests/e2e/` are not covered: they start the API against the configured database.
+
 ## Policy PostgreSQL integration tests
 
 The policy lease and enforcement integration suites create a separate PostgreSQL schema for each test, apply the repository migrations to that schema, verify the final lease and ownership state, and remove only that disposable schema. They use a fake AdGuard adapter and do not modify AdGuard Home. Supply `DATABASE_URL` for an authorized local development or test database; the database user needs permission to create and drop schemas. The suites reject non-local database hosts and require `POLICY_E2E_ALLOW_SCHEMA_DDL=1` explicitly.
