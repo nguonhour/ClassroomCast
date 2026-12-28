@@ -16,7 +16,7 @@ Prerequisite from the roadmap — Profiles; isolated DNS spike.
 
 | Task | Deliverable | What you do | Size / priority | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| T16.82 | Build affected-client probe | Run checks from a client affected by the policy so the results reflect what a guest experiences. | M / Must | Planned | — |
+| T16.82 | Build affected-client probe | Run checks from a client affected by the policy so the results reflect what a guest experiences. | M / Must | In progress — implemented and tested locally; live device test pending | Phase 1 host checks and Phase 2 teacher-started device probe (API only). Automated tests with fake AdGuard: see [testing](../../testing/README.md#affected-client-probe-t1682-phase-2). Not yet run on a student device on the test LAN. Scope: [decision log](../../project-management/decision-log.md). |
 | T16.85 | Verify local classroom paths | Verify local name resolution, guest joining, classroom controls and media still work with restrictions active. | M / Must | Planned | — |
 
 ## Integration tests

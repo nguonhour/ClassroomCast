@@ -64,6 +64,20 @@ POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/je
 
 An unresolved target is checked before its isolated schema is removed; the tests never clear ownership in a shared schema. These checks do not establish live AdGuard or LAN client behavior.
 
+### Affected-client probe (T16.82 Phase 2)
+
+- `src/adapters/adguard/client-probe-correlation.spec.ts` — query-log correlation of a probe hostname against the lease's applied block rules, and the device result table.
+- `src/modules/policy-enforcement/affected-client-probe.service.spec.ts` — round selection (at most 10 devices), one challenge and one report per device, expiry, lease changes, and that no policy record is written.
+- `src/modules/realtime/realtime.server.spec.ts` — probe requests reach only the selected guests' sockets.
+- `test/jest/policy/affected-client-probe-fake-adguard.e2e-spec.ts` — full app with PostgreSQL, Redis and the fake AdGuard: a real APPLY, a probe from an admitted guest, confirmation from the query log, unchanged lease, operation, ownership and audit records, then RESTORE; bypass, opened-on-device, not-blocked, filter-list, ambiguous and unavailable outcomes; access control for unselected, pending, removed and staff callers; and the one-round limit.
+- `apps/web/src/features/guest/policy-probe.test.ts` — the guest browser fetches only the server's probe address, without cookies or navigation, and reports silently.
+
+```bash
+POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/jest/policy/affected-client-probe-fake-adguard.e2e-spec.ts
+```
+
+The fake AdGuard records one query-log entry per probe query; these tests do not show how a real phone or laptop resolves the probe hostname on the classroom network.
+
 ## Guest playback (T13.83)
 
 Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. These tests use a browser on the same computer, so `LIVEKIT_NODE_IP=127.0.0.1` in `infrastructure/docker/.env` is enough. A passing HTTP health check alone does not verify WebRTC connectivity.

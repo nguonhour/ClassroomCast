@@ -28,6 +28,8 @@ export function connectRealtime(
     socket.on('admission:requested', handlers['admission:requested']);
   if (handlers['broadcast:state'])
     socket.on('broadcast:state', handlers['broadcast:state']);
+  if (handlers['policy:probe-requested'])
+    socket.on('policy:probe-requested', handlers['policy:probe-requested']);
   socket.connect();
   return () => {
     socket.removeAllListeners();
