@@ -32,6 +32,9 @@ export interface FakeQueryLogRecord {
 /** Client address the fake records for probes issued by the API host. */
 export const FAKE_API_HOST_CLIENT = '192.0.2.10';
 
+/** Client address the fake records for simulated student devices. */
+export const FAKE_DEVICE_CLIENT = '192.0.2.50';
+
 /**
  * Faithful in-memory AdGuard Home v1.0.2 simulator supporting failure injection
  * (transient/persistent write failure, protection toggle, external IT rules,
@@ -128,6 +131,58 @@ export class FakeAdGuardServer {
         status,
         endpoint,
       );
+    }
+  }
+
+  /**
+   * Simulates a student device that resolves `hostname` through AdGuard, as a
+   * browser does: one log entry per record type. Rules match the name and its
+   * parent domains (`||domain^`), allow rules beat block rules, and custom user
+   * rules are distinguished from filter-list rules (T16.82 Phase 2).
+   */
+  simulateDeviceQuery(
+    hostname: string,
+    questionTypes: readonly string[] = ['A', 'AAAA', 'HTTPS'],
+  ): void {
+    if (!this.queryLogEnabled) return;
+    const labels = hostname.toLowerCase().split('.');
+    const domains = labels.map((_, index) => labels.slice(index).join('.'));
+    const userAllow = domains
+      .map((domain) => `@@||${domain}^`)
+      .find((rule) => this.userRules.includes(rule));
+    const userBlock = domains
+      .map((domain) => `||${domain}^`)
+      .find((rule) => this.userRules.includes(rule));
+    const listBlock = domains
+      .map((domain) => `||${domain}^`)
+      .find((rule) => this.filterListRules.includes(rule));
+    const filtering = this.protectionEnabled && this.filteringEnabled;
+    let reason = 'NotFilteredNotFound';
+    let ruleTexts: string[] = [];
+    let customRuleTexts: string[] = [];
+    if (filtering && userAllow) {
+      reason = 'NotFilteredWhiteList';
+      ruleTexts = [userAllow];
+      customRuleTexts = [userAllow];
+    } else if (filtering && userBlock) {
+      reason = 'FilteredBlackList';
+      ruleTexts = [userBlock];
+      customRuleTexts = [userBlock];
+    } else if (filtering && listBlock) {
+      reason = 'FilteredBlackList';
+      ruleTexts = [listBlock];
+    }
+    for (const questionType of questionTypes) {
+      this.queryLogRecords.push({
+        time: new Date().toISOString(),
+        client: FAKE_DEVICE_CLIENT,
+        questionName: hostname.toLowerCase(),
+        questionType,
+        reason,
+        status: 'NOERROR',
+        ruleTexts: [...ruleTexts],
+        customRuleTexts: [...customRuleTexts],
+      });
     }
   }
 

@@ -4,6 +4,15 @@ import { ConfigurationModule } from '../../common/config/configuration.module';
 import { DatabaseModule } from '../../common/database/database.module';
 import { SecurityModule } from '../../common/security/security.module';
 import { AuthModule } from '../auth/auth.module';
+import { RealtimeModule } from '../realtime/realtime.module';
+import { AffectedClientProbeController } from './affected-client-probe.controller';
+import {
+  AFFECTED_CLIENT_PROBE_CLOCK,
+  AFFECTED_CLIENT_PROBE_SETTINGS,
+  AffectedClientProbeService,
+  DEFAULT_AFFECTED_CLIENT_PROBE_SETTINGS,
+} from './affected-client-probe.service';
+import { AffectedClientProbeStore } from './affected-client-probe.store';
 import { PolicyEnforcementController } from './policy-enforcement.controller';
 import { PolicyLeaseService } from './policy-lease.service';
 import { PolicyOperationService } from './policy-operation.service';
@@ -27,8 +36,9 @@ import { PolicyTargetTakeoverService } from './policy-target-takeover.service';
     SecurityModule,
     AuthModule,
     AdGuardModule,
+    RealtimeModule,
   ],
-  controllers: [PolicyEnforcementController],
+  controllers: [PolicyEnforcementController, AffectedClientProbeController],
   providers: [
     PolicyLeaseService,
     PolicyTargetOwnershipService,
@@ -44,6 +54,13 @@ import { PolicyTargetTakeoverService } from './policy-target-takeover.service';
     PolicyTargetTakeoverService,
     PolicyReconciliationService,
     PolicyOperationService,
+    AffectedClientProbeStore,
+    AffectedClientProbeService,
+    {
+      provide: AFFECTED_CLIENT_PROBE_SETTINGS,
+      useValue: DEFAULT_AFFECTED_CLIENT_PROBE_SETTINGS,
+    },
+    { provide: AFFECTED_CLIENT_PROBE_CLOCK, useValue: () => Date.now() },
   ],
   exports: [
     PolicyLeaseService,
