@@ -352,6 +352,38 @@ function createHarness() {
       };
       return Promise.resolve();
     },
+    getDnsInfo: () =>
+      Promise.resolve({
+        blockingMode: 'default',
+        blockingIpv4: '',
+        blockingIpv6: '',
+        protectionEnabled: adguardState.protectionEnabled,
+      }),
+    getRewrites: () => Promise.resolve([]),
+    // Mirrors AdGuard's query log for the blocked answers the executor gives.
+    queryLog: ({ search = '' }: { search?: string } = {}) => {
+      const rule = `||${search}^`;
+      const filtered =
+        adguardState.userRules.includes(rule) &&
+        !adguardState.userRules.includes(`@@${rule}`);
+      return Promise.resolve({
+        entries: filtered
+          ? [
+              {
+                time: new Date().toISOString(),
+                questionName: search,
+                questionType: 'A',
+                reason: 'FilteredBlackList',
+                status: 'NOERROR',
+                ruleTexts: [rule],
+                customRuleTexts: [rule],
+                clientMatched: null,
+              },
+            ]
+          : [],
+        oldest: null,
+      });
+    },
   } as unknown as AdGuardClient;
 
   const dnsExecutor: DnsResolverExecutor = {
@@ -375,7 +407,11 @@ function createHarness() {
   });
 
   const adapter = new AdGuardPolicyAdapter(adguardClient);
-  const dnsVerifier = new DnsVerificationService(config, dnsExecutor);
+  const dnsVerifier = new DnsVerificationService(
+    config,
+    adguardClient,
+    dnsExecutor,
+  );
   let owned = false;
   const ownership = {
     run: async <T>(action: () => Promise<T>): Promise<T> => {

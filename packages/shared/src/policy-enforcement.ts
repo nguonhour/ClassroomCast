@@ -91,7 +91,33 @@ export interface PolicyStatusFlags {
   unresolved: boolean;
 }
 
-export type DomainProbeOutcome = 'BLOCKED' | 'ALLOWED' | 'ERROR';
+/**
+ * `REWRITTEN` means an enabled AdGuard DNS rewrite answered the query. It is
+ * never treated as `BLOCKED` or `ALLOWED` (T16.82).
+ */
+export type DomainProbeOutcome = 'BLOCKED' | 'ALLOWED' | 'REWRITTEN' | 'ERROR';
+
+/**
+ * Whether a `BLOCKED` observation was attributed, through the AdGuard query
+ * log, to a filtering rule owned by the active policy lease. A blocking-shaped
+ * DNS answer alone never proves ClassroomCast enforcement, so a blocked check
+ * passes only with `RULE_MATCHED`.
+ * - `RULE_MATCHED`: every recent filtered entry for the domain names exactly
+ *   one custom rule, and that rule is a USER_RULE the lease owns and applied.
+ * - `NOT_OWNED`: the domain was filtered by a rule the lease does not own
+ *   (a filter list, a pre-existing identical rule, or another lease's rule).
+ * - `AMBIGUOUS`: an entry names several rules, or entries disagree.
+ * - `NOT_FOUND`: no recent filtered entry for the domain.
+ * - `UNAVAILABLE`: the query log could not be read.
+ * - `NOT_CHECKED`: no lease ownership was supplied, so nothing was attributed.
+ */
+export type DomainProbeRuleCorrelation =
+  | 'RULE_MATCHED'
+  | 'NOT_OWNED'
+  | 'AMBIGUOUS'
+  | 'NOT_FOUND'
+  | 'UNAVAILABLE'
+  | 'NOT_CHECKED';
 
 export interface DomainProbeResult {
   domain: string;
@@ -101,6 +127,10 @@ export interface DomainProbeResult {
   answers: string[];
   reason?: string;
   checkedAt: string;
+  /** AdGuard `blocking_mode` used to classify the answer, when it was read. */
+  blockingMode?: string;
+  /** Present only when `observed` is `BLOCKED`. */
+  ruleCorrelation?: DomainProbeRuleCorrelation;
 }
 
 export interface ReadBackVerification {

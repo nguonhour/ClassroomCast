@@ -345,7 +345,9 @@ export class PolicyOperationService {
       input.allowedVerifyDomain ?? compiled.allowedDomains[0];
 
     const blockedCheck: DomainProbeResult | null = blockedDomain
-      ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain)
+      ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain, {
+          ownedChanges: readBack.updatedOwnedChanges,
+        })
       : null;
     const allowedCheck: DomainProbeResult | null = allowedDomain
       ? await this.dnsVerifier.verifyAllowedException(allowedDomain)

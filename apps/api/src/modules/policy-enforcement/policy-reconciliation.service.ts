@@ -179,7 +179,9 @@ export class PolicyReconciliationService {
 
       // Step 3: Read-back passed — verify real DNS behavior (T16.83 & T16.84).
       const blockedCheck = blockedDomain
-        ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain)
+        ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain, {
+            ownedChanges: readBack.updatedOwnedChanges,
+          })
         : null;
       const allowedCheck = allowedDomain
         ? await this.dnsVerifier.verifyAllowedException(allowedDomain)
