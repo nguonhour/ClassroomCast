@@ -23,7 +23,6 @@ const SYS_NAV_ITEMS: readonly AppNavItem[] = [
     to: '/sys/users',
     label: en.nav.staffAccounts,
     icon: Users,
-    disabled: true,
   },
   {
     to: '/sys/profiles',
@@ -35,13 +34,11 @@ const SYS_NAV_ITEMS: readonly AppNavItem[] = [
     to: '/sys/settings',
     label: en.nav.appSettings,
     icon: Settings,
-    disabled: true,
   },
   {
     to: '/sys/audit',
     label: en.nav.auditLog,
     icon: FileText,
-    disabled: true,
   },
   {
     to: '/sys/status',

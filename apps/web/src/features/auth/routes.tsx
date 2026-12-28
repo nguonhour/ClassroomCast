@@ -1,4 +1,5 @@
 import { Route } from 'react-router';
+import { sysAdminRoutes } from '@/features/admin/routes';
 import { SystemStatusPage } from '@/features/system-status/pages/system-status-page';
 import { ProtectedRoute } from './components/protected-route';
 import {
@@ -26,7 +27,7 @@ export const authRoutes = (
     {/* System administrator portal (SYS) */}
     <Route element={<ProtectedRoute allowedRoles={['SYS']} />}>
       <Route element={<SysPortalLayout />} path="/sys">
-        <Route element={<PortalWorkspacePlaceholder portal="sys" />} index />
+        {sysAdminRoutes}
         <Route element={<SystemStatusPage />} path="status" />
       </Route>
     </Route>
