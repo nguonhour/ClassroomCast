@@ -167,6 +167,13 @@ export const en = {
       'Use the name your teacher knows you by. Only your teacher sees it.',
     nameTooShortError: 'Enter your name — at least 2 letters.',
     nameTooLongError: 'Use a shorter name (200 characters or fewer).',
+    studentRefLabel: 'Student number',
+    studentRefOptionalTag: '(optional)',
+    studentRefPlaceholder: 'WPA-008',
+    studentRefHint:
+      'Optional. Enter this if your teacher uses a class roster so attendance matches you automatically.',
+    studentRefFormatError:
+      'Enter a student number like WPA-008 (2–4 letters and 3 digits), or leave this blank.',
     submitButton: 'Join class',
     submittingButton: 'Checking the code…',
     footerNote:
