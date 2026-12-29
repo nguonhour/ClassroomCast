@@ -395,3 +395,24 @@ ownership when that branch was merged.
   (`OTHER_CLASSROOM_OPEN`) while any other classroom is `OPEN` or `ENDING`,
   and an unrestricted class cannot start while a lease is active. Both checks
   run under the target advisory lock, so they cannot both pass.
+
+## Open classrooms (D04)
+
+Recovery never removes the restrictions of a classroom that is `OPEN`.
+Initiation, preflight, execution, verification, the write fence, supersession
+and finalization each check the attempt lease's classroom after the scope
+lock, before any AdGuard request or saved decision, and refuse with
+`409 RECOVERY_CLASSROOM_OPEN`; the refusal is audited with that step's
+existing rejection event. Takeover already refuses `CREATED` and `OPEN`
+classrooms. Manual restore and a restoring reconcile refuse an `OPEN`
+classroom with `409 CLASSROOM_OPEN`.
+
+When an `OPEN` classroom's lease is `UNRESOLVED`, the teacher ends the class
+first. Ending leaves it `ENDING` because the target is quarantined, and
+recovery can then proceed. Ending the class again after finalization
+completes it.
+
+Known gap: preflight accepts only `APPLY` and `RESTORE` operation evidence.
+A lease whose history contains a `RECONCILE_APPLY` or `RECONCILE_RESTORE`
+operation is refused with `RECOVERY_OPERATION_EVIDENCE_CONFLICT`, so such a
+lease cannot be recovered through this procedure yet.

@@ -78,6 +78,18 @@ POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/je
 
 The fake AdGuard records one query-log entry per probe query; these tests do not show how a real phone or laptop resolves the probe hostname on the classroom network.
 
+### D04 restricted Start (teacher APPLY, verification, opening gate)
+
+- `test/jest/policy/classroom-teacher-start.e2e-spec.ts` — the restricted Start orchestration: S6 authorization and ownership (including changes after the pre-check), the pinned and approved profile, unverifiable profiles, the server-generated operation ID, APPLY failure, verification failure, uncertain outcome, opening refused after verification, Cancel before opening and during APPLY, concurrent Starts, Start racing Cancel, restore failures, the derived restriction status, and the controller with approval simulated (realtime room refresh). The API Start itself still refuses restricted classes.
+- `test/jest/policy/classroom-opening-gate.e2e-spec.ts` — the opening gate and the guards that keep an `OPEN` class's restrictions (manual RESTORE, restoring RECONCILE, recovery), lease expiry.
+- `test/jest/policy/affected-client-probe-fake-adguard.e2e-spec.ts`, test 33 — a probe round on a class opened through Start.
+
+```bash
+POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/jest/policy/classroom-teacher-start.e2e-spec.ts test/jest/policy/classroom-opening-gate.e2e-spec.ts
+```
+
+The live check on a test LAN is the [D04 LAN acceptance procedure](d04-teacher-start-lan-test.md) (prepared, not run).
+
 ## Guest playback (T13.83)
 
 Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. These tests use a browser on the same computer, so `LIVEKIT_NODE_IP=127.0.0.1` in `infrastructure/docker/.env` is enough. A passing HTTP health check alone does not verify WebRTC connectivity.
