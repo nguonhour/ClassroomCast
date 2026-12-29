@@ -2,14 +2,26 @@ import { Injectable } from '@nestjs/common';
 import type {
   AdmissionState,
   ConnectionState,
+  ParticipantListResponse,
   ParticipantSummary,
 } from '@classroomcast/shared';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
+  containsText,
+  pageArgs,
+  toPage,
+  type SearchQuery,
+} from '../../common/pagination/page';
+import {
   mediaAccessOf,
   MEDIA_ENDING_OPERATIONS,
 } from './participant-removal.service';
+
+export type ParticipantQuery = SearchQuery & {
+  admissionState?: AdmissionState;
+  connectionState?: ConnectionState;
+};
 
 type Access = { status: 'not_found' } | { status: 'not_owner' };
 
@@ -60,22 +72,38 @@ function toSummary(
 export class ParticipantDirectoryService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** One page of the class (T21.02, T21.03). */
   async list(params: {
     teacherId: string;
     classroomSessionId: string;
-  }): Promise<{ status: 'ok'; participants: ParticipantSummary[] } | Access> {
+    query: ParticipantQuery;
+  }): Promise<({ status: 'ok' } & ParticipantListResponse) | Access> {
     const denied = await this.checkOwner(params);
     if (denied) return denied;
 
-    const rows = await this.prisma.participant.findMany({
-      where: { classroomSessionId: params.classroomSessionId },
-      orderBy: { requestedAt: 'asc' },
-      select: SUMMARY,
-    });
-    const media = await this.latestMediaAccess(params.classroomSessionId);
+    const { classroomSessionId, query } = params;
+    const where = {
+      classroomSessionId,
+      displayName: containsText(query.q),
+      admissionState: query.admissionState,
+      connectionState: query.connectionState,
+    } satisfies Prisma.ParticipantWhereInput;
+    const [found, total, media] = await Promise.all([
+      this.prisma.participant.findMany({
+        where,
+        orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
+        select: SUMMARY,
+        ...pageArgs(query),
+      }),
+      this.prisma.participant.count({ where }),
+      this.latestMediaAccess(classroomSessionId),
+    ]);
+    const { rows, nextCursor } = toPage(found, query);
     return {
       status: 'ok',
       participants: rows.map((row) => toSummary(row, media)),
+      total,
+      nextCursor,
     };
   }
 

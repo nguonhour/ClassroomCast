@@ -1,3 +1,5 @@
+import type { AttendanceSummary } from './attendance.js';
+
 // Shared classroom UI/API contracts aligned with docs/database/detailed-database-design.md
 // and docs/architecture/05-api-design.md.
 // TODO(D27): classroom/broadcast/policy state vocabularies are candidate sets
@@ -205,6 +207,38 @@ export interface ClassroomStartRefusal {
   restorationRequired: boolean;
   restrictionsActive: boolean;
   requiredAction: ClassroomRequiredAction | null;
+}
+
+/**
+ * `200` result of `GET /api/sessions` (T21.01, T21.03): one page of the
+ * teacher's classes, newest first.
+ */
+export interface ClassroomListResponse {
+  sessions: ClassroomRecord[];
+  /** Classes that match the search, on every page together. */
+  total: number;
+  /** Pass as `cursor` for the next page; `null` on the last one. */
+  nextCursor: string | null;
+}
+
+/**
+ * `200` result of `GET /api/sessions/:id/summary` (T21.06): the details of a
+ * class and how each part of it turned out. Class, sharing and network
+ * results stay separate. Available in any class state.
+ */
+export interface ClassroomSummaryResponse extends Omit<
+  ClassroomRecord,
+  'participants'
+> {
+  teacherName: string;
+  /**
+   * Profile version of the latest attempt to restrict this class, or `null`.
+   * `networkState` says how that attempt turned out.
+   */
+  policyVersionNumber: number | null;
+  /** Guests by their latest admission state. */
+  participantCounts: Record<WaitingParticipantState, number>;
+  attendance: AttendanceSummary;
 }
 
 export interface CreateClassroomRequest {

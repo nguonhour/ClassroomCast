@@ -10,9 +10,10 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
-import { ApiBody, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiCookieAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import Joi from 'joi';
 import type {
   CreateClassroomRequest,
@@ -21,7 +22,11 @@ import type {
 import { RequireStaffRole } from '../auth/staff-role.guard';
 import type { StaffRequest } from '../auth/staff-auth.guard';
 import { RealtimeServer } from '../realtime/realtime.server';
-import { ClassroomManagementService } from './classroom-management.service';
+import { PAGE_API_QUERIES, pageQuery } from '../../common/pagination/page';
+import {
+  ClassroomManagementService,
+  type ClassroomQuery,
+} from './classroom-management.service';
 
 const fields = {
   title: Joi.string().trim().max(200),
@@ -38,6 +43,13 @@ const createSchema = Joi.object<CreateClassroomRequest>({
   scopeId: Joi.string().uuid().required(),
 });
 const editSchema = Joi.object<UpdateClassroomRequest>(fields).min(1);
+
+// TODO(D27): the classroom state vocabulary is a candidate set.
+const CLASSROOM_STATES = ['CREATED', 'OPEN', 'ENDING', 'ENDED'];
+const listSchema = pageQuery<Pick<ClassroomQuery, 'state' | 'scopeId'>>({
+  state: Joi.string().valid(...CLASSROOM_STATES),
+  scopeId: Joi.string().uuid(),
+});
 
 function parse<T>(schema: Joi.ObjectSchema<T>, body: unknown): T {
   if (!body || typeof body !== 'object' || Array.isArray(body))
@@ -92,13 +104,38 @@ export class ClassroomManagementController {
   }
 
   @Get('sessions')
-  list(@Req() req: StaffRequest) {
-    return this.classrooms.list(req.user.id);
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    description: 'Part of the title, in any letter case.',
+    schema: { type: 'string' },
+  })
+  @ApiQuery({
+    name: 'state',
+    required: false,
+    schema: { type: 'string', enum: CLASSROOM_STATES },
+  })
+  @ApiQuery({
+    name: 'scopeId',
+    required: false,
+    schema: { type: 'string', format: 'uuid' },
+  })
+  @ApiQuery(PAGE_API_QUERIES[0])
+  @ApiQuery(PAGE_API_QUERIES[1])
+  list(@Req() req: StaffRequest, @Query() query: unknown) {
+    const result = listSchema.validate(query);
+    if (result.error) throw new BadRequestException(result.error.message);
+    return this.classrooms.list(req.user.id, result.value);
   }
 
   @Get('sessions/:id')
   detail(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.classrooms.detail(req.user.id, id);
+  }
+
+  @Get('sessions/:id/summary')
+  summary(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.classrooms.summary(req.user, id);
   }
 
   @Patch('sessions/:id')

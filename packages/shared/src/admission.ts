@@ -95,9 +95,16 @@ export interface ParticipantSummary {
   mediaAccess: MediaAccessResult | null;
 }
 
-/** `200` result of `GET /api/sessions/:id/participants`, oldest request first. */
+/**
+ * `200` result of `GET /api/sessions/:id/participants` (T21.02, T21.03): one
+ * page, oldest request first.
+ */
 export interface ParticipantListResponse {
   participants: ParticipantSummary[];
+  /** Participants that match the search, on every page together. */
+  total: number;
+  /** Pass as `cursor` for the next page; `null` on the last one. */
+  nextCursor: string | null;
 }
 
 /**

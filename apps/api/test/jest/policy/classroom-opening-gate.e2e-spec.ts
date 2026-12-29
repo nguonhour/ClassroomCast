@@ -8,6 +8,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import type {
   ClassroomOpenRefusal,
+  ClassroomListResponse,
   ClassroomRecord,
   PolicyOperationStatusResponse,
   ScopePolicyStatusResponse,
@@ -556,7 +557,9 @@ describe('D04 opening gate and OPEN-classroom guards (PostgreSQL, fake AdGuard)'
         .set('Cookie', cls.teacher.cookie)
         .expect(200);
       expect(
-        (list.body as ClassroomRecord[]).find((c) => c.id === cls.id),
+        (list.body as ClassroomListResponse).sessions.find(
+          (c) => c.id === cls.id,
+        ),
       ).toMatchObject({
         restrictionsActive: true,
         requiredAction: 'CANCEL_TO_RESTORE',

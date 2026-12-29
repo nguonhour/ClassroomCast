@@ -9,7 +9,9 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -20,15 +22,19 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type {
   AttendanceResponse,
+  AttendanceSummary,
   CorrectAttendanceRequest,
   MatchAttendanceRequest,
   StudentAttendance,
 } from '@classroomcast/shared';
+import type { Response } from 'express';
 import Joi from 'joi';
 import type { StaffRequest } from '../auth/staff-auth.guard';
 import { RequireStaffRole } from '../auth/staff-role.guard';
@@ -56,6 +62,17 @@ const correctSchema = Joi.object<CorrectAttendanceRequest>({
     .pattern(/^[\P{Cc}\s]*$/u)
     .required(),
 }).required();
+
+/** An IANA name such as `Asia/Phnom_Penh`, as browsers report it. */
+const exportSchema = Joi.object<{ timeZone: string }>({
+  timeZone: Joi.string()
+    .max(64)
+    .default('UTC')
+    .custom((value: string) => {
+      new Intl.DateTimeFormat('en', { timeZone: value });
+      return value;
+    }),
+});
 
 function parse<T>(schema: Joi.ObjectSchema<T>, body: unknown): T {
   const result = schema.validate(body);
@@ -133,7 +150,31 @@ const ATTENDANCE_SCHEMA = {
   properties: ATTENDANCE_PROPERTIES,
 };
 
-/** The owning teacher's attendance of one class (T16.25–T16.29). */
+const count = { type: 'integer', minimum: 0 };
+const SUMMARY_PROPERTIES = {
+  classState: ATTENDANCE_PROPERTIES.classState,
+  openedAt: nullableTime,
+  onTimeUntil: nullableTime,
+  finalisedAt: nullableTime,
+  expected: count,
+  present: count,
+  late: count,
+  pending: count,
+  absent: count,
+  attendedPercent: { ...count, maximum: 100 },
+  corrected: count,
+  unmatched: count,
+};
+const ATTENDANCE_SUMMARY_SCHEMA = {
+  type: 'object',
+  required: Object.keys(SUMMARY_PROPERTIES),
+  properties: SUMMARY_PROPERTIES,
+};
+
+/**
+ * The owning teacher's attendance of one class (T16.25–T16.29) and its
+ * reports (T21.04, T21.05).
+ */
 @ApiTags('Attendance')
 @ApiCookieAuth('staff_access')
 @ApiBadRequestResponse({ description: '`INVALID_REQUEST`' })
@@ -158,6 +199,51 @@ export class AttendanceController {
       teacherId: request.user.id,
       classroomSessionId,
     });
+  }
+
+  @ApiOperation({ summary: 'Read the attendance totals of a class' })
+  @ApiOkResponse({ schema: ATTENDANCE_SUMMARY_SCHEMA })
+  @Get('summary')
+  summary(
+    @Param('id', uuid) classroomSessionId: string,
+    @Req() request: StaffRequest,
+  ): Promise<AttendanceSummary> {
+    return this.attendance.summary({
+      teacherId: request.user.id,
+      classroomSessionId,
+    });
+  }
+
+  @ApiOperation({
+    summary: 'Download the attendance of a class as CSV',
+    description:
+      'The file name ends in `-provisional` until attendance is finalised.',
+  })
+  @ApiQuery({
+    name: 'timeZone',
+    required: false,
+    description: 'IANA time zone of the times in the file. UTC by default.',
+    schema: { type: 'string', example: 'Asia/Phnom_Penh' },
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @Get('export')
+  async export(
+    @Param('id', uuid) classroomSessionId: string,
+    @Query() query: unknown,
+    @Req() request: StaffRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<string> {
+    const { fileName, csv } = await this.attendance.export({
+      teacherId: request.user.id,
+      classroomSessionId,
+      ...parse(exportSchema, query),
+    });
+    // Also sets the content type, from the extension.
+    response.attachment(fileName);
+    // Student names must not stay in a shared computer's cache.
+    response.setHeader('Cache-Control', 'no-store');
+    return csv;
   }
 
   @ApiOperation({

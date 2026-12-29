@@ -18,5 +18,6 @@ import { RealtimeModule } from '../realtime/realtime.module';
   ],
   controllers: [AttendanceController],
   providers: [AttendanceService],
+  exports: [AttendanceService],
 })
 export class AttendanceModule {}
