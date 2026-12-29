@@ -28,13 +28,13 @@ Prerequisite from the roadmap — Admission and media grants.
 
 Prerequisite from the roadmap — Confirmed attendance rules; admission.
 
-| Task   | Deliverable              | What you do                                                                               | Size / priority | Status  | Evidence |
-| ------ | ------------------------ | ----------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T16.31 | Create roster UI         | Let the teacher view and maintain the list of expected students for this class.           | S / Must        | Planned | —        |
-| T16.32 | Create CSV import UI     | Let the teacher select a roster CSV and see which rows imported or need correction.       | S / Must        | Planned | —        |
-| T16.33 | Create attendance table  | Display expected students alongside their attendance result and relevant time.            | S / Must        | Planned | —        |
-| T16.34 | Create summary cards     | Show attendance totals so the teacher can spot pending matches or absences.               | S / Must        | Planned | —        |
-| T16.35 | Create correction dialog | Show the current attendance result and collect the teacher’s corrected result and reason. | S / Must        | Planned | —        |
+| Task   | Deliverable              | What you do                                                                               | Size / priority | Status         | Evidence                                                                                                                                                                                            |
+| ------ | ------------------------ | ----------------------------------------------------------------------------------------- | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T16.31 | Create roster UI         | Let the teacher view and maintain the list of expected students for this class.           | S / Must        | Tested locally | `feat/roster-attendance-ui`: `features/attendance/pages/roster-editor-page.tsx` (`UI20`), `components/remove-roster-entry-dialog.tsx`, `attendance-api.ts`, `attendance.test.tsx`                   |
+| T16.32 | Create CSV import UI     | Let the teacher select a roster CSV and see which rows imported or need correction.       | S / Must        | Tested locally | `feat/roster-attendance-ui`: `features/attendance/pages/roster-import-page.tsx` (`UI21`, server `dryRun=true` preview + `ADD`/`REPLACE`), `attendance.test.tsx`                                     |
+| T16.33 | Create attendance table  | Display expected students alongside their attendance result and relevant time.            | S / Must        | Tested locally | `feat/roster-attendance-ui`: `features/attendance/pages/attendance-dashboard-page.tsx` (`UI09`, filters, manual guest matching, finalise, `attendance:changed` live updates), `attendance.test.tsx` |
+| T16.34 | Create summary cards     | Show attendance totals so the teacher can spot pending matches or absences.               | S / Must        | Tested locally | `feat/roster-attendance-ui`: `features/attendance/components/attendance-summary-cards.tsx` (`UI09` live region totals & attendance rate), `attendance.test.tsx`                                     |
+| T16.35 | Create correction dialog | Show the current attendance result and collect the teacher’s corrected result and reason. | S / Must        | Tested locally | `feat/roster-attendance-ui`: `features/attendance/components/attendance-correction-dialog.tsx` (`UI22`, automatic vs corrected status, 10–500 char reason, undo), `attendance.test.tsx`             |
 
 ## Broadcast controls
 
