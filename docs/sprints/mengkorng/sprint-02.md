@@ -5,6 +5,7 @@ Application setup, infrastructure, HTTPS and DNS
 **Planned window** · 14–25 December 2026  
 **Team goal** · Integrate attendance, participant controls, verified restrictions and restoration.  
 **Assignments** · 4 individual and 4 shared. [Shared checklist](../README.md#shared-sprint-02)
+**Supporting records** · [Implementation](sprint-02-implementation.md) · [Technical notes](sprint-02-technical-notes.md) · [Testing](sprint-02-testing.md)
 
 ## Current position
 
