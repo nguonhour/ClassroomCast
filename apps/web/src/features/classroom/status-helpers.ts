@@ -61,7 +61,7 @@ export function getSharingStatusDisplay(
 
 /** Exact SKILL.md §4 Network status labels and tones (separate from class & sharing). */
 export function getNetworkStatusDisplay(
-  state: ClassroomNetworkState,
+  state: ClassroomNetworkState | 'DEGRADED' | 'UNRESOLVED',
 ): StatusDisplay {
   switch (state) {
     case 'NO_RESTRICTIONS':
@@ -71,12 +71,14 @@ export function getNetworkStatusDisplay(
     case 'VERIFIED':
       return { label: en.status.network.verified, tone: 'success' };
     case 'CHECK_FAILED':
+    case 'DEGRADED':
       return { label: en.status.network.checkFailed, tone: 'warning' };
     case 'RESTORING':
       return { label: en.status.network.restoring, tone: 'info' };
     case 'RESTORED':
       return { label: en.status.network.restored, tone: 'success' };
     case 'RESTORE_FAILED':
+    case 'UNRESOLVED':
       return { label: en.status.network.restoreFailed, tone: 'danger' };
   }
 }

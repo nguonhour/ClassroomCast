@@ -1,10 +1,13 @@
 import type {
   ClassroomParticipantRecord,
   ClassroomSharingState,
+  ScopePolicyStatusResponse,
 } from '@classroomcast/shared';
-import { ArrowLeft, Presentation } from 'lucide-react';
+import { ArrowLeft, Presentation, Shield } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { getPolicyUiStatusDisplay } from '@/features/restrictions/policy-status-helpers';
+import { getScopePolicyStatusApi } from '@/features/restrictions/restrictions-api';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
 import { useClassrooms } from '../classroom-context';
@@ -66,6 +69,10 @@ export function TeacherLivePage() {
   const [retryingEnd, setRetryingEnd] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lookupDoneId, setLookupDoneId] = useState<string | null>(null);
+  const [scopePolicyEntry, setScopePolicyEntry] = useState<{
+    scopeId: string;
+    data: ScopePolicyStatusResponse;
+  } | null>(null);
 
   const classroom = id ? getClassroomById(id) : undefined;
   const fetchingDirect = Boolean(id && !classroom && lookupDoneId !== id);
@@ -80,6 +87,30 @@ export function TeacherLivePage() {
       active = false;
     };
   }, [id, classroom, loadClassroomById]);
+
+  const scopeId = classroom?.scopeId;
+  useEffect(() => {
+    if (!scopeId) return;
+    let active = true;
+    void getScopePolicyStatusApi(scopeId).then((res) => {
+      if (!active) return;
+      if (res.status === 'ok') {
+        setScopePolicyEntry({ scopeId, data: res.data });
+      } else {
+        setScopePolicyEntry((prev) =>
+          prev?.scopeId === scopeId ? null : prev,
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [scopeId]);
+
+  const scopePolicyStatus =
+    scopeId && scopePolicyEntry?.scopeId === scopeId
+      ? scopePolicyEntry.data
+      : null;
 
   const handleRefreshWaiting = useCallback(async () => {
     if (!id) return;
@@ -129,7 +160,16 @@ export function TeacherLivePage() {
       ? localShare.state
       : classroom.sharingState;
   const sharingStatus = getSharingStatusDisplay(sharingState);
-  const networkStatus = getNetworkStatusDisplay(classroom.networkState);
+  const networkStatus = scopePolicyStatus
+    ? getPolicyUiStatusDisplay(scopePolicyStatus.uiStatus)
+    : getNetworkStatusDisplay(classroom.networkState);
+  const policyDegraded =
+    scopePolicyStatus?.uiStatus === 'DEGRADED' ||
+    scopePolicyStatus?.uiStatus === 'FAILED' ||
+    classroom.networkState === 'CHECK_FAILED';
+  const policyUnresolved =
+    scopePolicyStatus?.uiStatus === 'UNRESOLVED' ||
+    classroom.networkState === 'RESTORE_FAILED';
 
   const admitted = classroom.participants
     .filter((p) => p.admissionState === 'ADMITTED')
@@ -460,7 +500,16 @@ export function TeacherLivePage() {
           aria-label={en.classroom.detail.joiningAsideEyebrow}
           className="flex flex-col gap-4"
         >
-          <Card aria-labelledby="live-restrictions-heading">
+          <Card
+            aria-labelledby="live-restrictions-heading"
+            variant={
+              policyUnresolved
+                ? 'alert'
+                : policyDegraded
+                  ? 'warning'
+                  : 'default'
+            }
+          >
             <CardContent className="flex flex-col gap-2.5">
               <h2
                 className="text-base font-semibold text-ink"
@@ -475,14 +524,44 @@ export function TeacherLivePage() {
                 />
               </div>
               <p className="text-sm font-medium text-ink">
-                {classroom.policyProfileName ??
-                  en.classroom.noRestrictionsOption}
+                {scopePolicyStatus?.desired
+                  ? `${scopePolicyStatus.desired.policyProfileName} v${scopePolicyStatus.desired.versionNumber}`
+                  : (classroom.policyProfileName ??
+                    en.classroom.noRestrictionsOption)}
               </p>
-              <p className="text-xs leading-relaxed text-ink-3">
-                {classroom.policyProfileName
-                  ? en.classroom.live.restrictionsActiveNote
-                  : en.classroom.live.restrictionsNoneNote}
-              </p>
+              {policyUnresolved ? (
+                <p
+                  className="text-xs leading-relaxed font-semibold text-danger"
+                  role="alert"
+                >
+                  {en.restrictions.statusPanel.liveCardUnresolvedWarning}
+                </p>
+              ) : policyDegraded ? (
+                <p
+                  className="text-xs leading-relaxed font-semibold text-warning"
+                  role="alert"
+                >
+                  {en.restrictions.statusPanel.liveCardDegradedWarning}
+                </p>
+              ) : (
+                <p className="text-xs leading-relaxed text-ink-3">
+                  {classroom.policyProfileName
+                    ? en.classroom.live.restrictionsActiveNote
+                    : en.classroom.live.restrictionsNoneNote}
+                </p>
+              )}
+              <div className="pt-1">
+                <Button asChild size="sm" variant="secondary">
+                  <Link to={`/teacher/restrictions?classId=${classroom.id}`}>
+                    <Shield
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={2}
+                    />
+                    {en.restrictions.statusPanel.liveCardLink}
+                  </Link>
+                </Button>
+              </div>
             </CardContent>
           </Card>
 

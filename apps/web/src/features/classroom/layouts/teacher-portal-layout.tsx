@@ -76,7 +76,6 @@ export function TeacherPortalLayout() {
         to: '/teacher/restrictions',
         label: en.nav.websiteRestrictions,
         icon: Shield,
-        disabled: true,
       },
       {
         to: '/teacher/history',

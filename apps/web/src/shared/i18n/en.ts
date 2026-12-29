@@ -594,7 +594,9 @@ export const en = {
       retryingEndButton: 'Retrying…',
       startConflicts: {
         restrictionsUnverified:
-          'This class has website restrictions selected, and restriction checking isn’t ready on this server yet. Edit the class to choose No restrictions, then press Start class.',
+          'Website restrictions for this class haven’t been applied and verified on this kit yet. Have a network administrator apply and verify them, or edit the class to choose No restrictions, then press Start class.',
+        existingRestrictionsUnrestored:
+          'Previous network restrictions on this kit haven’t been restored yet. Wait for restoration to finish or contact IT before starting a class without restrictions.',
         scopeOrCode:
           'Can’t start this class right now. Replace the join code if it expired, or check with IT that you still have access to this portable kit.',
         invalidState:
@@ -975,297 +977,396 @@ export const en = {
       detectedBrowserPrefix: 'Detected:',
     },
   },
-  admin: {
-    eyebrow: 'System administration · SYS',
-    common: {
-      refreshButton: 'Refresh',
-      refreshingButton: 'Refreshing…',
-      loadErrorTitle: 'Couldn’t load administration data',
-      loadErrorBody:
-        'Check that the local ClassroomCast server is running and that your account still has the SYS role, then try again.',
-      forbiddenTitle: 'System administrator access required',
-      forbiddenBody:
-        'This account doesn’t have permission for system administration. Sign in with a SYS account to continue.',
-      sessionExpiredBody: 'Your sign-in ended. Sign in again to continue.',
-      statusActive: 'Active',
-      statusDisabled: 'Disabled',
-      roleSummaryPrefix: 'Roles',
-      noRolesAssigned: 'No roles assigned',
-      noEmailRecorded: 'No email recorded',
-      noUsernameRecorded: 'No username recorded',
-    },
-    dashboard: {
-      title: 'System dashboard',
+  restrictions: {
+    list: {
+      title: 'Restriction profiles',
       subtitle:
-        'Manage staff accounts, roles, classroom defaults and the audit log. Network enforcement stays in the Network administrator portal.',
-      addStaffButton: 'Add staff account',
-      statActiveStaff: 'Active staff',
-      statTeachers: 'Teachers (TCH)',
-      statSysAdmins: 'System admins (SYS)',
-      statNetAdmins: 'Network admins (NET)',
-      statDisabled: 'Disabled accounts',
-      quickActionsTitle: 'System administration areas',
-      quickActionsSubtitle:
-        'Each area stays separate from classroom network enforcement.',
-      openStaffLink: 'Manage staff accounts',
-      openSettingsLink: 'Edit application settings',
-      openAuditLink: 'Open full audit log',
-      openStatusLink: 'Open service diagnostics',
-      defaultsSummaryTitle: 'Current defaults for new classes',
-      defaultsSeatsLabel: 'Default seats',
-      defaultsSeatsSuffix: 'seats',
-      defaultsAdmissionLabel: 'Default joining mode',
-      defaultsStudentRefLabel: 'Student reference on join',
-      defaultsStudentRefOn: 'Asked on join form',
-      defaultsStudentRefOff: 'Not asked',
-      defaultsUpdatedPrefix: 'Last updated',
-      defaultsNeverUpdated: 'Using initial server defaults.',
-      recentChangesTitle: 'Recent changes',
-      recentChangesSubtitle: 'Latest recorded actions from the audit log.',
-      recentChangesEmpty: 'No audit entries have been recorded yet.',
-      servicesTitle: 'Application services',
-      servicesSubtitle: 'Read-only status from the local server health check.',
-      serviceApiLabel: 'Application server',
-      serviceDatabaseLabel: 'Database',
-      serviceRedisLabel: 'Live state cache',
-      serviceLivekitLabel: 'Media server',
-      boundaryNoteTitle: 'Separation of duties',
-      boundaryNoteBody:
-        'System administrators manage accounts, application defaults and audit records. Applying, verifying or restoring classroom network rules requires the NET role and approved kit scopes.',
-    },
-    users: {
-      title: 'Staff accounts',
-      subtitle:
-        'Create accounts, update names and emails, manage TCH and NET roles, or disable accounts that should no longer sign in.',
-      addStaffButton: 'Add staff account',
-      searchLabel: 'Search staff',
-      searchPlaceholder: 'Search by name, username or email',
+        'Reusable sets of website rules. Saving a profile never changes a network — a class or network administrator applies it separately.',
+      newProfileButton: 'New profile',
+      filterAriaLabel: 'Filter profiles by status',
       filterAll: 'All',
-      filterTch: 'TCH',
-      filterSys: 'SYS',
-      filterNet: 'NET',
-      filterDisabled: 'Disabled',
-      shownSuffix: 'shown',
-      colStaff: 'Staff member',
-      colRoles: 'Roles',
+      filterActive: 'Active',
+      filterArchived: 'Archived',
+      colProfile: 'Profile',
+      colDefaultMode: 'When a site isn’t listed',
+      colRules: 'Rules',
       colStatus: 'Status',
-      colActions: 'Action',
+      colAction: 'Action',
+      modeAllowShort: 'Allow it',
+      modeBlockShort: 'Block it',
+      statusActive: 'Active',
+      statusArchived: 'Archived',
       editButton: 'Edit',
-      youBadge: 'You',
-      emptyAll: 'No staff accounts were returned by the server.',
-      emptyFiltered: 'No staff accounts match that search or filter.',
-      clearFiltersButton: 'Clear filters',
-      roleLegendTitle: 'Staff roles on this server',
-      roleLegendNote:
-        'TCH and NET roles can be changed from Edit. The SYS role is read-only here until role-management governance is finalised.',
+      viewButton: 'View',
+      inspectApproveButton: 'Inspect & approve',
+      archiveButton: 'Archive',
+      updatedPrefix: 'Updated',
+      emptyTitle: 'No restriction profiles yet',
+      emptyBody:
+        'Create a profile to list websites to block or allow during a class. Saving a profile never changes any network until it is applied.',
+      netEmptyBody:
+        'No restriction profiles are assigned to your network scopes yet. System administrators create profiles and assign them to kits for network approval.',
+      emptyFilteredBody: 'No profiles match this status filter.',
+      showAllButton: 'Show all profiles',
+      loading: 'Loading restriction profiles…',
+      loadErrorTitle: 'Couldn’t load restriction profiles',
+      loadErrorBody:
+        'Check that the local ClassroomCast server is running, then try again.',
+      forbiddenError:
+        'You don’t have permission to manage restriction profiles.',
+      teacherScopeNote:
+        'Teachers only see active profiles approved for kits they teach on. System administrators edit rules; network administrators approve each version for a kit.',
+      netSubtitle:
+        'Review restriction profiles assigned to your portable kits and approve saved versions before teachers can use them in class.',
+      knownLimitsTitle: 'Known limits.',
+      knownLimitsBody:
+        'Rules work through the kit’s DNS filter: they block websites by name. A VPN, a custom DNS setting or a direct IP address can get around them. They are not full traffic control.',
+      archivedToastSuffix:
+        'archived. Historical versions and class records are preserved, and active networks were not changed.',
+      archiveErrorFallback:
+        'Couldn’t archive this profile right now. Try again.',
     },
-    createStaff: {
-      backToUsers: 'Back to staff accounts',
-      title: 'Add staff account',
-      subtitle:
-        'Create a local staff account and set its initial password and roles. Share the username and password with the staff member in person.',
-      identitySection: 'Account details',
-      fullNameLabel: 'Full name',
-      fullNamePlaceholder: 'e.g. Sokha Chan',
-      fullNameHint: 'Shown on classes, attendance records and the audit log.',
-      fullNameRequired: 'Enter the staff member’s full name.',
-      fullNameTooLong: 'Use a shorter full name (200 characters or fewer).',
-      usernameLabel: 'Username',
-      usernamePlaceholder: 'e.g. sokha.chan',
-      usernameHint: 'Used to sign in on this local server. Must be unique.',
-      usernameRequired: 'Enter a username for signing in.',
-      usernameTooLong: 'Use a shorter username (254 characters or fewer).',
-      emailLabel: 'Email',
+    editor: {
+      backToProfiles: 'All profiles',
+      newTitle: 'New restriction profile',
+      profileNameLabel: 'Profile name',
+      profileNamePlaceholder: 'e.g. Programming Lab',
+      descriptionLabel: 'Description',
+      descriptionPlaceholder:
+        'Short note explaining when teachers should choose this profile',
       optionalTag: '(optional)',
-      emailPlaceholder: 'e.g. sokha@school.local',
-      emailHint:
-        'Optional. ClassroomCast runs offline and does not send emails.',
-      emailInvalid: 'Enter a valid email address or leave this field blank.',
-      passwordLabel: 'Initial password',
-      passwordHint:
-        '12 to 128 characters. Share it with the staff member directly — ClassroomCast cannot email passwords.',
-      passwordRequired: 'Enter an initial password of at least 12 characters.',
-      passwordLengthError:
-        'Password must be between 12 and 128 characters long.',
-      rolesSection: 'Initial roles',
-      rolesHint:
-        'Choose at least one role. You can update TCH and NET roles later.',
-      rolesRequired: 'Select at least one role (TCH or NET).',
-      netScopeWarning:
-        'Assigning NET lets this account open the Network portal, but it still cannot apply or restore rules on a kit until network scope grants are assigned separately.',
-      sysRoleNotice:
-        'System administrator (SYS) accounts cannot be granted from this form. SYS access is provisioned separately.',
-      submitButton: 'Create account',
-      submittingButton: 'Creating account…',
-      duplicateIdentityError:
-        'That username or email is already in use. Choose a different username or email and try again.',
-      invalidRequestError:
-        'Check the account details, password length (12–128 characters) and selected roles, then try again.',
-      roleUnavailableError:
-        'One of the selected roles is not available on this server. Refresh and try again.',
-      genericError:
-        'Couldn’t create this staff account right now. Check the local server and try again.',
-      successTitle: 'Staff account created',
-      successBodyPrefix: 'Account ready for',
-      successBodySuffix:
-        'Share their username and initial password with them directly so they can sign in.',
-      addAnotherButton: 'Add another account',
-      viewAllStaffButton: 'Back to staff accounts',
-      editCreatedButton: 'Edit this account',
-    },
-    editStaff: {
-      backToUsers: 'Back to staff accounts',
-      title: 'Edit staff account',
-      subtitle:
-        'Update account details, manage TCH and NET roles, or disable access.',
-      switcherLabel: 'Switch staff account',
-      notFoundTitle: 'Staff account not found',
+      statusNew: 'New profile',
+      statusVersionPrefix: 'Version',
+      statusArchived: 'Archived',
+      unsavedChanges: 'Unsaved changes',
+      discardButton: 'Discard',
+      saveNewButton: 'Save as version 1',
+      saveNextPrefix: 'Save as version',
+      savingButton: 'Saving…',
+      archiveButton: 'Archive profile',
+      archivedBannerTitle: 'This profile is archived.',
+      archivedBannerBody:
+        'Archived profiles cannot be edited or selected for new classes. All previous versions stay available for reference.',
+      nameRequiredError: 'Enter a profile name — 1 to 200 characters.',
+      nameTooLongError: 'Profile name must be 200 characters or fewer.',
+      descriptionTooLongError: 'Description must be 1000 characters or fewer.',
+      defaultModeHeading: 'When a site isn’t listed below',
+      modeAllowTitle: 'Allow it',
+      modeAllowHint: 'Block only what’s listed. For normal lessons.',
+      modeBlockTitle: 'Block it',
+      modeBlockHint: 'Allow only what’s listed. For exams.',
+      blockedHeading: 'Blocked sites',
+      blockedSubdomainHint: '· includes their subdomains',
+      blockedInputLabel: 'Site to block',
+      blockedInputPlaceholder: 'example.com',
+      blockedEmpty: 'No blocked sites added yet.',
+      allowedHeadingAllowMode: 'Always allow (exceptions)',
+      allowedHeadingBlockMode: 'Allowed sites (everything else is blocked)',
+      allowedInputLabel: 'Site to allow',
+      allowedInputPlaceholder: 'docs.python.org',
+      allowedEmpty: 'No allowed sites added yet.',
+      addSiteButton: 'Add',
+      removeSiteAriaPrefix: 'Remove',
+      alwaysReachableHeading: 'Always reachable',
+      notesAsideAriaLabel: 'Profile notes',
+      alwaysReachableBody:
+        'ClassroomCast needs local classroom addresses to keep working. They can never be blocked.',
+      versionHistoryHeading: 'Version history',
+      versionHistoryEmpty: 'No saved versions yet.',
+      saveNeverAppliesTitle: 'Saving doesn’t apply anything.',
+      saveNeverAppliesBody:
+        'It creates a new immutable version. Active classes stay on the version they started with until a new class or IT applies the updated version.',
+      savedToastPrefix: 'Saved as version',
+      savedToastSuffix:
+        '. Nothing changed on any network. A network administrator must approve this version for an assigned kit before classes can use it.',
+      validationSummaryTitle:
+        'Fix the highlighted website rules before saving.',
+      saveErrorFallback: 'Couldn’t save this profile right now. Try again.',
+      scopeGrantForbiddenError:
+        'You need an active grant for every assigned network scope before saving this profile.',
+      scopesHeading: 'Assigned network scopes',
+      scopesHint:
+        'Add at least one network scope ID (UUID) where this profile can be approved and used.',
+      scopeInputLabel: 'Network scope ID',
+      scopeInputPlaceholder: 'f9c19484-8bd8-4506-b97e-4709776c201f',
+      addScopeButton: 'Add scope',
+      removeScopeAriaPrefix: 'Remove scope',
+      scopeInvalidUuidError:
+        'Enter a valid network scope ID (UUID format, e.g. f9c19484-8bd8-4506-b97e-4709776c201f).',
+      scopeDuplicateError: 'This network scope is already added.',
+      scopesRequiredError:
+        'Assign at least one network scope before saving this profile.',
+      netReadOnlyBannerTitle: 'Network approval view.',
+      netReadOnlyBannerBody:
+        'System administrators edit profile rules. As a network administrator, you approve a specific version for kits you manage.',
+      approveSectionHeading: 'Approve a version for your kit',
+      approveSectionBody:
+        'Approving makes that version selectable by teachers on the chosen kit. It never changes live network rules by itself.',
+      approveVersionLabel: 'Profile version',
+      approveScopeLabel: 'Network scope ID',
+      approveButton: 'Approve version',
+      approvingButton: 'Approving…',
+      approvedToastPrefix: 'Approved version',
+      approvedToastSuffix:
+        'for this network scope. Teachers on that kit can now select this profile.',
+      approveNotFoundError:
+        'Could not approve that version for this scope. Check that the profile is active, assigned to this scope, and that you hold an active grant for it.',
+      approveErrorFallback:
+        'Couldn’t approve this version right now. Try again.',
+      notFoundTitle: 'Profile not found',
       notFoundBody:
-        'This account could not be found in the staff directory. Go back to Staff accounts to choose another.',
-      detailsSectionTitle: 'Account details',
-      detailsSectionSubtitle:
-        'Full name and optional email can be changed here. Usernames stay fixed so audit history remains clear.',
-      usernameReadonlyLabel: 'Username',
-      fullNameLabel: 'Full name',
-      emailLabel: 'Email',
-      emailHint: 'Leave blank to remove the saved email address.',
-      saveDetailsButton: 'Save details',
-      savingDetailsButton: 'Saving…',
-      detailsSavedNotice: 'Account details saved.',
-      detailsUnchangedNote: 'No changes to save yet.',
-      rolesSectionTitle: 'Assigned roles',
-      rolesSectionSubtitle:
-        'Choose which TCH and NET portals this account can use. Changes take effect immediately.',
-      sysRoleLockedLabel: 'System administrator (SYS)',
-      sysRoleLockedActiveNote:
-        'This account holds SYS. SYS cannot be removed from this page.',
-      sysRoleLockedInactiveNote:
-        'SYS cannot be assigned from this page — it is provisioned separately.',
-      netScopeNote:
-        'Network administrator (NET) accounts only control kits where they hold an approved network scope grant.',
-      saveRolesButton: 'Save roles',
-      savingRolesButton: 'Saving roles…',
-      rolesSavedNotice: 'Assigned roles updated.',
-      rolesDisabledAccountNote:
-        'This account is disabled. It cannot sign in even while roles remain listed for record keeping.',
-      dangerSectionTitle: 'Disable account',
-      dangerSectionActiveBody:
-        'Disabling an account signs the person out everywhere right away and blocks future sign-ins. Any class they already opened continues until ended.',
-      dangerSectionSelfBody:
-        'You can’t disable the account you are currently signed in with. Ask another system administrator if this account needs to be disabled.',
-      dangerSectionAlreadyDisabledBody:
-        'This account is already disabled and cannot sign in. Re-enabling accounts is not available from this screen yet.',
-      disableButton: 'Disable account…',
-      disabledNotice: 'Account disabled. Active sessions have been signed out.',
-      disableDialogTitlePrefix: 'Disable ',
-      disableDialogTitleSuffix: '?',
-      disableDialogConsequences: [
-        'All active sign-ins for this account end immediately.',
-        'They cannot sign in again while the account is disabled.',
-        'Any running class stays open until it is ended separately.',
-      ],
-      disableDialogNote:
-        'Re-enabling a disabled account is not available on this screen yet.',
-      disableDialogCancel: 'Keep account active',
-      disableDialogConfirm: 'Disable account',
-      disableDialogSubmitting: 'Disabling…',
-      cannotDisableSelfError:
-        'You can’t disable your own account while signed in.',
-      duplicateEmailError:
-        'That email address is already used by another staff account. Enter a different email or clear it.',
-      roleDeniedError:
-        'You don’t have permission to change that role assignment.',
-      genericError:
-        'Couldn’t save that change right now. Check the local server and try again.',
+        'This restriction profile could not be found. It may not exist on this server.',
+      alreadyArchivedError:
+        'This profile was already archived and can no longer be edited.',
+      ruleErrors: {
+        blank: 'Enter a website name first, like example.com.',
+        invalidSyntax:
+          'Enter a plain website name like example.com — no https://, spaces, paths, wildcards, or IP addresses.',
+        invalidDots:
+          'Check the dots in this website name — remove leading, trailing, or double dots.',
+        invalidTld:
+          'Include a valid ending like .com, .org, or .edu (for example, example.com).',
+        tooLong: 'Website name must be 253 characters or fewer.',
+        protectedLocal:
+          'Must stay reachable for ClassroomCast and the local classroom network — it cannot be blocked.',
+        protectedLocalAllow:
+          'Already stays reachable on the local classroom network and does not need an exception rule.',
+        duplicateSameList: 'Already in this list.',
+        conflictExact:
+          'This site is in the other list — remove it there first.',
+        conflictBlockedSubdomainOfAllowed:
+          'Conflicts with a broader allowed site — remove the allowed parent site or do not block its subdomain.',
+        conflictAllowedParentOfBlocked:
+          'Conflicts with a blocked subdomain — remove the blocked subdomain first.',
+      },
     },
-    settings: {
-      title: 'Application settings',
-      subtitle:
-        'Defaults used when teachers create a new class. Existing open or ended classes keep the settings they started with.',
-      defaultsSectionTitle: 'Defaults for new classes',
-      defaultsSectionSubtitle:
-        'Teachers can still change seats and joining mode on each class they create.',
-      capacityLabel: 'Default seats per class',
-      capacityHint:
-        'Whole number from 1 to 150. ClassroomCast is planned for 50–150 students once load tests run.',
-      capacityError: 'Enter a whole number from 1 to 150.',
-      admissionLabel: 'Default joining mode',
-      admissionManualTitle: 'Code + teacher approval',
-      admissionManualHint:
-        'Students enter the class code, then wait until the teacher lets them in. Recommended.',
-      admissionAutoTitle: 'Code only — automatic',
-      admissionAutoHint:
-        'A valid class code lets students straight in while the class is open and seats are free.',
-      studentRefLabel: 'Ask for a student reference on the join form',
-      studentRefHint:
-        'When turned on, students see an optional student ID or reference field when joining to help match expected rosters.',
-      saveButton: 'Save settings',
-      savingButton: 'Saving settings…',
-      discardButton: 'Discard changes',
-      savedNotice: 'Application settings saved.',
-      unsavedNotice: 'You have unsaved changes.',
-      lastUpdatedPrefix: 'Last saved',
-      lastUpdatedByPrefix: 'by',
-      neverUpdatedNote:
-        'No changes saved yet — showing initial server defaults.',
-      fixedRulesTitle: 'Fixed system rules',
-      fixedRulesSubtitle:
-        'Configured on the server and shown here for clarity.',
-      fixedRules: [
-        {
-          label: 'Attendance on-time window',
-          value: '15 minutes',
-          note: 'First valid join request up to 15:00 after class start counts as Present.',
-        },
-        {
-          label: 'Classes per portable kit',
-          value: '1 active class',
-          note: 'Only one created, open or ending class can hold a portable kit at a time.',
-        },
-        {
-          label: 'Language & time zone',
-          value: 'English · 24-hour clock',
-          note: 'English is active now; Khmer translations will be added later.',
-        },
-      ],
-      recordsNoticeTitle: 'Records & privacy',
-      recordsNoticeBody:
-        'ClassroomCast never records shared screens, student devices or browsing history. Audit log retention duration is still an open project decision (D13) and is managed on the server.',
-      saveError:
-        'Couldn’t save application settings right now. Check the local server and try again.',
+    archiveDialog: {
+      titlePrefix: 'Archive ',
+      titleSuffix: '?',
+      body: 'New classes won’t be able to select this profile. Existing versions, past classes, and audit records are kept, and active networks are not changed.',
+      keepActiveButton: 'Keep active',
+      confirmArchiveButton: 'Archive profile',
+      archivingButton: 'Archiving…',
     },
-    audit: {
-      title: 'Audit log',
+    selector: {
+      viewAllLink: 'See all restriction profiles',
+      modeAllowBadge: 'Allows unlisted sites',
+      modeBlockBadge: 'Blocks unlisted sites',
+      blockedCountSuffix: 'blocked',
+      allowedCountSuffix: 'allowed',
+      saveBeforeApplyNote:
+        'Choosing a profile here never changes the network immediately — restrictions only take effect once applied and verified.',
+    },
+    teacherPage: {
+      eyebrowFallback: 'Classroom network',
+      title: 'Website restrictions',
       subtitle:
-        'Read-only record of staff actions, class events, profile changes and network operations on this server. Times include seconds.',
-      exportButton: 'Export CSV',
-      searchLabel: 'Filter loaded entries',
-      searchPlaceholder: 'Search by person, action, class, kit or reference',
-      areaAll: 'All',
-      areaAccounts: 'Accounts & settings',
-      areaClasses: 'Classes & attendance',
-      areaProfiles: 'Restriction profiles',
-      areaNetwork: 'Network enforcement',
-      loadedCountSuffix: 'loaded',
-      shownCountSuffix: 'shown',
-      colTime: 'Time',
-      colWho: 'Who',
-      colWhat: 'What',
-      colWhere: 'Where',
-      colResult: 'Result',
-      actorSystem: 'System',
-      actorService: 'Local service',
-      whereSystem: 'System',
-      correctionPrefix: 'Attendance correction:',
-      loadMoreButton: 'Load older entries',
-      loadingMoreButton: 'Loading older entries…',
-      endOfLogNote: 'You’ve reached the oldest recorded entry.',
-      emptyAll: 'No audit entries have been recorded yet.',
-      emptyFiltered: 'No loaded entries match your search or area filter.',
-      clearFiltersButton: 'Clear filters',
-      immutabilityTitle: 'Read-only record',
-      immutabilityBody:
-        'Audit entries cannot be edited or deleted from the web interface. Retention period is pending project approval (D13). CSV export runs locally in your browser without internet.',
+        'See what is blocked in your class and whether restrictions or network restore have been checked. System administrators edit rules; teachers choose a profile for each class.',
+      classPickerLabel: 'Class to inspect',
+      noClassesTitle: 'No classes yet',
+      noClassesBody:
+        'Create a class first to see its website restriction status and restore progress here.',
+      createClassButton: 'Create a class',
+      profilesSectionTitle: 'Profiles available for your classes',
+      profilesReadOnlyNote:
+        'Read-only — select a profile when you create or edit a class.',
+      profilesEmpty:
+        'No active restriction profiles are set up on this server yet.',
+      inUseChip: 'Selected for this class',
+      modeAllowSentence: 'Everything is allowed except what’s listed below.',
+      modeBlockSentence: 'Everything is blocked except the sites below.',
+      blockedLabel: 'Blocked sites:',
+      allowedLabel: 'Always allowed:',
+      noSpecificDomains: 'No individual websites listed in this version.',
+      changeRequestTitle: 'Need a site allowed or blocked?',
+      changeRequestBody:
+        'Ask your system administrator to update the restriction profile. Updated rules create a new version for future classes without changing a running class.',
+      limitsTitle: 'Limits.',
+      limitsBody:
+        'Rules block websites by name through the kit’s DNS filter. A VPN, a custom DNS setting or a direct IP address can get around them — they help keep a lesson focused; they are not full traffic control.',
+    },
+    statusPanel: {
+      headingPrefix: 'Now ·',
+      refreshButton: 'Refresh status',
+      refreshingButton: 'Refreshing…',
+      applyButton: 'Apply restrictions',
+      applyingButton: 'Applying…',
+      retryCheckButton: 'Retry check',
+      retryingCheckButton: 'Checking…',
+      restoreButton: 'Restore network',
+      retryRestoreButton: 'Retry restore',
+      restoringButton: 'Restoring…',
+      safeRetryHint: 'Retrying is safe and never applies rules twice.',
+      operatorActionNote:
+        'Only a system or network administrator with access to this kit can apply or reconcile network rules directly.',
+      loadingStatus: 'Checking network restriction status…',
+      statusUnavailable:
+        'Couldn’t reach the network status endpoint right now. Check the local server and try again — ClassroomCast never assumes restrictions or restore succeeded without checking.',
+      scopeForbidden:
+        'You don’t have access to inspect network restrictions on this kit.',
+      classAndSharingSeparateNote:
+        'Your class and screen sharing continue separately from network checks.',
+      desiredSummaryPrefix: 'Selected profile:',
+      desiredNotAppliedNote:
+        'A restriction profile is selected for this class, but it has not been applied and verified on the network filter yet.',
+      noProfileNote:
+        'No website restrictions are active on this kit right now.',
+      applyingNote:
+        'Applying website restrictions to the classroom network filter and checking that they work…',
+      verifiedNotePrefix: 'Active and checked on',
+      degradedTitle: 'Restriction check failed — treat network as unrestricted',
+      degradedBody:
+        'One or more checks did not pass after applying restrictions. Your class and screen sharing still work, but blocked websites may open until the check passes again.',
+      failedTitle: 'Could not verify website restrictions',
+      failedBody:
+        'ClassroomCast could not confirm the requested website rules on the network filter. Your class and screen sharing are unaffected, but restrictions are not verified.',
+      restoringNote:
+        'Putting the classroom network back to how it was before class and verifying the saved rules…',
+      restoredNote:
+        'Previous network rules are restored and verified on this kit.',
+      unresolvedApplyTitle: 'Restriction check unresolved',
+      unresolvedApplyBody:
+        'ClassroomCast could not confirm whether website restrictions are active on this kit. Your class and screen sharing are unaffected, but treat the network as unverified until resolved or IT checks the kit.',
+      unresolvedRestoreTitle: 'Network restore has not been confirmed yet',
+      unresolvedRestoreBody:
+        'Your class can stay closed, and ClassroomCast keeps retrying restore automatically. Until restore is verified, this kit should not start a new class with restrictions.',
+      filterHealthLabel: 'Network filter',
+      filterHealthUp: 'Reachable',
+      filterHealthDegraded: 'Needs attention',
+      filterHealthDown: 'Unreachable',
+      filterHealthWarning:
+        'The classroom network filter did not answer the health check. Restrictions cannot be verified or restored until the filter is reachable again.',
+      checkReadBackLabel: 'Rules read back',
+      checkReadBackMatch: 'Match',
+      checkReadBackMismatch: 'Mismatch',
+      checkBlockedLabel: 'Blocked site check',
+      checkAllowedLabel: 'Allowed site check',
+      checkRestoreBaselineLabel: 'Saved network rules',
+      checkRestoreBaselineMatched: 'Matched',
+      checkRestoreBaselineUnconfirmed: 'Not confirmed',
+      checkNotRun: 'Not checked',
+      probeBlocked: 'Blocked',
+      probeAllowed: 'Allowed',
+      probeOpenedUnexpectedly: 'Opened',
+      probeBlockedUnexpectedly: 'Blocked',
+      probeError: 'Check error',
+      checkedAtPrefix: 'Last checked',
+      actionFailedFallback:
+        'That network action did not complete. Check the local server and network filter, then try again.',
+      operationRefPrefix: 'Ref',
+      liveCardLink: 'View restriction status',
+      liveCardDegradedWarning:
+        'Restrictions check failed — open restriction status to retry. Your class and screen sharing continue.',
+      liveCardUnresolvedWarning:
+        'Network state is unresolved — open restriction status to retry or contact IT.',
+      closureNotNeededNote:
+        'No temporary website restrictions were applied for this class, so no network restore was needed.',
+      closureUnknownNote:
+        'Could not verify whether temporary network rules were restored on this kit. Use Retry restore or open Website restrictions — never assume restore was not needed.',
+      closureRestoringNote:
+        'Restoring the previous network rules saved before class and verifying them…',
+      closureRestoredVerifiedNote:
+        'Prior network rules were restored and verified against the saved pre-class baseline.',
+      closureRestoreFailedNote:
+        'Network restore has not been confirmed yet. ClassroomCast keeps retrying and IT can inspect this kit. Your class remains closed.',
+      openRestrictionsButton: 'Open website restrictions',
+    },
+    netApply: {
+      title: 'Apply and verify',
+      subtitle:
+        'Apply an approved restriction profile to a classroom network scope, verify it against the DNS filter, or restore the saved baseline rules.',
+      stepsAriaLabel: 'Apply and verify steps',
+      step1: '1 · Choose',
+      step2: '2 · Apply and verify',
+      step3: '3 · Result',
+      scopeSectionTitle: 'Inspect a network scope',
+      scopeSectionHint:
+        'Enter the network scope ID to load filter health, the pending or running class on that scope, and its approved profiles.',
+      loadScopeButton: 'Load scope status',
+      loadingScopeButton: 'Loading…',
+      scopeNotFoundError:
+        'That network scope ID was not found on this server. Check the UUID and try again.',
+      applyFormTitle: 'Choose class, profile, and expiry',
+      applyFormHint:
+        'Enter the class ID waiting on this scope and choose an approved profile. Current filter rules are saved first so they can be restored.',
+      detectedDesiredPrefix: 'Detected class on this scope using',
+      classroomIdLabel: 'Class session ID',
+      classroomIdPlaceholder: 'Paste the class UUID from the class URL',
+      classroomIdHint:
+        'Filled automatically when a class with a restriction profile is already waiting on this scope.',
+      invalidClassroomIdError:
+        'Enter a valid class session ID (UUID) before applying restrictions.',
+      profileLabel: 'Restriction profile',
+      profileHint:
+        'Approve the profile version for this scope first under Restriction profiles before applying.',
+      noProfilesOption: 'No active profiles assigned to this scope',
+      profileRequiredError: 'Choose an active restriction profile first.',
+      durationLabel: 'Automatic restore',
+      duration90: 'After 90 minutes — put back automatically',
+      duration120: 'After 120 minutes — put back automatically',
+      durationToday17: 'At 17:00 today — put back automatically',
+      applyButton: 'Save current rules and apply',
+      runCheckButton: 'Run check',
+      retryApplyButton: 'Retry apply',
+      appliedVerifiedNotice:
+        'Restrictions were applied and verified on this scope. The teacher can now start the class.',
+      applyNotVerifiedWarning:
+        'The apply operation finished without full verification. Check the verification results above or restore the baseline rules.',
+      reconcileDoneNotice: 'Verification check completed.',
+      restoredVerifiedNotice:
+        'Baseline network rules were restored and verified on this scope.',
+      restoreNotConfirmedWarning:
+        'Baseline restore was not confirmed yet. Retry restore safely or open Diagnostics and recovery.',
+    },
+    netDashboard: {
+      eyebrow: 'Network administration · NET',
+      title: 'Network dashboard',
+      subtitle:
+        'Live status read back from the classroom network filter and verified checks for the kits you manage.',
+      runChecksButton: 'Run checks now',
+      checkingButton: 'Checking kits…',
+      applyProfileButton: 'Apply a profile',
+      filterCardLabel: 'Network filter health',
+      filterProtectionOn: 'DNS protection on',
+      filterProtectionOff: 'DNS protection off',
+      recoveryChip: 'Recovery required',
+      recoveryPrefix: 'Attention needed on',
+      recoverySuffix:
+        '— verify or restore the saved baseline rules before starting a restricted class on this kit.',
+      openApplyButton: 'Open apply & recovery',
+      kitsSectionTitle: 'Monitored network scopes',
+      kitsSectionHint:
+        'Scopes appear automatically after you inspect them or once activity is recorded. You can also load a scope ID below.',
+      addScopeLabel: 'Inspect a network scope ID',
+      addScopePlaceholder: 'Paste a network scope UUID',
+      addScopeButton: 'Check scope',
+      invalidScopeError: 'Enter a valid network scope UUID to check.',
+      scopeNotFoundError:
+        'That network scope ID was not found or is outside your assigned scopes.',
+      colKit: 'Kit',
+      colRunning: 'Running now',
+      colChecked: 'Last checked',
+      colStatus: 'Status',
+      colAction: 'Action',
+      runningBaseline: 'Baseline (no ClassroomCast rules)',
+      runningUnknownPrefix: 'Unknown —',
+      runningUnknownSuffix: 'may still be active',
+      notCheckedYet: 'Not checked',
+      manageButton: 'Manage',
+      emptyScopes:
+        'No network scopes loaded yet. Enter a scope UUID above or open Apply and verify to inspect a kit.',
+      verifiedCardTitle: 'What “verified” means',
+      verifiedSteps: [
+        'The network filter reports back the exact rules that were sent.',
+        'DNS checks confirm a blocked domain is blocked and an approved exception stays reachable.',
+        'ClassroomCast local joining and media paths stay reachable.',
+      ],
+      verifiedFootnote:
+        'Anything less is shown as check failed or unresolved — never assumed to have worked.',
+      recentOpsTitle: 'Recent operations',
+      recentOpsEmpty: 'No recent network operations recorded for your scopes.',
+      recentOpsFootnote:
+        'Only actions and verification results are logged — never which websites students visit.',
     },
   },
 } as const;

@@ -1,6 +1,22 @@
-import { ArrowLeft, ClipboardCheck, Pencil, Presentation } from 'lucide-react';
+import type { ScopePolicyStatusResponse } from '@classroomcast/shared';
+import {
+  ArrowLeft,
+  Pencil,
+  Presentation,
+  RotateCcw,
+  Shield,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useAuth } from '@/features/auth/auth-context';
+import {
+  formatTime24,
+  getPolicyUiStatusDisplay,
+} from '@/features/restrictions/policy-status-helpers';
+import {
+  getScopePolicyStatusApi,
+  restoreScopePolicyApi,
+} from '@/features/restrictions/restrictions-api';
 import { en } from '@/shared/i18n/en';
 import { Button, Card, CardContent, StatusChip } from '@/shared/ui';
 import { useClassrooms } from '../classroom-context';
@@ -21,6 +37,10 @@ import {
 export function ClassroomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canOperateScope = Boolean(
+    user?.roles.some((role) => role === 'SYS' || role === 'NET'),
+  );
   const {
     profiles,
     getClassroomById,
@@ -37,6 +57,12 @@ export function ClassroomDetailPage() {
   const [endOpen, setEndOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [retryingEnd, setRetryingEnd] = useState(false);
+  const [retryingRestore, setRetryingRestore] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [scopePolicyEntry, setScopePolicyEntry] = useState<{
+    scopeId: string;
+    data: ScopePolicyStatusResponse;
+  } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lookupDoneId, setLookupDoneId] = useState<string | null>(null);
 
@@ -53,6 +79,31 @@ export function ClassroomDetailPage() {
       active = false;
     };
   }, [id, classroom, loadClassroomById]);
+
+  const scopeId = classroom?.scopeId;
+  const classroomState = classroom?.classroomState;
+  useEffect(() => {
+    if (!scopeId) return;
+    let active = true;
+    void getScopePolicyStatusApi(scopeId).then((res) => {
+      if (!active) return;
+      if (res.status === 'ok') {
+        setScopePolicyEntry({ scopeId, data: res.data });
+      } else {
+        setScopePolicyEntry((prev) =>
+          prev?.scopeId === scopeId ? null : prev,
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [scopeId, classroomState]);
+
+  const scopePolicyStatus =
+    scopeId && scopePolicyEntry?.scopeId === scopeId
+      ? scopePolicyEntry.data
+      : null;
 
   if (fetchingDirect) {
     return (
@@ -93,7 +144,9 @@ export function ClassroomDetailPage() {
     classroom.mediaClosureUnresolved,
   );
   const sharingStatus = getSharingStatusDisplay(classroom.sharingState);
-  const networkStatus = getNetworkStatusDisplay(classroom.networkState);
+  const networkStatus = scopePolicyStatus
+    ? getPolicyUiStatusDisplay(scopePolicyStatus.uiStatus)
+    : getNetworkStatusDisplay(classroom.networkState);
 
   const admittedCount = classroom.participants.filter(
     (p) => p.admissionState === 'ADMITTED',
@@ -186,6 +239,54 @@ export function ClassroomDetailPage() {
       setActionError(result.message ?? en.classroom.detail.notFoundActionError);
     } else {
       setActionError(result.message ?? en.classroom.actionErrorNote);
+    }
+  }
+
+  async function handleRetryRestore() {
+    if (!classroom) return;
+    setRestoreError(null);
+    setRetryingRestore(true);
+
+    if (canOperateScope) {
+      const result = await restoreScopePolicyApi(classroom.scopeId, {
+        leaseId: scopePolicyStatus?.lease?.id,
+      });
+      setRetryingRestore(false);
+      if (result.status === 'ok') {
+        setScopePolicyEntry((prev) => ({
+          scopeId: result.data.scopeId,
+          data: {
+            scopeId: result.data.scopeId,
+            scopeName: prev?.data.scopeName ?? classroom.scopeName,
+            adapterType: prev?.data.adapterType ?? 'ADGUARD_HOME',
+            networkSelector: prev?.data.networkSelector ?? '',
+            uiStatus: result.data.uiStatus,
+            statusFlags: result.data.statusFlags,
+            desired: result.data.desired,
+            lease: result.data.lease,
+            latestOperation: result.data.operation,
+            verification: result.data.verification,
+          },
+        }));
+        return;
+      }
+      setRestoreError(
+        result.message ?? en.restrictions.statusPanel.actionFailedFallback,
+      );
+      return;
+    }
+
+    // Teacher-authorized restoration retry on ENDING/ENDED classroom (PR #81, T16.97).
+    const endResult = await endClassroom(classroom.id);
+    const refreshed = await getScopePolicyStatusApi(classroom.scopeId);
+    setRetryingRestore(false);
+    if (refreshed.status === 'ok') {
+      setScopePolicyEntry({ scopeId: classroom.scopeId, data: refreshed.data });
+    }
+    if (endResult.status !== 'ok') {
+      setRestoreError(
+        endResult.message ?? en.restrictions.statusPanel.actionFailedFallback,
+      );
     }
   }
 
@@ -365,7 +466,18 @@ export function ClassroomDetailPage() {
               </CardContent>
             </Card>
 
-            <Card aria-live="polite">
+            <Card
+              aria-live="polite"
+              variant={
+                scopePolicyStatus?.uiStatus === 'UNRESOLVED' ||
+                classroom.networkState === 'RESTORE_FAILED'
+                  ? 'alert'
+                  : scopePolicyStatus?.uiStatus === 'DEGRADED' ||
+                      scopePolicyStatus?.uiStatus === 'FAILED'
+                    ? 'warning'
+                    : 'default'
+              }
+            >
               <CardContent className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[17px] leading-6 font-semibold text-ink">
@@ -376,13 +488,144 @@ export function ClassroomDetailPage() {
                     tone={networkStatus.tone}
                   />
                 </div>
-                <div className="rounded-[10px] bg-paper p-3.5 text-sm text-ink-2">
-                  {classroom.networkState === 'RESTORED'
-                    ? en.classroom.detail.closureNetworkRestored
-                    : classroom.networkState === 'RESTORE_FAILED'
-                      ? en.classroom.detail.closureNetworkFailed
-                      : en.classroom.detail.closureNetworkNone}
-                </div>
+                {(() => {
+                  const liveStatus = scopePolicyStatus?.uiStatus ?? null;
+                  const isRestored =
+                    liveStatus === 'RESTORED' ||
+                    (!liveStatus && classroom.networkState === 'RESTORED');
+                  const isRestoring =
+                    liveStatus === 'RESTORING' ||
+                    (!liveStatus && classroom.networkState === 'RESTORING');
+                  const isFailedOrUnresolved =
+                    liveStatus === 'UNRESOLVED' ||
+                    liveStatus === 'FAILED' ||
+                    liveStatus === 'DEGRADED' ||
+                    (!liveStatus &&
+                      (classroom.networkState === 'RESTORE_FAILED' ||
+                        classroom.networkState === 'CHECK_FAILED'));
+                  const isVerifiedStillActive =
+                    liveStatus === 'VERIFIED' ||
+                    (!liveStatus && classroom.networkState === 'VERIFIED');
+                  const isExplicitlyNone =
+                    liveStatus === 'NOT_APPLIED' ||
+                    (!liveStatus &&
+                      classroom.networkState === 'NO_RESTRICTIONS' &&
+                      !classroom.policyProfileId);
+
+                  return (
+                    <>
+                      <div className="rounded-[10px] bg-paper p-3.5 text-sm text-ink-2">
+                        {isRestored
+                          ? en.classroom.detail.closureNetworkRestored
+                          : isRestoring
+                            ? en.restrictions.statusPanel.closureRestoringNote
+                            : isFailedOrUnresolved
+                              ? en.restrictions.statusPanel
+                                  .closureRestoreFailedNote
+                              : isVerifiedStillActive
+                                ? en.restrictions.statusPanel.closureUnknownNote
+                                : isExplicitlyNone
+                                  ? en.classroom.detail.closureNetworkNone
+                                  : classroom.policyProfileId
+                                    ? en.restrictions.statusPanel
+                                        .closureUnknownNote
+                                    : en.classroom.detail.closureNetworkNone}
+                      </div>
+
+                      {scopePolicyStatus &&
+                        (isRestored || isFailedOrUnresolved || isRestoring) && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div className="rounded-lg bg-paper px-3 py-2 text-xs">
+                              <p className="font-semibold text-ink">
+                                {scopePolicyStatus.verification.readBack
+                                  ? scopePolicyStatus.verification.readBack
+                                      .passed
+                                    ? en.restrictions.statusPanel
+                                        .checkReadBackMatch
+                                    : en.restrictions.statusPanel
+                                        .checkReadBackMismatch
+                                  : en.restrictions.statusPanel.checkNotRun}
+                              </p>
+                              <p className="text-ink-3">
+                                {en.restrictions.statusPanel.checkReadBackLabel}
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-paper px-3 py-2 text-xs">
+                              <p className="font-semibold text-ink">
+                                {scopePolicyStatus.verification
+                                  .restoreBaselineMatched === true
+                                  ? en.restrictions.statusPanel
+                                      .checkRestoreBaselineMatched
+                                  : scopePolicyStatus.verification
+                                        .restoreBaselineMatched === false
+                                    ? en.restrictions.statusPanel
+                                        .checkRestoreBaselineUnconfirmed
+                                    : en.restrictions.statusPanel.checkNotRun}
+                              </p>
+                              <p className="text-ink-3">
+                                {
+                                  en.restrictions.statusPanel
+                                    .checkRestoreBaselineLabel
+                                }
+                                {scopePolicyStatus.verification.checkedAt
+                                  ? ` · ${formatTime24(scopePolicyStatus.verification.checkedAt)}`
+                                  : ''}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                      {restoreError && (
+                        <p
+                          className="text-xs font-semibold text-danger"
+                          role="alert"
+                        >
+                          {restoreError}
+                        </p>
+                      )}
+
+                      {(isFailedOrUnresolved || isVerifiedStillActive) && (
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          <Button
+                            loading={retryingRestore}
+                            onClick={() => void handleRetryRestore()}
+                            size="sm"
+                            variant={
+                              isFailedOrUnresolved ? 'danger' : 'secondary'
+                            }
+                          >
+                            <RotateCcw
+                              aria-hidden="true"
+                              className="size-3.5"
+                              strokeWidth={2}
+                            />
+                            {retryingRestore
+                              ? en.restrictions.statusPanel.restoringButton
+                              : en.restrictions.statusPanel.retryRestoreButton}
+                          </Button>
+                          <Button asChild size="sm" variant="secondary">
+                            <Link
+                              to={`/teacher/restrictions?classId=${classroom.id}`}
+                            >
+                              <Shield
+                                aria-hidden="true"
+                                className="size-3.5"
+                                strokeWidth={2}
+                              />
+                              {
+                                en.restrictions.statusPanel
+                                  .openRestrictionsButton
+                              }
+                            </Link>
+                          </Button>
+                          <span className="text-xs text-ink-3">
+                            {en.restrictions.statusPanel.safeRetryHint}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
           </div>
