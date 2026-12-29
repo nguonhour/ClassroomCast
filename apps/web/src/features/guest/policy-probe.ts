@@ -40,7 +40,9 @@ export async function runPolicyProbe(
       mode: 'no-cors',
       credentials: 'omit',
       cache: 'no-store',
-      redirect: 'manual',
+      // A cross-origin `no-cors` fetch must follow redirects. Any other mode is
+      // a network error before the DNS lookup, so AdGuard never sees the probe.
+      redirect: 'follow',
       referrerPolicy: 'no-referrer',
       signal: controller.signal,
     });

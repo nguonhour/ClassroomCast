@@ -43,8 +43,20 @@ describe('affected-client policy probe (T16.82)', () => {
       mode: 'no-cors',
       credentials: 'omit',
       cache: 'no-store',
-      redirect: 'manual',
+      redirect: 'follow',
     });
+  });
+
+  // Regression: browsers reject a cross-origin `no-cors` fetch whose redirect
+  // mode is not `follow` before any DNS lookup, so the probe never reached
+  // AdGuard and every device was reported as not using the classroom DNS.
+  it('uses a fetch mode browsers send to the network', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await runPolicyProbe(PROBE_URL, 5000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0][1] ?? {};
+    expect(init.mode).toBe('no-cors');
+    expect(init.redirect ?? 'follow').toBe('follow');
   });
 
   it('reports a network failure as unreachable', async () => {
