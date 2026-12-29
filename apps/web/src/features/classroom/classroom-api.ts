@@ -1,5 +1,6 @@
 import type {
   ApiErrorResponse,
+  ClassroomListResponse,
   ClassroomRecord,
   CreateClassroomRequest,
   EnforcementScopeOption,
@@ -42,22 +43,29 @@ export type ListClassroomsResult =
   | { status: 'not_implemented' }
   | { status: 'error' };
 
-/** Calls GET /api/sessions. */
+/** Calls GET /api/sessions until it has every page (T21.03). */
 export async function listClassroomsApi(): Promise<ListClassroomsResult> {
   try {
-    const response = await staffApiFetch('/sessions');
-    if (response.ok) {
-      const data = (await response.json()) as
-        | ClassroomRecord[]
-        | { sessions?: ClassroomRecord[]; items?: ClassroomRecord[] };
-      const classrooms = Array.isArray(data)
-        ? data
-        : (data.sessions ?? data.items ?? []);
-      return { status: 'ok', classrooms };
-    }
-    if (response.status === 401) return { status: 'unauthorized' };
-    if (response.status === 404) return { status: 'not_implemented' };
-    return { status: 'error' };
+    const classrooms = new Map<string, ClassroomRecord>();
+    let cursor: string | null = null;
+    do {
+      const response: Response = await staffApiFetch(
+        cursor ? `/sessions?cursor=${encodeURIComponent(cursor)}` : '/sessions',
+      );
+      if (response.status === 401) return { status: 'unauthorized' };
+      if (response.status === 404) return { status: 'not_implemented' };
+      if (!response.ok) return { status: 'error' };
+      const page = (await response.json()) as
+        ClassroomListResponse | ClassroomRecord[];
+      // An API from before T21.03 returns every class in one array.
+      const paged = Array.isArray(page)
+        ? { sessions: page, nextCursor: null }
+        : page;
+      for (const classroom of paged.sessions)
+        classrooms.set(classroom.id, classroom);
+      cursor = paged.nextCursor;
+    } while (cursor);
+    return { status: 'ok', classrooms: [...classrooms.values()] };
   } catch {
     return { status: 'error' };
   }

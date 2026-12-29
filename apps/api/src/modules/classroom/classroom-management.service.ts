@@ -14,13 +14,25 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
+  ClassroomState,
   ClassroomSummaryResponse,
   CreateClassroomRequest,
   UpdateClassroomRequest,
 } from '@classroomcast/shared';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/database/prisma.service';
+import {
+  containsText,
+  pageArgs,
+  toPage,
+  type SearchQuery,
+} from '../../common/pagination/page';
 import { ClassroomCodeService } from './classroom-code.service';
+
+export type ClassroomQuery = SearchQuery & {
+  state?: ClassroomState;
+  scopeId?: string;
+};
 
 const relations = {
   scope: { select: { name: true } },
@@ -157,13 +169,25 @@ export class ClassroomManagementService {
     }
   }
 
-  async list(teacherId: string) {
-    const rows = await this.db.classroomSession.findMany({
-      where: { teacherId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      include: relations,
-    });
-    return rows.map((row) => record(row));
+  /** One page of the teacher's own classes (T21.01, T21.03). */
+  async list(teacherId: string, query: ClassroomQuery) {
+    const where = {
+      teacherId,
+      title: containsText(query.q),
+      classroomState: query.state,
+      scopeId: query.scopeId,
+    } satisfies Prisma.ClassroomSessionWhereInput;
+    const [found, total] = await Promise.all([
+      this.db.classroomSession.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        include: relations,
+        ...pageArgs(query),
+      }),
+      this.db.classroomSession.count({ where }),
+    ]);
+    const { rows, nextCursor } = toPage(found, query);
+    return { sessions: rows.map((row) => record(row)), total, nextCursor };
   }
 
   async detail(teacherId: string, id: string) {

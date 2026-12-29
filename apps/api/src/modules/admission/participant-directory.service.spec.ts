@@ -22,7 +22,11 @@ const ROW = {
 describe('ParticipantDirectoryService', () => {
   let prisma: {
     classroomSession: { findUnique: jest.Mock };
-    participant: { findMany: jest.Mock; findFirst: jest.Mock };
+    participant: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      count: jest.Mock;
+    };
     classOperation: { findMany: jest.Mock };
   };
   let service: ParticipantDirectoryService;
@@ -35,6 +39,7 @@ describe('ParticipantDirectoryService', () => {
       participant: {
         findMany: jest.fn().mockResolvedValue([ROW]),
         findFirst: jest.fn().mockResolvedValue(ROW),
+        count: jest.fn().mockResolvedValue(1),
       },
       classOperation: { findMany: jest.fn().mockResolvedValue([]) },
     };
@@ -47,7 +52,11 @@ describe('ParticipantDirectoryService', () => {
     prisma.classroomSession.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.list({ teacherId: TEACHER_ID, classroomSessionId: CLASSROOM_ID }),
+      service.list({
+        teacherId: TEACHER_ID,
+        classroomSessionId: CLASSROOM_ID,
+        query: { limit: 50 },
+      }),
     ).resolves.toEqual({ status: 'not_found' });
   });
 
@@ -56,6 +65,7 @@ describe('ParticipantDirectoryService', () => {
       service.list({
         teacherId: OTHER_TEACHER_ID,
         classroomSessionId: CLASSROOM_ID,
+        query: { limit: 50 },
       }),
     ).resolves.toEqual({ status: 'not_owner' });
     expect(prisma.participant.findMany).not.toHaveBeenCalled();
@@ -65,6 +75,7 @@ describe('ParticipantDirectoryService', () => {
     const result = await service.list({
       teacherId: TEACHER_ID,
       classroomSessionId: CLASSROOM_ID,
+      query: { limit: 50 },
     });
 
     const [[query]] = prisma.participant.findMany.mock.calls as [
@@ -77,7 +88,7 @@ describe('ParticipantDirectoryService', () => {
       ],
     ];
     expect(query.where).toEqual({ classroomSessionId: CLASSROOM_ID });
-    expect(query.orderBy).toEqual({ requestedAt: 'asc' });
+    expect(query.orderBy).toEqual([{ requestedAt: 'asc' }, { id: 'asc' }]);
     expect(query.select).not.toHaveProperty('identityReference');
     expect(result).toEqual({
       status: 'ok',
@@ -96,6 +107,8 @@ describe('ParticipantDirectoryService', () => {
           mediaAccess: null,
         },
       ],
+      total: 1,
+      nextCursor: null,
     });
   });
 
@@ -123,6 +136,7 @@ describe('ParticipantDirectoryService', () => {
       const result = await service.list({
         teacherId: TEACHER_ID,
         classroomSessionId: CLASSROOM_ID,
+        query: { limit: 50 },
       });
 
       expect(result).toMatchObject({

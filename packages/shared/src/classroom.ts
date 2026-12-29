@@ -81,6 +81,18 @@ export interface ClassroomRecord {
 }
 
 /**
+ * `200` result of `GET /api/sessions` (T21.01, T21.03): one page of the
+ * teacher's classes, newest first.
+ */
+export interface ClassroomListResponse {
+  sessions: ClassroomRecord[];
+  /** Classes that match the search, on every page together. */
+  total: number;
+  /** Pass as `cursor` for the next page; `null` on the last one. */
+  nextCursor: string | null;
+}
+
+/**
  * `200` result of `GET /api/sessions/:id/summary` (T21.06): the details of a
  * class and how each part of it turned out. Class, sharing and network
  * results stay separate. Available in any class state.
