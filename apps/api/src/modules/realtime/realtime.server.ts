@@ -11,6 +11,7 @@ import { Server, type Socket } from 'socket.io';
 import type {
   AdmissionNotice,
   BroadcastStateNotice,
+  PolicyProbeRequestNotice,
   RealtimeEvents,
   RealtimeHandshake,
 } from '@classroomcast/shared';
@@ -231,6 +232,57 @@ export class RealtimeServer implements OnApplicationBootstrap, OnModuleDestroy {
     notice: AdmissionNotice,
   ) {
     return this.notifyAdmission(event, notice);
+  }
+
+  /**
+   * Participant ids of guests with a live socket in the classroom room. Only
+   * server-verified admitted guests join that room; callers still re-check
+   * admission in the database (T16.82).
+   */
+  connectedAdmittedParticipants(classroomSessionId: string): string[] {
+    const io = this.io;
+    if (!io) return [];
+    const members = io.sockets.adapter.rooms.get(
+      classroomRoom(classroomSessionId),
+    );
+    if (!members) return [];
+    const ids = new Set<string>();
+    for (const socketId of members) {
+      const peer = io.sockets.sockets.get(socketId);
+      if (peer?.connected && peer.data.scope.kind === 'guest') {
+        ids.add(peer.data.subjectId);
+      }
+    }
+    return [...ids];
+  }
+
+  /** Ask only the selected participants' sockets to run a probe (T16.82). */
+  requestPolicyProbe(
+    participantIds: readonly string[],
+    notice: PolicyProbeRequestNotice,
+  ): void {
+    const io = this.io;
+    if (!io) return;
+    const selected = new Set(participantIds);
+    const members = io.sockets.adapter.rooms.get(
+      classroomRoom(notice.classroomSessionId),
+    );
+    if (!members) return;
+    const payload: PolicyProbeRequestNotice = {
+      classroomSessionId: notice.classroomSessionId,
+      roundId: notice.roundId,
+      expiresAt: notice.expiresAt,
+    };
+    for (const socketId of members) {
+      const peer = io.sockets.sockets.get(socketId);
+      if (
+        peer?.connected &&
+        peer.data.scope.kind === 'guest' &&
+        selected.has(peer.data.subjectId)
+      ) {
+        peer.emit('policy:probe-requested', payload);
+      }
+    }
   }
 
   /**

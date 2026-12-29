@@ -11,6 +11,7 @@ import { AdGuardPolicyAdapter } from '../../adapters/adguard/adguard-policy.adap
 import { DnsVerificationService } from '../../adapters/adguard/dns-verification.service';
 import { auditPolicyEvent } from '../audit/policy-audit';
 import { PolicyLeaseService } from './policy-lease.service';
+import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 import {
   UnsupportedSnapshotVersionError,
   validateObservedConfiguration,
@@ -58,6 +59,7 @@ export class PolicyReconciliationService {
     private readonly adapter: AdGuardPolicyAdapter,
     private readonly dnsVerifier: DnsVerificationService,
     private readonly leases: PolicyLeaseService,
+    private readonly ownership: PolicyTargetOwnershipService,
   ) {}
 
   /**
@@ -133,13 +135,14 @@ export class PolicyReconciliationService {
           lease.id,
           ownedChanges,
         );
-        await this.db.policyOperation.update({
+        await this.ownership.updateOperation({
           where: { id: op.id },
           data: { retryCount },
         });
 
+        await this.ownership.beforeMutation();
         await this.adapter.applyOwnedChanges(ownedChanges);
-        await this.db.policyOperation.update({
+        await this.ownership.updateOperation({
           where: { id: op.id },
           data: { acceptedState: 'ACCEPTED' },
         });
@@ -176,7 +179,9 @@ export class PolicyReconciliationService {
 
       // Step 3: Read-back passed — verify real DNS behavior (T16.83 & T16.84).
       const blockedCheck = blockedDomain
-        ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain)
+        ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain, {
+            ownedChanges: readBack.updatedOwnedChanges,
+          })
         : null;
       const allowedCheck = allowedDomain
         ? await this.dnsVerifier.verifyAllowedException(allowedDomain)
@@ -197,6 +202,7 @@ export class PolicyReconciliationService {
 
       if (checksPassed) {
         await this.db.$transaction(async (tx) => {
+          await this.ownership.assertCurrentOwner(tx);
           await tx.policyLease.update({
             where: { id: lease.id },
             data: { leaseState: 'VERIFIED' },
@@ -230,6 +236,7 @@ export class PolicyReconciliationService {
 
       // Read-back matched, but behavioral DNS probe failed -> DEGRADED.
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: lease.id },
           data: { leaseState: 'DEGRADED' },
@@ -338,13 +345,14 @@ export class PolicyReconciliationService {
         retryCount < maxRetries
       ) {
         retryCount += 1;
-        await this.db.policyOperation.update({
+        await this.ownership.updateOperation({
           where: { id: op.id },
           data: { retryCount },
         });
 
+        await this.ownership.beforeMutation();
         await this.adapter.restoreOwnedChanges(ownedChanges);
-        await this.db.policyOperation.update({
+        await this.ownership.updateOperation({
           where: { id: op.id },
           data: { acceptedState: 'ACCEPTED' },
         });
@@ -405,6 +413,7 @@ export class PolicyReconciliationService {
 
       if (verification.restoreBaselineMatched) {
         await this.db.$transaction(async (tx) => {
+          await this.ownership.assertCurrentOwner(tx);
           await tx.policyLease.update({
             where: { id: lease.id },
             data: { leaseState: 'RESTORED' },
@@ -476,6 +485,7 @@ export class PolicyReconciliationService {
   }): Promise<ReconciliationOutcome> {
     const now = new Date();
     await this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
       await tx.policyLease.update({
         where: { id: params.leaseId },
         data: { leaseState: 'UNRESOLVED' },

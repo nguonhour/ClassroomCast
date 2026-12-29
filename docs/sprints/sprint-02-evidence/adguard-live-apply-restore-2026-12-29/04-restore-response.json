@@ -1,0 +1,103 @@
+{
+  "scopeId": "44405954-114d-4d6d-a49e-b9991cf651f9",
+  "uiStatus": "RESTORED",
+  "statusFlags": {
+    "desired": true,
+    "applying": false,
+    "verified": false,
+    "degraded": false,
+    "failed": false,
+    "restoring": false,
+    "restored": true,
+    "unresolved": false
+  },
+  "desired": {
+    "classroomSessionId": "16052276-8987-4ae0-a893-69cbea58e93f",
+    "policyProfileId": "b4c25d21-610b-4db8-93d4-903cb88c971b",
+    "policyProfileName": "AdGuard integration test (example.com)",
+    "policyVersionId": "d770031e-ee5c-4474-883a-222a664110f2",
+    "versionNumber": 1,
+    "originalConfiguration": {
+      "schemaVersion": 1,
+      "adapterType": "ADGUARD_HOME",
+      "adapterVersion": "v1.0.2",
+      "networkSelector": "<redacted-lan-subnet>",
+      "observedAt": "2026-12-28T17:50:09.471Z",
+      "protectionEnabled": true,
+      "filteringEnabled": true,
+      "userRules": [],
+      "blockedServices": {
+        "ids": [],
+        "schedule": {
+          "time_zone": "UTC"
+        }
+      }
+    },
+    "ownedChanges": {
+      "schemaVersion": 1,
+      "changes": [
+        {
+          "kind": "USER_RULE",
+          "value": "||example.com^",
+          "applied": false
+        },
+        {
+          "kind": "USER_RULE",
+          "value": "@@||example.org^",
+          "applied": false
+        }
+      ]
+    }
+  },
+  "lease": {
+    "id": "2397a2b5-92cd-4442-9408-3be5d4293984",
+    "classroomSessionId": "16052276-8987-4ae0-a893-69cbea58e93f",
+    "scopeId": "44405954-114d-4d6d-a49e-b9991cf651f9",
+    "policyVersionId": "d770031e-ee5c-4474-883a-222a664110f2",
+    "leaseState": "RESTORED",
+    "expiresAt": "2026-12-28T19:50:09.415Z",
+    "createdAt": "2026-12-28T17:50:09.480Z",
+    "updatedAt": "2026-12-28T17:50:26.706Z"
+  },
+  "operation": {
+    "id": "1e70991b-b94c-483c-87cc-6693cee8de0b",
+    "policyLeaseId": "2397a2b5-92cd-4442-9408-3be5d4293984",
+    "operationId": "live-restore-20261229-01",
+    "action": "RESTORE",
+    "requestedState": "RESTORE_BASELINE",
+    "acceptedState": "ACCEPTED",
+    "observedState": "OBSERVED",
+    "verifiedState": "VERIFIED",
+    "resultState": "COMPLETED",
+    "retryCount": 0,
+    "requestedAt": "2026-12-28T17:50:26.159Z",
+    "completedAt": "2026-12-28T17:50:26.704Z",
+    "verifiedAt": "2026-12-28T17:50:26.704Z",
+    "externalOperationReference": "adguard:<redacted-lan-subnet>"
+  },
+  "verification": {
+    "readBack": {
+      "passed": true,
+      "protectionEnabled": true,
+      "filteringEnabled": true,
+      "missingOwnedChanges": [],
+      "remainingOwnedChanges": [],
+      "missingBaselineRules": [],
+      "missingBaselineServices": [],
+      "externalAdditions": [],
+      "checkedAt": "2026-12-28T17:50:26.389Z"
+    },
+    "blockedDomainCheck": {
+      "domain": "example.com",
+      "expected": "ALLOWED",
+      "observed": "ALLOWED",
+      "passed": true,
+      "answers": ["172.66.147.243", "104.20.23.154"],
+      "checkedAt": "2026-12-28T17:50:26.395Z",
+      "blockingMode": "default"
+    },
+    "allowedExceptionCheck": null,
+    "restoreBaselineMatched": true,
+    "checkedAt": "2026-12-28T17:50:26.704Z"
+  }
+}

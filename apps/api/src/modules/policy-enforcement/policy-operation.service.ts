@@ -35,10 +35,44 @@ import {
 } from './policy-lease.service';
 import { PolicyReconciliationService } from './policy-reconciliation.service';
 import {
+  CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
+import { isLeaseExpired } from './lease-expiry';
+import {
+  POLICY_NOT_VERIFIABLE,
+  behaviouralVerificationDomain,
+} from './profile-verifiability';
+import {
   validateObservedConfiguration,
   validateOwnedChanges,
 } from './policy-snapshot.validator';
 import { derivePolicyStatus } from './policy-status.mapper';
+import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
+import { policyRequestFingerprint } from './policy-request-fingerprint';
+import { ADGUARD_MVP_TARGET } from './policy-target';
+
+/** Server-generated operation ID for a teacher's restricted Start (D04). */
+export function classStartOperationId(): string {
+  return `class-start-${randomUUID()}`;
+}
+
+/** Lets `ownership.run` release the target when a closing restore found no work. */
+const NOTHING_RESTORED = { lease: { leaseState: 'NONE' } } as const;
+
+/**
+ * What happened to a closing (ending or cancelled) classroom's restrictions.
+ * Only NOTHING_TO_RESTORE and RESTORED mean no restriction remains.
+ */
+export type ClosingRestoreOutcome =
+  /** The class had no active lease. */
+  | 'NOTHING_TO_RESTORE'
+  /** Owned changes were removed and restoration was verified. */
+  | 'RESTORED'
+  /** Another operation or recovery owns the target; nothing was sent. Retry. */
+  | 'TARGET_BUSY'
+  /** Restoration failed, was ambiguous or was interrupted: recovery decides. */
+  | 'UNRESOLVED';
 
 const EMPTY_VERIFICATION: PolicyVerificationSummary = {
   readBack: null,
@@ -70,6 +104,7 @@ export class PolicyOperationService {
     private readonly dnsVerifier: DnsVerificationService,
     private readonly leases: PolicyLeaseService,
     private readonly reconciliation: PolicyReconciliationService,
+    private readonly ownership: PolicyTargetOwnershipService,
   ) {}
 
   /**
@@ -79,6 +114,97 @@ export class PolicyOperationService {
     actorUserId: string,
     scopeId: string,
     input: ApplyScopePolicyRequest,
+  ): Promise<PolicyOperationStatusResponse> {
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    return this.ownership.run(async () =>
+      this.restoreIfClassClosed(
+        actorUserId,
+        scopeId,
+        await this.applyOwned(actorUserId, scopeId, input),
+      ),
+    );
+  }
+
+  /**
+   * D04 teacher Start (S6 option A; plan sections 3.2 and 3.4). Applies and
+   * verifies the classroom's pinned profile for the teacher who owns it.
+   *
+   * The policy controller cannot reach this method, and the teacher supplies
+   * only the classroom: the profile, version, scope, check domain and expiry
+   * are read on the server, and the operation ID is server-generated. It
+   * reuses the manual APPLY path, so durable ownership, the target lock,
+   * idempotency, write fencing, audit and recovery are unchanged; the teacher
+   * checks are added at lease acquisition, before any AdGuard write.
+   */
+  async applyForClassroomStart(
+    teacherId: string,
+    classroomSessionId: string,
+    operationId = classStartOperationId(),
+  ): Promise<PolicyOperationStatusResponse> {
+    const classroom = await this.db.classroomSession.findFirst({
+      where: { id: classroomSessionId, teacherId },
+      select: { scopeId: true },
+    });
+    if (!classroom) {
+      throw new NotFoundException({
+        code: 'CLASSROOM_NOT_FOUND',
+        message: 'Classroom not found',
+      });
+    }
+    const { scopeId } = classroom;
+    await this.leases.authorizeScopeRead(teacherId, scopeId);
+    return this.ownership.run(async () =>
+      this.restoreIfClassClosed(
+        teacherId,
+        scopeId,
+        await this.applyOwned(
+          teacherId,
+          scopeId,
+          { classroomSessionId, operationId },
+          { teacherStart: true },
+        ),
+      ),
+    );
+  }
+
+  /**
+   * An APPLY or reconciliation that finishes after its class began ending or
+   * cancelling must not leave the restriction behind. The target is still
+   * owned here, so restore the lease before ownership is released. A class
+   * that starts closing after this check finds the target busy, keeps ENDING
+   * and restores on retry.
+   */
+  private async restoreIfClassClosed(
+    actorUserId: string,
+    scopeId: string,
+    result: PolicyOperationStatusResponse,
+  ): Promise<PolicyOperationStatusResponse> {
+    if (!['VERIFIED', 'DEGRADED'].includes(result.lease.leaseState)) {
+      return result;
+    }
+    const { classroomSessionId } = result.lease;
+    const classroom = await this.db.classroomSession.findUnique({
+      where: { id: classroomSessionId },
+      select: { classroomState: true },
+    });
+    if (!classroom || !['ENDING', 'ENDED'].includes(classroom.classroomState)) {
+      return result;
+    }
+    return (
+      (await this.restoreScopePolicy(
+        actorUserId,
+        scopeId,
+        { leaseId: result.lease.id },
+        { classroomSessionId },
+      )) ?? result
+    );
+  }
+
+  private async applyOwned(
+    actorUserId: string,
+    scopeId: string,
+    input: ApplyScopePolicyRequest,
+    options: { teacherStart?: boolean } = {},
   ): Promise<PolicyOperationStatusResponse> {
     const scope = await this.leases.authorizeScopeRead(actorUserId, scopeId);
     if (scope.status !== 'ACTIVE') {
@@ -104,12 +230,32 @@ export class PolicyOperationService {
           'Cannot apply network restrictions to a closing or ended classroom',
       });
     }
+    if (
+      options.teacherStart &&
+      (classroom.teacherId !== actorUserId ||
+        classroom.classroomState !== 'CREATED' ||
+        classroom.openedAt)
+    ) {
+      throw new ConflictException({
+        code: 'CLASSROOM_NOT_STARTABLE',
+        message: 'Only an unstarted classroom you own can be started',
+      });
+    }
 
-    const targetProfileId = input.policyProfileId ?? classroom.policyProfileId;
+    // APPLY enforces the profile the teacher pinned to the class. It never
+    // adds restrictions to an unrestricted class or swaps in another profile.
+    const targetProfileId = classroom.policyProfileId;
     if (!targetProfileId) {
       throw new BadRequestException({
         code: 'POLICY_PROFILE_REQUIRED',
         message: 'Classroom has no restriction profile selected',
+      });
+    }
+    if (input.policyProfileId && input.policyProfileId !== targetProfileId) {
+      throw new ConflictException({
+        code: 'POLICY_PROFILE_MISMATCH',
+        message:
+          "The requested profile is not the classroom's selected profile",
       });
     }
 
@@ -132,7 +278,29 @@ export class PolicyOperationService {
     }
 
     const version = profile.versions[0];
+    // D04: restricted Start opens a class only on a behavioural check, so a
+    // profile without a usable check domain is refused before AdGuard is read
+    // or written (TODO(D04 S4); manual APPLY unchanged until S8).
+    if (
+      options.teacherStart &&
+      !behaviouralVerificationDomain(
+        version.content,
+        this.adapter.extractPolicyRules(version.content),
+      )
+    ) {
+      throw new ConflictException({
+        code: POLICY_NOT_VERIFIABLE,
+        message:
+          'This restriction profile cannot be verified, so the class cannot start with it',
+      });
+    }
     const operationId = input.operationId?.trim() || `apply-${randomUUID()}`;
+    const requestFingerprint = policyRequestFingerprint(
+      'APPLY',
+      actorUserId,
+      scopeId,
+      input,
+    );
     const leaseDurationMinutes =
       this.config.get<number>('POLICY_LEASE_DURATION_MINUTES') ?? 120;
     const expiresAt = input.expiresAt
@@ -154,7 +322,10 @@ export class PolicyOperationService {
       operationId,
     );
     if (existingOp) {
-      if (existingOp.action !== 'APPLY') {
+      if (
+        existingOp.action !== 'APPLY' ||
+        existingOp.requestFingerprint !== requestFingerprint
+      ) {
         throw new ConflictException({
           code: 'OPERATION_ID_REUSED',
           message:
@@ -164,6 +335,7 @@ export class PolicyOperationService {
       if (existingOp.resultState === 'COMPLETED') {
         return this.buildOperationResponse(scopeId, existingOp.id);
       }
+      throw new ConflictException({ code: 'POLICY_OPERATION_NOT_REPLAYABLE' });
     }
 
     // T16.78: Read live baseline configuration BEFORE acquiring lease & mutating.
@@ -199,11 +371,13 @@ export class PolicyOperationService {
       classroomSessionId: classroom.id,
       policyVersionId: version.id,
       operationId,
+      requestFingerprint,
       requestedState: `ENFORCE_VERSION_${version.versionNumber}`,
       originalConfiguration: baseline,
       baselineReadStartedAt,
       ownedChanges,
       expiresAt,
+      teacherStart: options.teacherStart,
     });
 
     if (acquired.replayed && acquired.operation.resultState === 'COMPLETED') {
@@ -224,8 +398,9 @@ export class PolicyOperationService {
           validateOwnedChanges(acquired.lease.ownedChanges),
         );
       }
+      await this.ownership.beforeMutation();
       await this.adapter.applyOwnedChanges(ownedChanges);
-      await this.db.policyOperation.update({
+      await this.ownership.updateOperation({
         where: { id: opRowId },
         data: {
           acceptedState: 'ACCEPTED',
@@ -233,9 +408,10 @@ export class PolicyOperationService {
         },
       });
     } catch (error) {
-      if (error instanceof AdGuardProtectionDisabledError) {
+      {
         const now = new Date();
         await this.db.$transaction(async (tx) => {
+          await this.ownership.assertCurrentOwner(tx);
           await tx.policyLease.update({
             where: { id: leaseId },
             data: { leaseState: 'UNRESOLVED' },
@@ -243,7 +419,10 @@ export class PolicyOperationService {
           await tx.policyOperation.update({
             where: { id: opRowId },
             data: {
-              acceptedState: 'REJECTED',
+              acceptedState:
+                error instanceof AdGuardProtectionDisabledError
+                  ? 'REJECTED'
+                  : null,
               resultState: 'UNRESOLVED',
               completedAt: now,
               verifiedAt: null,
@@ -260,19 +439,6 @@ export class PolicyOperationService {
         });
         return this.buildOperationResponse(scopeId, opRowId);
       }
-
-      // Mid-operation apply failure -> T16.90 safe reconciliation.
-      const reconciled = await this.reconciliation.reconcileFailedApply({
-        leaseId,
-        policyOperationRowId: opRowId,
-        operationId,
-        actorUserId,
-        retry: true,
-        blockedVerifyDomain: input.blockedVerifyDomain,
-        allowedVerifyDomain: input.allowedVerifyDomain,
-      });
-      this.cacheVerification(opRowId, reconciled.verification);
-      return this.buildOperationResponse(scopeId, opRowId);
     }
 
     // T16.81: Read back configuration from AdGuard Home.
@@ -314,7 +480,7 @@ export class PolicyOperationService {
       return this.buildOperationResponse(scopeId, opRowId);
     }
 
-    await this.db.policyOperation.update({
+    await this.ownership.updateOperation({
       where: { id: opRowId },
       data: { observedState: 'OBSERVED' },
     });
@@ -326,7 +492,9 @@ export class PolicyOperationService {
       input.allowedVerifyDomain ?? compiled.allowedDomains[0];
 
     const blockedCheck: DomainProbeResult | null = blockedDomain
-      ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain)
+      ? await this.dnsVerifier.verifyBlockedDomain(blockedDomain, {
+          ownedChanges: readBack.updatedOwnedChanges,
+        })
       : null;
     const allowedCheck: DomainProbeResult | null = allowedDomain
       ? await this.dnsVerifier.verifyAllowedException(allowedDomain)
@@ -348,6 +516,7 @@ export class PolicyOperationService {
 
     if (allChecksPassed) {
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: leaseId },
           data: { leaseState: 'VERIFIED' },
@@ -372,6 +541,7 @@ export class PolicyOperationService {
       });
     } else {
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: leaseId },
           data: { leaseState: 'DEGRADED' },
@@ -408,29 +578,115 @@ export class PolicyOperationService {
     scopeId: string,
     input: RestoreScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
-    const restored = await this.restoreScopePolicy(actorUserId, scopeId, input);
-    if (!restored)
-      throw new NotFoundException({ code: 'ACTIVE_LEASE_NOT_FOUND' });
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    const restored = await this.ownership.run(async () => {
+      const result = await this.restoreScopePolicy(actorUserId, scopeId, input);
+      if (!result)
+        throw new NotFoundException({ code: 'ACTIVE_LEASE_NOT_FOUND' });
+      return result;
+    });
     return restored;
   }
 
+  /**
+   * Restores the closing classroom's own lease, if it has one, under the same
+   * durable target ownership as a manual restore. A class with no active lease
+   * never contends for the shared AdGuard target, so ending an unrestricted
+   * class is unaffected. The class is already ENDING or ENDED, and lease
+   * acquisition refuses such classes, so no lease can appear after the check.
+   *
+   * Never retries by itself: a busy target sends nothing to AdGuard and the
+   * caller keeps the class ENDING for a retry, and a failed or ambiguous
+   * restoration leaves the lease and the target UNRESOLVED for recovery.
+   */
   async restoreClosingClassroom(
     actorUserId: string,
     scopeId: string,
     classroomSessionId: string,
-  ) {
-    await this.restoreScopePolicy(actorUserId, scopeId, {}, classroomSessionId);
+  ): Promise<ClosingRestoreOutcome> {
+    const leases = await this.db.policyLease.count({
+      where: {
+        scopeId,
+        classroomSessionId,
+        leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+      },
+    });
+    if (!leases) return 'NOTHING_TO_RESTORE';
+    let result: { lease: { leaseState: string } };
+    try {
+      result = await this.ownership.run(
+        async () =>
+          (await this.restoreScopePolicy(
+            actorUserId,
+            scopeId,
+            {},
+            { classroomSessionId, teacherId: actorUserId },
+          )) ?? NOTHING_RESTORED,
+      );
+    } catch (error) {
+      const code =
+        error instanceof ConflictException
+          ? (error.getResponse() as { code?: unknown }).code
+          : undefined;
+      if (code === 'ADGUARD_TARGET_BUSY') {
+        // Busy for now, or quarantined until operator recovery finishes.
+        const target = await this.db.policyTargetOwnership.findUnique({
+          where: { targetKey: ADGUARD_MVP_TARGET },
+          select: { state: true },
+        });
+        return target?.state === 'UNRESOLVED' ? 'UNRESOLVED' : 'TARGET_BUSY';
+      }
+      if (code === 'ADGUARD_TARGET_UNRESOLVED') return 'UNRESOLVED';
+      throw error;
+    }
+    if (result.lease.leaseState === 'RESTORED') return 'RESTORED';
+    if (result.lease.leaseState === 'NONE') return 'NOTHING_TO_RESTORE';
+    return 'UNRESOLVED';
   }
 
   private async restoreScopePolicy(
     actorUserId: string,
     scopeId: string,
     input: RestoreScopePolicyRequest,
-    closingClassroomId?: string,
+    /**
+     * Restores a closing class's lease. `teacherId` is set when the class's
+     * own teacher ends or cancels it; without it, the caller already owns the
+     * target for an operation on this class (an APPLY that finished late).
+     */
+    closing?: { classroomSessionId: string; teacherId?: string },
   ): Promise<PolicyOperationStatusResponse | undefined> {
+    const closingClassroomId = closing?.classroomSessionId;
     const operationId = input.operationId?.trim() || `restore-${randomUUID()}`;
+    const requestFingerprint = policyRequestFingerprint(
+      'RESTORE',
+      actorUserId,
+      scopeId,
+      input,
+    );
+    const previous = await this.findExistingOperationOnScope(
+      scopeId,
+      operationId,
+    );
+    if (previous) {
+      if (
+        previous.action !== 'RESTORE' ||
+        previous.requestFingerprint !== requestFingerprint
+      ) {
+        throw new ConflictException({ code: 'OPERATION_ID_REUSED' });
+      }
+      if (previous.resultState !== 'COMPLETED') {
+        throw new ConflictException({
+          code: 'POLICY_OPERATION_NOT_REPLAYABLE',
+        });
+      }
+      return this.buildOperationResponse(scopeId, previous.id);
+    }
 
+    let interruptedOperationId: string | undefined;
     const prep = await this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
+      // The closing path is started by the class's own teacher and checked
+      // against the class below; a manual restore needs the scope grant.
       const scope = closingClassroomId
         ? await this.leases.lockScope(tx, scopeId)
         : await this.leases.lockAndAuthorizeScope(tx, actorUserId, scopeId, {
@@ -442,7 +698,7 @@ export class PolicyOperationService {
           where: {
             id: closingClassroomId,
             scopeId,
-            teacherId: actorUserId,
+            ...(closing?.teacherId ? { teacherId: closing.teacherId } : {}),
             classroomState: { in: ['ENDING', 'ENDED'] },
           },
         }))
@@ -452,7 +708,13 @@ export class PolicyOperationService {
 
       const lease = input.leaseId
         ? await tx.policyLease.findFirst({
-            where: { id: input.leaseId, scopeId },
+            where: {
+              id: input.leaseId,
+              scopeId,
+              ...(closingClassroomId
+                ? { classroomSessionId: closingClassroomId }
+                : {}),
+            },
             include: { policyVersion: true },
           })
         : await tx.policyLease.findFirst({
@@ -472,6 +734,17 @@ export class PolicyOperationService {
           message: 'No active or unresolved policy lease found on this scope',
         });
       }
+      // D04 item 9: a manual restore never removes an open class's
+      // restrictions. The closing path is already limited to ENDING/ENDED.
+      if (!closingClassroomId)
+        await refuseIfLeaseClassroomOpen(tx, lease.id, CLASSROOM_OPEN);
+
+      if (lease.leaseState === 'UNRESOLVED') {
+        throw new ConflictException({
+          code: 'ADGUARD_TARGET_UNRESOLVED',
+          message: 'The AdGuard target requires authorized emergency recovery',
+        });
+      }
 
       const existingOp = await tx.policyOperation.findUnique({
         where: {
@@ -482,11 +755,19 @@ export class PolicyOperationService {
         },
       });
       if (existingOp) {
-        if (existingOp.action !== 'RESTORE') {
+        if (
+          existingOp.action !== 'RESTORE' ||
+          existingOp.requestFingerprint !== requestFingerprint
+        ) {
           throw new ConflictException({
             code: 'OPERATION_ID_REUSED',
             message:
               'Operation ID was already used for a different policy action',
+          });
+        }
+        if (existingOp.resultState !== 'COMPLETED') {
+          throw new ConflictException({
+            code: 'POLICY_OPERATION_NOT_REPLAYABLE',
           });
         }
         return {
@@ -507,13 +788,41 @@ export class PolicyOperationService {
         }
       }
 
-      if (
-        closingClassroomId &&
-        (await tx.policyOperation.count({
+      if (closingClassroomId) {
+        // This call owns the target, so no operation on this lease can still
+        // be running: a PENDING one was interrupted and its effect on AdGuard
+        // is unknown. Never treat it as restored. Quarantine it, as the
+        // startup check does, so the target stays owned for recovery.
+        const interrupted = await tx.policyOperation.findMany({
           where: { policyLeaseId: lease.id, resultState: 'PENDING' },
-        }))
-      ) {
-        return null;
+          orderBy: { requestedAt: 'desc' },
+          select: { id: true, operationId: true },
+        });
+        if (interrupted.length) {
+          await tx.policyLease.update({
+            where: { id: lease.id },
+            data: { leaseState: 'UNRESOLVED' },
+          });
+          await tx.policyOperation.updateMany({
+            where: { id: { in: interrupted.map(({ id }) => id) } },
+            data: {
+              resultState: 'UNRESOLVED',
+              verifiedState: 'UNRESOLVED',
+              verifiedAt: null,
+              completedAt: new Date(),
+            },
+          });
+          await auditPolicyEvent(tx, {
+            actorUserId,
+            action: 'RESTORE_POLICY',
+            outcome: 'UNRESOLVED',
+            classroomSessionId: lease.classroomSessionId,
+            scopeId,
+            operationId: interrupted[0].operationId,
+          });
+          interruptedOperationId = interrupted[0].id;
+          return null;
+        }
       }
 
       await tx.policyLease.update({
@@ -525,6 +834,7 @@ export class PolicyOperationService {
         data: {
           policyLeaseId: lease.id,
           operationId,
+          requestFingerprint,
           action: 'RESTORE',
           requestedState: 'RESTORE_BASELINE',
           resultState: 'PENDING',
@@ -535,6 +845,9 @@ export class PolicyOperationService {
       return { scope, lease, operation, replayed: false };
     });
 
+    if (interruptedOperationId) {
+      return this.buildOperationResponse(scopeId, interruptedOperationId);
+    }
     if (!prep) return undefined;
     if (prep.replayed) {
       return this.buildOperationResponse(scopeId, prep.operation.id);
@@ -566,8 +879,9 @@ export class PolicyOperationService {
 
     // T16.88: Remove only ClassroomCast's recorded ownedChanges.
     try {
+      await this.ownership.beforeMutation();
       await this.adapter.restoreOwnedChanges(ownedChanges);
-      await this.db.policyOperation.update({
+      await this.ownership.updateOperation({
         where: { id: opRowId },
         data: {
           acceptedState: 'ACCEPTED',
@@ -575,17 +889,28 @@ export class PolicyOperationService {
         },
       });
     } catch {
-      const reconciled = await this.reconciliation.reconcileFailedRestore({
-        leaseId,
-        policyOperationRowId: opRowId,
-        operationId,
-        actorUserId,
-        retry: true,
-        blockedVerifyDomain: input.blockedVerifyDomain,
-        allowedVerifyDomain: input.allowedVerifyDomain,
-      });
-      this.cacheVerification(opRowId, reconciled.verification);
-      return this.buildOperationResponse(scopeId, opRowId);
+      {
+        await this.db.$transaction(async (tx) => {
+          await this.ownership.assertCurrentOwner(tx);
+          await tx.policyLease.update({
+            where: { id: leaseId },
+            data: { leaseState: 'UNRESOLVED' },
+          });
+          await tx.policyOperation.update({
+            where: { id: opRowId },
+            data: { resultState: 'UNRESOLVED', verifiedAt: null },
+          });
+          await auditPolicyEvent(tx, {
+            actorUserId,
+            action: 'RESTORE_POLICY',
+            outcome: 'UNRESOLVED',
+            classroomSessionId: prep.lease.classroomSessionId,
+            scopeId,
+            operationId,
+          });
+        });
+        return this.buildOperationResponse(scopeId, opRowId);
+      }
     }
 
     // T16.89: Read back and verify target matches pre-class baseline (preserving IT rules).
@@ -628,7 +953,7 @@ export class PolicyOperationService {
       return this.buildOperationResponse(scopeId, opRowId);
     }
 
-    await this.db.policyOperation.update({
+    await this.ownership.updateOperation({
       where: { id: opRowId },
       data: { observedState: 'OBSERVED' },
     });
@@ -666,6 +991,7 @@ export class PolicyOperationService {
 
     if (restoreVerified) {
       await this.db.$transaction(async (tx) => {
+        await this.ownership.assertCurrentOwner(tx);
         await tx.policyLease.update({
           where: { id: leaseId },
           data: { leaseState: 'RESTORED' },
@@ -713,11 +1039,51 @@ export class PolicyOperationService {
     scopeId: string,
     input: ReconcileScopePolicyRequest = {},
   ): Promise<PolicyOperationStatusResponse> {
+    await this.leases.authorizeScopeRead(actorUserId, scopeId);
+    return this.ownership.run(async () =>
+      this.restoreIfClassClosed(
+        actorUserId,
+        scopeId,
+        await this.reconcileOwned(actorUserId, scopeId, input),
+      ),
+    );
+  }
+
+  private async reconcileOwned(
+    actorUserId: string,
+    scopeId: string,
+    input: ReconcileScopePolicyRequest,
+  ): Promise<PolicyOperationStatusResponse> {
     const operationId =
       input.operationId?.trim() || `reconcile-${randomUUID()}`;
     const retry = input.retry ?? true;
+    const requestFingerprint = policyRequestFingerprint(
+      'RECONCILE',
+      actorUserId,
+      scopeId,
+      input,
+    );
+    const previous = await this.findExistingOperationOnScope(
+      scopeId,
+      operationId,
+    );
+    if (previous) {
+      if (
+        !previous.action.startsWith('RECONCILE_') ||
+        previous.requestFingerprint !== requestFingerprint
+      ) {
+        throw new ConflictException({ code: 'OPERATION_ID_REUSED' });
+      }
+      if (previous.resultState !== 'COMPLETED') {
+        throw new ConflictException({
+          code: 'POLICY_OPERATION_NOT_REPLAYABLE',
+        });
+      }
+      return this.buildOperationResponse(scopeId, previous.id);
+    }
 
     const prep = await this.db.$transaction(async (tx) => {
+      await this.ownership.assertCurrentOwner(tx);
       await this.leases.lockAndAuthorizeScope(tx, actorUserId, scopeId, {
         allowInactiveForRecovery: true,
       });
@@ -749,6 +1115,13 @@ export class PolicyOperationService {
         });
       }
 
+      if (lease.leaseState === 'UNRESOLVED') {
+        throw new ConflictException({
+          code: 'ADGUARD_TARGET_UNRESOLVED',
+          message: 'The AdGuard target requires authorized emergency recovery',
+        });
+      }
+
       // Once a lease has entered restoration, reconciliation always completes restoration.
       const isRestoreFlow =
         lease.leaseState === 'RESTORING' ||
@@ -757,6 +1130,10 @@ export class PolicyOperationService {
           (o) => o.action === 'RESTORE' || o.action === 'RECONCILE_RESTORE',
         );
       const action = isRestoreFlow ? 'RECONCILE_RESTORE' : 'RECONCILE_APPLY';
+      // D04: a restoring reconciliation never removes an open class's
+      // restrictions. Reconciling a failed APPLY (adding them back) is allowed.
+      if (isRestoreFlow)
+        await refuseIfLeaseClassroomOpen(tx, lease.id, CLASSROOM_OPEN);
 
       const existingOp = await tx.policyOperation.findUnique({
         where: {
@@ -767,11 +1144,19 @@ export class PolicyOperationService {
         },
       });
       if (existingOp) {
-        if (existingOp.action !== action) {
+        if (
+          existingOp.action !== action ||
+          existingOp.requestFingerprint !== requestFingerprint
+        ) {
           throw new ConflictException({
             code: 'OPERATION_ID_REUSED',
             message:
               'Operation ID was already used for a different policy action',
+          });
+        }
+        if (existingOp.resultState !== 'COMPLETED') {
+          throw new ConflictException({
+            code: 'POLICY_OPERATION_NOT_REPLAYABLE',
           });
         }
         return {
@@ -786,6 +1171,7 @@ export class PolicyOperationService {
         data: {
           policyLeaseId: lease.id,
           operationId,
+          requestFingerprint,
           action,
           requestedState: isRestoreFlow
             ? 'RECONCILE_RESTORE_BASELINE'
@@ -901,6 +1287,7 @@ export class PolicyOperationService {
         leaseState: null,
         operation: null,
         hasDesiredProfile: Boolean(desired),
+        targetOwnership: await this.targetOwnershipState(),
       });
 
       return {
@@ -944,6 +1331,7 @@ export class PolicyOperationService {
         leaseState: null,
         operation: null,
         hasDesiredProfile: true,
+        targetOwnership: await this.targetOwnershipState(),
       });
       return {
         scopeId: scope.id,
@@ -963,6 +1351,7 @@ export class PolicyOperationService {
       leaseState: latestLease.leaseState,
       operation: latestOperation,
       hasDesiredProfile: true,
+      targetOwnership: await this.targetOwnershipState(),
     });
 
     return {
@@ -978,6 +1367,7 @@ export class PolicyOperationService {
       verification: latestOpRow
         ? (this.verificationCache.get(latestOpRow.id) ?? EMPTY_VERIFICATION)
         : EMPTY_VERIFICATION,
+      leaseExpired: isLeaseExpired(latestLease),
     };
   }
 
@@ -1013,6 +1403,15 @@ export class PolicyOperationService {
     });
   }
 
+  /** The shared target's durable ownership state; null when it is free. */
+  private async targetOwnershipState(): Promise<string | null> {
+    const row = await this.db.policyTargetOwnership.findUnique({
+      where: { targetKey: ADGUARD_MVP_TARGET },
+      select: { state: true },
+    });
+    return row?.state ?? null;
+  }
+
   private async buildOperationResponse(
     scopeId: string,
     policyOperationRowId: string,
@@ -1033,6 +1432,7 @@ export class PolicyOperationService {
       leaseState: op.policyLease.leaseState,
       operation,
       hasDesiredProfile: true,
+      targetOwnership: await this.targetOwnershipState(),
     });
 
     return {

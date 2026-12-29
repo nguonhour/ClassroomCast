@@ -48,6 +48,48 @@ The HTML report is generated locally at `playwright-report/classroom-api/index.h
 
 Start with the strategy, then the relevant test/evaluation plan and catalogue. Use traceability to connect requirements to planned checks. Record execution results only when supported by actual evidence.
 
+## API PostgreSQL e2e isolation
+
+Every API Jest e2e suite (`pnpm --filter @classroomcast/api test:e2e`) runs in its own disposable PostgreSQL schema, never in the configured `public` schema. The Jest global setup reads `DATABASE_URL` (or `apps/api/.env`), refuses non-local hosts, and chooses a unique `cc_e2e_<run>_` prefix. Before each test file loads, it creates `cc_e2e_<run>_<file>` and applies the repository migrations with the repository Prisma CLI. The global teardown drops only that run's schemas, one per transaction. Concurrent runs and parallel workers do not share tables. The database user needs permission to create and drop schemas. If a run is killed before teardown, its `cc_e2e_*` schemas remain; drop them by their exact run prefix once no run is using them. The Playwright browser suites under `tests/e2e/` are not covered: they start the API against the configured database.
+
+## Policy PostgreSQL integration tests
+
+The policy lease and enforcement integration suites create a separate PostgreSQL schema for each test, apply the repository migrations to that schema, verify the final lease and ownership state, and remove only that disposable schema. They use a fake AdGuard adapter and do not modify AdGuard Home. Supply `DATABASE_URL` for an authorized local development or test database; the database user needs permission to create and drop schemas. The suites reject non-local database hosts and require `POLICY_E2E_ALLOW_SCHEMA_DDL=1` explicitly.
+
+From `apps/api`, run:
+
+```sh
+POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/jest/policy/policy-lease-snapshots.e2e-spec.ts test/jest/policy/policy-enforcement.e2e-spec.ts
+```
+
+An unresolved target is checked before its isolated schema is removed; the tests never clear ownership in a shared schema. These checks do not establish live AdGuard or LAN client behavior.
+
+### Affected-client probe (T16.82 Phase 2)
+
+- `src/adapters/adguard/client-probe-correlation.spec.ts` — query-log correlation of a probe hostname against the lease's applied block rules, and the device result table.
+- `src/modules/policy-enforcement/affected-client-probe.service.spec.ts` — round selection (at most 10 devices), one challenge and one report per device, expiry, lease changes, and that no policy record is written.
+- `src/modules/realtime/realtime.server.spec.ts` — probe requests reach only the selected guests' sockets.
+- `test/jest/policy/affected-client-probe-fake-adguard.e2e-spec.ts` — full app with PostgreSQL, Redis and the fake AdGuard: a real APPLY, a probe from an admitted guest, confirmation from the query log, unchanged lease, operation, ownership and audit records, then RESTORE; bypass, opened-on-device, not-blocked, filter-list, ambiguous and unavailable outcomes; access control for unselected, pending, removed and staff callers; and the one-round limit.
+- `apps/web/src/features/guest/policy-probe.test.ts` — the guest browser fetches only the server's probe address, without cookies or navigation, and reports silently.
+
+```bash
+POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/jest/policy/affected-client-probe-fake-adguard.e2e-spec.ts
+```
+
+The fake AdGuard records one query-log entry per probe query; these tests do not show how a real phone or laptop resolves the probe hostname on the classroom network.
+
+### D04 restricted Start (teacher APPLY, verification, opening gate)
+
+- `test/jest/policy/classroom-teacher-start.e2e-spec.ts` — the restricted Start orchestration: S6 authorization and ownership (including changes after the pre-check), the pinned and approved profile, unverifiable profiles, the server-generated operation ID, APPLY failure, verification failure, uncertain outcome, opening refused after verification, Cancel before opening and during APPLY, concurrent Starts, Start racing Cancel, restore failures, the derived restriction status, and the controller with approval simulated (realtime room refresh). The API Start itself still refuses restricted classes.
+- `test/jest/policy/classroom-opening-gate.e2e-spec.ts` — the opening gate and the guards that keep an `OPEN` class's restrictions (manual RESTORE, restoring RECONCILE, recovery), lease expiry.
+- `test/jest/policy/affected-client-probe-fake-adguard.e2e-spec.ts`, test 33 — a probe round on a class opened through Start.
+
+```bash
+POLICY_E2E_ALLOW_SCHEMA_DDL=1 pnpm test:e2e --runInBand --runTestsByPath test/jest/policy/classroom-teacher-start.e2e-spec.ts test/jest/policy/classroom-opening-gate.e2e-spec.ts
+```
+
+The live check on a test LAN is the [D04 LAN acceptance procedure](d04-teacher-start-lan-test.md) (prepared, not run).
+
 ## Guest playback (T13.83)
 
 Use the browser prerequisites above and start LiveKit. The API needs the matching LiveKit URL and signing credentials. These tests use a browser on the same computer, so `LIVEKIT_NODE_IP=127.0.0.1` in `infrastructure/docker/.env` is enough. A passing HTTP health check alone does not verify WebRTC connectivity.

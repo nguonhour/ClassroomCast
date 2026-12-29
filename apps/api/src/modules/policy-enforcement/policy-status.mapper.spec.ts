@@ -98,4 +98,67 @@ describe('derivePolicyStatus (T16.86)', () => {
       statusFlags: { unresolved: true, failed: true, restored: false },
     });
   });
+
+  it('does not report a recovery-restored lease as unresolved because of its stale apply operation', () => {
+    // Recovery finalization creates no PolicyOperation (D27): the lease is
+    // RESTORED while its last operation still records UNRESOLVED.
+    expect(
+      derivePolicyStatus({
+        leaseState: 'RESTORED',
+        operation: { action: 'APPLY', resultState: 'UNRESOLVED' },
+        hasDesiredProfile: true,
+        targetOwnership: null,
+      }),
+    ).toMatchObject({
+      uiStatus: 'RESTORED',
+      statusFlags: { restored: true, unresolved: false, failed: false },
+    });
+  });
+
+  it('always shows an unresolved target ownership as unresolved', () => {
+    expect(
+      derivePolicyStatus({
+        leaseState: 'RESTORED',
+        operation: { action: 'RESTORE', resultState: 'COMPLETED' },
+        hasDesiredProfile: true,
+        targetOwnership: 'UNRESOLVED',
+      }).statusFlags,
+    ).toMatchObject({ restored: true, unresolved: true });
+    expect(
+      derivePolicyStatus({
+        leaseState: null,
+        operation: null,
+        hasDesiredProfile: false,
+        targetOwnership: 'UNRESOLVED',
+      }).statusFlags.unresolved,
+    ).toBe(true);
+  });
+
+  it('keeps ordinary operation states unchanged, including an active owner', () => {
+    for (const targetOwnership of [undefined, null, 'ACTIVE'])
+      expect(
+        derivePolicyStatus({
+          leaseState: 'APPLYING',
+          operation: { action: 'APPLY', resultState: 'UNRESOLVED' },
+          hasDesiredProfile: true,
+          targetOwnership,
+        }).statusFlags,
+      ).toMatchObject({ applying: false, unresolved: true });
+    expect(
+      derivePolicyStatus({
+        leaseState: 'VERIFIED',
+        operation: { action: 'APPLY', resultState: 'COMPLETED' },
+        hasDesiredProfile: true,
+        targetOwnership: 'ACTIVE',
+      }).statusFlags,
+    ).toMatchObject({ verified: true, unresolved: false, failed: false });
+    expect(
+      derivePolicyStatus({
+        leaseState: null,
+        operation: null,
+        hasDesiredProfile: true,
+        targetOwnership: null,
+      }).statusFlags.unresolved,
+    ).toBe(false);
+  });
 });

@@ -12,6 +12,7 @@ import {
 } from '../guest-api';
 import { GuestOutcomeCard } from '../components/guest-outcome-card';
 import { GuestShell } from '../layouts/guest-shell';
+import { handlePolicyProbeRequest } from '../policy-probe';
 
 type GuardStatus =
   | { kind: 'checking' }
@@ -101,6 +102,11 @@ function Classroom({ classroomId }: { classroomId?: string }) {
           {
             'session:expired': () => {
               if (active) verifyAgain();
+            },
+            'policy:probe-requested': (notice) => {
+              if (active && notice.classroomSessionId === classroomId) {
+                void handlePolicyProbeRequest(notice);
+              }
             },
           },
         );

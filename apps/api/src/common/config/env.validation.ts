@@ -72,6 +72,13 @@ export const envValidationSchema = Joi.object({
     .max(1440)
     .default(120),
   POLICY_MAX_AUTO_RETRIES: Joi.number().integer().min(0).max(5).default(1),
+  // TODO(D04 S2): minimum lease time left before a restricted class may
+  // open. Proposed default, not an approved value.
+  POLICY_OPEN_MIN_LEASE_MINUTES: Joi.number()
+    .integer()
+    .min(0)
+    .max(1440)
+    .default(15),
 })
   .custom((settings: ProductionSecuritySettings, helpers) => {
     const errors = securityConfigurationErrors(settings);

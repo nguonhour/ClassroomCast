@@ -1,0 +1,115 @@
+{
+  "scopeId": "44405954-114d-4d6d-a49e-b9991cf651f9",
+  "scopeName": "AdGuard development network (shared single target)",
+  "adapterType": "ADGUARD_HOME",
+  "networkSelector": "<redacted-lan-subnet>",
+  "uiStatus": "VERIFIED",
+  "statusFlags": {
+    "desired": true,
+    "applying": false,
+    "verified": true,
+    "degraded": false,
+    "failed": false,
+    "restoring": false,
+    "restored": false,
+    "unresolved": false
+  },
+  "desired": {
+    "classroomSessionId": "16052276-8987-4ae0-a893-69cbea58e93f",
+    "policyProfileId": "b4c25d21-610b-4db8-93d4-903cb88c971b",
+    "policyProfileName": "AdGuard integration test (example.com)",
+    "policyVersionId": "d770031e-ee5c-4474-883a-222a664110f2",
+    "versionNumber": 1,
+    "originalConfiguration": {
+      "schemaVersion": 1,
+      "adapterType": "ADGUARD_HOME",
+      "adapterVersion": "v1.0.2",
+      "networkSelector": "<redacted-lan-subnet>",
+      "observedAt": "2026-12-28T17:50:09.471Z",
+      "protectionEnabled": true,
+      "filteringEnabled": true,
+      "userRules": [],
+      "blockedServices": {
+        "ids": [],
+        "schedule": {
+          "time_zone": "UTC"
+        }
+      }
+    },
+    "ownedChanges": {
+      "schemaVersion": 1,
+      "changes": [
+        {
+          "kind": "USER_RULE",
+          "value": "||example.com^",
+          "applied": true
+        },
+        {
+          "kind": "USER_RULE",
+          "value": "@@||example.org^",
+          "applied": true
+        }
+      ]
+    }
+  },
+  "lease": {
+    "id": "2397a2b5-92cd-4442-9408-3be5d4293984",
+    "classroomSessionId": "16052276-8987-4ae0-a893-69cbea58e93f",
+    "scopeId": "44405954-114d-4d6d-a49e-b9991cf651f9",
+    "policyVersionId": "d770031e-ee5c-4474-883a-222a664110f2",
+    "leaseState": "VERIFIED",
+    "expiresAt": "2026-12-28T19:50:09.415Z",
+    "createdAt": "2026-12-28T17:50:09.480Z",
+    "updatedAt": "2026-12-28T17:50:10.214Z"
+  },
+  "latestOperation": {
+    "id": "1dee0d26-7280-478d-ac0f-f6f93e3d5c68",
+    "policyLeaseId": "2397a2b5-92cd-4442-9408-3be5d4293984",
+    "operationId": "live-apply-20261229-01",
+    "action": "APPLY",
+    "requestedState": "ENFORCE_VERSION_1",
+    "acceptedState": "ACCEPTED",
+    "observedState": "OBSERVED",
+    "verifiedState": "VERIFIED",
+    "resultState": "COMPLETED",
+    "retryCount": 0,
+    "requestedAt": "2026-12-28T17:50:09.482Z",
+    "completedAt": "2026-12-28T17:50:10.212Z",
+    "verifiedAt": "2026-12-28T17:50:10.212Z",
+    "externalOperationReference": "adguard:<redacted-lan-subnet>"
+  },
+  "verification": {
+    "readBack": {
+      "passed": true,
+      "protectionEnabled": true,
+      "filteringEnabled": true,
+      "missingOwnedChanges": [],
+      "remainingOwnedChanges": [],
+      "missingBaselineRules": [],
+      "missingBaselineServices": [],
+      "externalAdditions": [],
+      "checkedAt": "2026-12-28T17:50:09.721Z"
+    },
+    "blockedDomainCheck": {
+      "domain": "example.com",
+      "expected": "BLOCKED",
+      "observed": "BLOCKED",
+      "passed": true,
+      "answers": ["0.0.0.0"],
+      "checkedAt": "2026-12-28T17:50:09.729Z",
+      "blockingMode": "default",
+      "ruleCorrelation": "RULE_MATCHED"
+    },
+    "allowedExceptionCheck": {
+      "domain": "example.org",
+      "expected": "ALLOWED",
+      "observed": "ALLOWED",
+      "passed": true,
+      "answers": ["172.66.157.237", "104.20.26.136"],
+      "checkedAt": "2026-12-28T17:50:10.108Z",
+      "blockingMode": "default"
+    },
+    "restoreBaselineMatched": null,
+    "checkedAt": "2026-12-28T17:50:10.212Z"
+  }
+}

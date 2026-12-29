@@ -16,8 +16,10 @@ import { DNS_RESOLVER_EXECUTOR } from '../../../src/adapters/adguard/dns-verific
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
 import { PolicyLeaseService } from '../../../src/modules/policy-enforcement/policy-lease.service';
+import { ADGUARD_MVP_TARGET } from '../../../src/modules/policy-enforcement/policy-target';
 import { ClassroomFixtures } from '../../fixtures/classroom-fixtures';
 import { FakeAdGuardServer } from '../../fixtures/fake-adguard-server';
+import { IsolatedPolicySchema } from '../../fixtures/isolated-policy-schema';
 
 describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', () => {
   let app: INestApplication<App>;
@@ -32,6 +34,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
   const profileIds: string[] = [];
   const leaseIds: string[] = [];
   const scopeIds: string[] = [];
+  let isolated: IsolatedPolicySchema;
+  let expectedTargetState: 'UNRESOLVED' | null;
 
   const http = () => request(app.getHttpServer());
 
@@ -67,6 +71,7 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     blockedDomains?: string[];
     allowedDomains?: string[];
     blockedServices?: string[];
+    classroomState?: 'CREATED' | 'OPEN';
   }) {
     const scopeId = await fixtures.createScope();
     scopeIds.push(scopeId);
@@ -107,7 +112,7 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       teacherId: netUserId,
       scopeId,
       issuedAt: new Date(),
-      state: 'OPEN',
+      state: options?.classroomState ?? 'OPEN',
     });
     await db.classroomSession.update({
       where: { id: classroom.id },
@@ -117,7 +122,15 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     return { scopeId, profileId: profile.id, versionId: version.id, classroom };
   }
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    isolated = new IsolatedPolicySchema();
+    await isolated.create();
+    expectedTargetState = null;
+    fakeAdGuard.reset();
+    userIds.length = 0;
+    profileIds.length = 0;
+    leaseIds.length = 0;
+    scopeIds.length = 0;
     process.env.ADGUARD_DNS_HOST = '127.0.0.1';
     process.env.POLICY_MAX_AUTO_RETRIES = '1';
 
@@ -135,6 +148,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     await app.init();
 
     db = app.get(PrismaService);
+    expect(await db.policyTargetOwnership.count()).toBe(0);
+    expect(await db.policyLease.count()).toBe(0);
     webOrigin = app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN');
     fixtures = new ClassroomFixtures(db, app.get(JoinCodeService));
 
@@ -144,59 +159,38 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
 
     const other = await createStaffAndLogin('NET');
     ungrantedCookie = other.cookie;
-  });
+  }, 30000);
 
-  beforeEach(() => {
-    fakeAdGuard.reset();
-  });
-
-  afterAll(async () => {
+  afterEach(async () => {
     try {
       if (db) {
-        await db.auditEvent.deleteMany({
+        const owners = await db.policyTargetOwnership.findMany();
+        expect(owners.map((owner) => owner.state)).toEqual(
+          expectedTargetState ? [expectedTargetState] : [],
+        );
+        const pending = await db.policyLease.findMany({
           where: {
-            OR: [
-              { actorUserId: { in: userIds } },
-              { scopeId: { in: scopeIds } },
-            ],
+            leaseState: {
+              in: [
+                'APPLYING',
+                'VERIFIED',
+                'DEGRADED',
+                'RESTORING',
+                'UNRESOLVED',
+              ],
+            },
           },
+          select: { leaseState: true },
         });
-        await db.policyOperation.deleteMany({
-          where: { policyLease: { scopeId: { in: scopeIds } } },
-        });
-        await db.policyLease.deleteMany({
-          where: {
-            OR: [{ id: { in: leaseIds } }, { scopeId: { in: scopeIds } }],
-          },
-        });
-        await db.authSessionToken.deleteMany({
-          where: { authSession: { userId: { in: userIds } } },
-        });
-        await db.authSession.deleteMany({
-          where: { userId: { in: userIds } },
-        });
-        await db.userRole.deleteMany({ where: { userId: { in: userIds } } });
-        await db.userScopeGrant.deleteMany({
-          where: { userId: { in: userIds } },
-        });
-        await db.policyVersionApproval.deleteMany({
-          where: { profileId: { in: profileIds } },
-        });
-        await db.policyProfileScope.deleteMany({
-          where: { profileId: { in: profileIds } },
-        });
-        await fixtures.cleanup();
-        await db.policyVersion.deleteMany({
-          where: { profileId: { in: profileIds } },
-        });
-        await db.policyProfile.deleteMany({
-          where: { id: { in: profileIds } },
-        });
+        expect(pending.map((lease) => lease.leaseState)).toEqual(
+          expectedTargetState ? ['UNRESOLVED'] : [],
+        );
       }
     } finally {
       await app?.close();
+      await isolated?.dispose();
     }
-  });
+  }, 30000);
 
   it('T16.75: exposes enforcement health status as up, degraded, and down', async () => {
     const upRes = await http()
@@ -298,7 +292,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     });
     leaseIds.push(lease.id);
 
-    await new PolicyLeaseService(db).onApplicationBootstrap();
+    const leases = app.get(PolicyLeaseService);
+    await leases.onApplicationBootstrap();
     const recovered = await db.policyLease.findUniqueOrThrow({
       where: { id: lease.id },
       include: { operations: true },
@@ -308,8 +303,18 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       originalConfiguration: baseline,
       operations: [{ action: 'RESTORE', resultState: 'UNRESOLVED' }],
     });
+    // The target is quarantined, not released, so operator recovery can start
+    // from it (recovery only claims an UNRESOLVED target).
+    expectedTargetState = 'UNRESOLVED';
+    const [target] = await db.policyTargetOwnership.findMany();
+    expect(target).toMatchObject({
+      state: 'UNRESOLVED',
+      recoveryAttemptId: null,
+    });
 
-    await new PolicyLeaseService(db).onApplicationBootstrap();
+    // A second start finds the quarantined target and changes nothing.
+    await leases.onApplicationBootstrap();
+    expect(await db.policyTargetOwnership.findMany()).toEqual([target]);
     const status = await http()
       .get(`/api/scopes/${scopeId}/status`)
       .set('Cookie', netCookie)
@@ -325,11 +330,52 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       .send({ classroomSessionId: classroom.id })
       .expect(409)
       .expect(({ body }) => {
-        expect(body).toMatchObject({ code: 'SCOPE_LEASE_CONFLICT' });
+        expect(body).toMatchObject({ code: 'ADGUARD_TARGET_BUSY' });
       });
   });
 
-  it('T16.96: opens a restricted class only after the policy lease is verified', async () => {
+  it('T16.92: bootstrap defers to a target another operation or recovery owns', async () => {
+    const { scopeId, classroom, versionId } =
+      await createScopeProfileAndClassroom();
+    const lease = await db.policyLease.create({
+      data: {
+        classroomSessionId: classroom.id,
+        scopeId,
+        policyVersionId: versionId,
+        leaseState: 'APPLYING',
+        expiresAt: new Date(Date.now() + 60_000),
+        ownedChanges: {},
+      },
+    });
+    // An APPLY still running in another API process holds the target.
+    await db.policyTargetOwnership.create({
+      data: {
+        targetKey: ADGUARD_MVP_TARGET,
+        ownerToken: randomUUID(),
+        state: 'ACTIVE',
+      },
+    });
+
+    await app.get(PolicyLeaseService).onApplicationBootstrap();
+
+    // Takeover and recovery decide; bootstrap neither relabels nor releases.
+    expect(
+      await db.policyLease.findUniqueOrThrow({ where: { id: lease.id } }),
+    ).toMatchObject({ leaseState: 'APPLYING' });
+    expect(
+      (await db.policyTargetOwnership.findMany()).map((row) => row.state),
+    ).toEqual(['ACTIVE']);
+
+    // Remove this test's simulated in-flight operation.
+    await db.policyLease.delete({ where: { id: lease.id } });
+    await db.policyTargetOwnership.deleteMany();
+  });
+
+  // origin/develop's T16.96 opened a restricted class once an operator had
+  // pre-applied a verified lease. That changes who triggers the policy (D04)
+  // and was not adopted in the merge: restricted start stays disabled until an
+  // approved restoration procedure exists. TODO(D04, T16.96)
+  it('T16.96: keeps restricted start disabled, even after an operator verified a lease', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom();
     const teacher = await createStaffAndLogin('TCH');
     await db.userScopeGrant.create({
@@ -354,36 +400,51 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       .post(`/api/scopes/${scopeId}/policy-operations`)
       .set('Origin', webOrigin)
       .set('Cookie', netCookie)
-      .send({
-        classroomSessionId: classroom.id,
-      })
+      .send({ classroomSessionId: classroom.id })
       .expect(200);
     const { lease } = applied.body as PolicyOperationStatusResponse;
     leaseIds.push(lease.id);
     expect(lease.leaseState).toBe('VERIFIED');
 
-    await db.policyLease.update({
-      where: { id: lease.id },
-      data: { expiresAt: new Date(Date.now() - 1000) },
-    });
-    await start().expect(409);
-    await db.policyLease.update({
-      where: { id: lease.id },
-      data: { expiresAt: new Date(Date.now() + 60_000) },
-    });
-    const opened = await start().expect(200);
-    expect(opened.body).toMatchObject({
-      classroomState: 'OPEN',
-      networkState: 'VERIFIED',
-    });
+    await start()
+      .expect(409)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          message: 'Restriction enforcement has not been verified',
+        });
+      });
+    expect(
+      await db.classroomSession.findUniqueOrThrow({
+        where: { id: classroom.id },
+      }),
+    ).toMatchObject({ classroomState: 'CREATED', openedAt: null });
+
+    await http()
+      .post(`/api/scopes/${scopeId}/restore`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ leaseId: lease.id })
+      .expect(200);
   });
 
   it.each([
-    { failures: 0, networkState: 'RESTORED', leaseState: 'RESTORED' },
-    { failures: 5, networkState: 'RESTORE_FAILED', leaseState: 'UNRESOLVED' },
+    // The class is ENDED only once no restriction remains; a failed restore
+    // keeps it ENDING with media closed until recovery restores the lease.
+    {
+      failures: 0,
+      classroomState: 'ENDED',
+      networkState: 'RESTORED',
+      leaseState: 'RESTORED',
+    },
+    {
+      failures: 5,
+      classroomState: 'ENDING',
+      networkState: 'RESTORE_FAILED',
+      leaseState: 'UNRESOLVED',
+    },
   ])(
     'T16.97: closes media independently when network state is $networkState',
-    async ({ failures, networkState, leaseState }) => {
+    async ({ failures, classroomState, networkState, leaseState }) => {
       const { scopeId, classroom } = await createScopeProfileAndClassroom();
       const teacher = await createStaffAndLogin('TCH');
       await db.classroomSession.update({
@@ -405,13 +466,15 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       expect(lease.leaseState).toBe('VERIFIED');
 
       fakeAdGuard.failNextSetRulesCount = failures;
+      // A failed closing restore leaves the target quarantined for recovery.
+      if (leaseState === 'UNRESOLVED') expectedTargetState = 'UNRESOLVED';
       const ended = await http()
         .post(`/api/sessions/${classroom.id}/end`)
         .set('Origin', webOrigin)
         .set('Cookie', teacher.cookie)
         .expect(200);
       expect(ended.body).toMatchObject({
-        classroomState: 'ENDED',
+        classroomState,
         mediaClosureUnresolved: false,
         networkState,
       });
@@ -422,7 +485,10 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
   );
 
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
-    const { scopeId, classroom } = await createScopeProfileAndClassroom();
+    // A manual restore is refused for an OPEN class (D04 item 9).
+    const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      classroomState: 'CREATED',
+    });
 
     // Staff without an active UserScopeGrant for this scope is denied.
     await http()
@@ -563,6 +629,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
   it('T16.83: marks lease DEGRADED (never VERIFIED) when an existing allow rule defeats blocking', async () => {
     fakeAdGuard.userRules.push('@@||distraction.test^');
     const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      // CREATED: a manual restore is refused for an OPEN class (D04).
+      classroomState: 'CREATED',
       blockedDomains: ['distraction.test'],
       allowedDomains: ['docs.local'],
       blockedServices: [],
@@ -587,80 +655,130 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     expect(body.verification.readBack?.passed).toBe(true);
     expect(body.verification.blockedDomainCheck?.passed).toBe(false);
     expect(body.operation.verifiedAt).toBeNull();
+    const restored = await http()
+      .post(`/api/scopes/${scopeId}/restore`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ leaseId: body.lease.id })
+      .expect(200);
+    expect(
+      (restored.body as PolicyOperationStatusResponse).lease.leaseState,
+    ).toBe('RESTORED');
   });
 
-  it('T16.90: reconciles a mid-operation apply failure via safe retry or marks UNRESOLVED without losing baseline', async () => {
+  it('T16.90: quarantines an ambiguous apply without retry or ordinary reconciliation', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom({
       blockedDomains: ['retry-block.test'],
       allowedDomains: ['docs.local'],
       blockedServices: [],
     });
-
-    // Transient failure on the first write -> automatic reconciliation retry recovers.
     fakeAdGuard.failNextSetRulesCount = 1;
-    const recoveredRes = await http()
+    const response = await http()
       .post(`/api/scopes/${scopeId}/policy-operations`)
       .set('Origin', webOrigin)
       .set('Cookie', netCookie)
       .send({ classroomSessionId: classroom.id })
       .expect(200);
-
-    const recovered = recoveredRes.body as PolicyOperationStatusResponse;
-    leaseIds.push(recovered.lease.id);
-    expect(recovered.uiStatus).toBe('VERIFIED');
-    expect(recovered.operation.retryCount).toBe(1);
-    expect(
-      (recovered.desired.originalConfiguration as ObservedConfiguration)
-        .userRules,
-    ).toEqual(['@@||school.local^', '||preexisting-malware.test^']);
-
-    // Restore so we can exercise persistent apply failure on the same scope.
-    await http()
-      .post(`/api/scopes/${scopeId}/restore`)
-      .set('Origin', webOrigin)
-      .set('Cookie', netCookie)
-      .send({})
-      .expect(200);
-
-    // Persistent failure exceeds auto-retry ceiling -> lease marked UNRESOLVED, baseline intact.
-    fakeAdGuard.failNextSetRulesCount = 5;
-    const failedRes = await http()
-      .post(`/api/scopes/${scopeId}/policy-operations`)
-      .set('Origin', webOrigin)
-      .set('Cookie', netCookie)
-      .send({ classroomSessionId: classroom.id })
-      .expect(200);
-
-    const unresolved = failedRes.body as PolicyOperationStatusResponse;
+    const unresolved = response.body as PolicyOperationStatusResponse;
     leaseIds.push(unresolved.lease.id);
+    expectedTargetState = 'UNRESOLVED';
     expect(unresolved.uiStatus).toBe('UNRESOLVED');
     expect(unresolved.lease.leaseState).toBe('UNRESOLVED');
     expect(unresolved.operation.resultState).toBe('UNRESOLVED');
     expect(unresolved.operation.verifiedAt).toBeNull();
+    expect(fakeAdGuard.setRulesCalls).toBe(1);
     expect(
       (unresolved.desired.originalConfiguration as ObservedConfiguration)
         .userRules,
     ).toEqual(['@@||school.local^', '||preexisting-malware.test^']);
-
-    // Once AdGuard recovers, operator calls /reconcile -> completes without losing baseline.
+    const owner = await db.policyTargetOwnership.findFirstOrThrow();
+    expect(owner.state).toBe('UNRESOLVED');
     fakeAdGuard.failNextSetRulesCount = 0;
-    const reconcileRes = await http()
+    const blocked = await http()
       .post(`/api/scopes/${scopeId}/reconcile`)
       .set('Origin', webOrigin)
       .set('Cookie', netCookie)
       .send({ leaseId: unresolved.lease.id, retry: true })
-      .expect(200);
-
-    const reconciledApply = reconcileRes.body as PolicyOperationStatusResponse;
-    expect(reconciledApply.uiStatus).toBe('VERIFIED');
+      .expect(409);
+    expect(blocked.body as unknown).toMatchObject({
+      code: 'ADGUARD_TARGET_BUSY',
+    });
+    const blockedApply = await http()
+      .post(`/api/scopes/${scopeId}/policy-operations`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ classroomSessionId: classroom.id })
+      .expect(409);
+    expect(blockedApply.body as unknown).toMatchObject({
+      code: 'ADGUARD_TARGET_BUSY',
+    });
+    const blockedRestore = await http()
+      .post(`/api/scopes/${scopeId}/restore`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ leaseId: unresolved.lease.id })
+      .expect(409);
+    expect(blockedRestore.body as unknown).toMatchObject({
+      code: 'ADGUARD_TARGET_BUSY',
+    });
+    expect(fakeAdGuard.setRulesCalls).toBe(1);
+    expect(await db.policyTargetOwnership.findFirstOrThrow()).toMatchObject({
+      ownerToken: owner.ownerToken,
+      state: 'UNRESOLVED',
+    });
     expect(
-      (reconciledApply.desired.originalConfiguration as ObservedConfiguration)
-        .userRules,
-    ).toEqual(['@@||school.local^', '||preexisting-malware.test^']);
+      (
+        await db.policyLease.findUniqueOrThrow({
+          where: { id: unresolved.lease.id },
+        })
+      ).leaseState,
+    ).toBe('UNRESOLVED');
   });
 
-  it('T16.91: surfaces UNRESOLVED on persistent restore failure and recovers safely on operator reconcile', async () => {
+  it('T16.90: reconciles a degraded but non-ambiguous apply', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      // CREATED: a manual restore is refused for an OPEN class (D04).
+      classroomState: 'CREATED',
+      blockedDomains: ['degraded-reconcile.test'],
+      allowedDomains: ['docs.local'],
+      blockedServices: [],
+    });
+    const applied = await http()
+      .post(`/api/scopes/${scopeId}/policy-operations`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({
+        classroomSessionId: classroom.id,
+        blockedVerifyDomain: 'docs.local',
+      })
+      .expect(200);
+    const degraded = applied.body as PolicyOperationStatusResponse;
+    leaseIds.push(degraded.lease.id);
+    expect(degraded.lease.leaseState).toBe('DEGRADED');
+    const reconciled = await http()
+      .post(`/api/scopes/${scopeId}/reconcile`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ leaseId: degraded.lease.id, retry: true })
+      .expect(200);
+    expect(
+      (reconciled.body as PolicyOperationStatusResponse).lease.leaseState,
+    ).toBe('VERIFIED');
+    const restored = await http()
+      .post(`/api/scopes/${scopeId}/restore`)
+      .set('Origin', webOrigin)
+      .set('Cookie', netCookie)
+      .send({ leaseId: degraded.lease.id })
+      .expect(200);
+    expect(
+      (restored.body as PolicyOperationStatusResponse).lease.leaseState,
+    ).toBe('RESTORED');
+  });
+
+  it('T16.91: quarantines an ambiguous restore and rejects ordinary reconciliation', async () => {
+    const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      // CREATED: a manual restore is refused for an OPEN class (D04).
+      classroomState: 'CREATED',
       blockedDomains: ['sticky-block.test'],
       allowedDomains: ['docs.local'],
       blockedServices: [],
@@ -686,6 +804,7 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
 
     const failedRestore =
       failedRestoreRes.body as PolicyOperationStatusResponse;
+    expectedTargetState = 'UNRESOLVED';
     expect(failedRestore.uiStatus).toBe('UNRESOLVED');
     expect(failedRestore.lease.leaseState).toBe('UNRESOLVED');
     expect(failedRestore.operation.resultState).toBe('UNRESOLVED');
@@ -700,22 +819,28 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     expect(unresolvedStatus.uiStatus).toBe('UNRESOLVED');
     expect(unresolvedStatus.statusFlags.unresolved).toBe(true);
 
-    // AdGuard recovers -> operator triggers /reconcile -> owned changes removed & verified RESTORED.
+    const calls = fakeAdGuard.setRulesCalls;
+    const owner = await db.policyTargetOwnership.findFirstOrThrow();
+    expect(owner.state).toBe('UNRESOLVED');
     fakeAdGuard.failNextSetRulesCount = 0;
-    const reconcileRes = await http()
+    const blocked = await http()
       .post(`/api/scopes/${scopeId}/reconcile`)
       .set('Origin', webOrigin)
       .set('Cookie', netCookie)
       .send({ leaseId, retry: true })
-      .expect(200);
-
-    const recoveredRestore = reconcileRes.body as PolicyOperationStatusResponse;
-    expect(recoveredRestore.uiStatus).toBe('RESTORED');
-    expect(recoveredRestore.lease.leaseState).toBe('RESTORED');
-    expect(recoveredRestore.operation.verifiedAt).not.toBeNull();
-    expect(fakeAdGuard.userRules).toEqual([
-      '@@||school.local^',
-      '||preexisting-malware.test^',
-    ]);
+      .expect(409);
+    expect(blocked.body as unknown).toMatchObject({
+      code: 'ADGUARD_TARGET_BUSY',
+    });
+    expect(fakeAdGuard.setRulesCalls).toBe(calls);
+    expect(await db.policyTargetOwnership.findFirstOrThrow()).toMatchObject({
+      ownerToken: owner.ownerToken,
+      state: 'UNRESOLVED',
+    });
+    expect(
+      (await db.policyLease.findUniqueOrThrow({ where: { id: leaseId } }))
+        .leaseState,
+    ).toBe('UNRESOLVED');
+    expect(fakeAdGuard.userRules).toContain('||sticky-block.test^');
   });
 });

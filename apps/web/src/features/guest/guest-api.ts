@@ -2,10 +2,13 @@ import type {
   AdmissionStatusResponse,
   ApiErrorResponse,
   ClassState,
+  IssuePolicyProbeRequest,
   JoinErrorCode,
   JoinRequest,
   JoinResponse,
   ParticipantSessionResponse,
+  PolicyProbeChallengeResponse,
+  PolicyProbeResultRequest,
   StudentAdmissionErrorCode,
 } from '@classroomcast/shared';
 import { apiFetch } from '@/shared/lib/api-client';
@@ -274,4 +277,54 @@ export function formatGuestTime24(iso: string): string {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
+}
+
+/**
+ * LIVE BACKEND ENDPOINT (`AffectedClientProbeController`, T16.82):
+ * `POST /api/sessions/:id/policy-probes` — asks for this device's one-time
+ * probe hostname. Returns `null` on any refusal; the probe is best effort.
+ */
+export async function issuePolicyProbeApi(
+  classroomSessionId: string,
+  input: IssuePolicyProbeRequest,
+): Promise<PolicyProbeChallengeResponse | null> {
+  try {
+    const response = await apiFetch(
+      `/sessions/${encodeURIComponent(classroomSessionId)}/policy-probes`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as PolicyProbeChallengeResponse;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * LIVE BACKEND ENDPOINT (`AffectedClientProbeController`, T16.82):
+ * `POST /api/sessions/:id/policy-probes/:probeId/result` — reports what this
+ * browser saw. The server treats the report as untrusted.
+ */
+export async function reportPolicyProbeApi(
+  classroomSessionId: string,
+  probeId: string,
+  input: PolicyProbeResultRequest,
+): Promise<boolean> {
+  try {
+    const response = await apiFetch(
+      `/sessions/${encodeURIComponent(classroomSessionId)}/policy-probes/${encodeURIComponent(probeId)}/result`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

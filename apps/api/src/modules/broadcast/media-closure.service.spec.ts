@@ -22,12 +22,14 @@ describe('MediaClosureService', () => {
     participant: { updateMany: jest.Mock };
     mediaGrant: { updateMany: jest.Mock };
     classroomSession: { updateMany: jest.Mock };
-    classOperation: { create: jest.Mock };
+    classOperation: { create: jest.Mock; findFirst: jest.Mock };
     auditEvent: { create: jest.Mock };
+    policyLease: { count: jest.Mock };
+    $queryRaw: jest.Mock;
   };
   let prisma: {
     classroomSession: { findUnique: jest.Mock };
-    classOperation: { findUnique: jest.Mock };
+    classOperation: { findUnique: jest.Mock; findFirst: jest.Mock };
     broadcastSession: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -42,12 +44,20 @@ describe('MediaClosureService', () => {
       classroomSession: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      classOperation: { create: jest.fn() },
+      classOperation: {
+        create: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       auditEvent: { create: jest.fn() },
+      policyLease: { count: jest.fn().mockResolvedValue(0) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     prisma = {
       classroomSession: { findUnique: jest.fn() },
-      classOperation: { findUnique: jest.fn() },
+      classOperation: {
+        findUnique: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       broadcastSession: { findMany: jest.fn() },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     };
@@ -138,6 +148,54 @@ describe('MediaClosureService', () => {
         completedAt: NOW.toISOString(),
       },
       idempotentReplay: false,
+    });
+  });
+
+  it('closes media but keeps the class ENDING while a policy lease is still active', async () => {
+    prisma.classroomSession.findUnique.mockResolvedValue({
+      id: CLASSROOM_ID,
+      teacherId: TEACHER_ID,
+      classroomState: 'OPEN',
+      endedAt: null,
+    });
+    prisma.classOperation.findUnique.mockResolvedValue(null);
+    prisma.broadcastSession.findMany.mockResolvedValue([]);
+    livekitRooms.terminateRoom.mockResolvedValue({ status: 'terminated' });
+    tx.broadcastSession.updateMany.mockResolvedValue({ count: 0 });
+    tx.participant.updateMany.mockResolvedValue({ count: 3 });
+    tx.policyLease.count.mockResolvedValue(1);
+    tx.classOperation.create.mockResolvedValue({
+      id: OPERATION_ROW_ID,
+      operationId: 'op-close-lease',
+      action: 'CLOSE_CLASSROOM_MEDIA',
+      progressState: 'COMPLETED',
+      resultState: 'CONFIRMED',
+      requestedVersion: null,
+      completedAt: NOW,
+    });
+    tx.auditEvent.create.mockResolvedValue({});
+
+    const result = await service.closeClassroomMedia({
+      classroomSessionId: CLASSROOM_ID,
+      teacher: TEACHER,
+      operationId: 'op-close-lease',
+      now: NOW,
+    });
+
+    expect(tx.classroomSession.updateMany).toHaveBeenLastCalledWith({
+      where: { id: CLASSROOM_ID, classroomState: 'ENDING' },
+      data: { classroomState: 'ENDING' },
+    });
+    expect(tx.participant.updateMany).toHaveBeenCalled();
+    expect(tx.auditEvent.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: 'END_CLASSROOM' }) as object,
+      }),
+    );
+    expect(result).toMatchObject({
+      classroomState: 'ENDING',
+      endedAt: null,
+      mediaClosureStatus: 'CONFIRMED',
     });
   });
 

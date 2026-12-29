@@ -3,7 +3,12 @@
   "rootDir": ".",
   "roots": ["<rootDir>/jest"],
   "testEnvironment": "node",
-  "setupFiles": ["<rootDir>/jest/setup-env.ts"],
+  "globalSetup": "<rootDir>/jest/global-setup.ts",
+  "globalTeardown": "<rootDir>/jest/global-teardown.ts",
+  "setupFiles": [
+    "<rootDir>/jest/setup-env.ts",
+    "<rootDir>/jest/isolated-database.ts"
+  ],
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"

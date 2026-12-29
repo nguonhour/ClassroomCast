@@ -118,6 +118,55 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Generic short-lived JSON storage. Every key expires; callers own their
+   * key namespace. These throw when Redis is unavailable so callers can map
+   * the failure to their own error code.
+   */
+  async getJson<T>(key: string): Promise<T | null> {
+    this.requireReady();
+    const raw = await this.client.get(key);
+    return raw === null ? null : (JSON.parse(raw) as T);
+  }
+
+  async setJson(key: string, value: unknown, ttlMs: number): Promise<void> {
+    this.requireReady();
+    await this.client.set(key, JSON.stringify(value), {
+      PX: Math.max(1, Math.trunc(ttlMs)),
+    });
+  }
+
+  /** Stores the value only when the key is absent; true when it was stored. */
+  async setJsonIfAbsent(
+    key: string,
+    value: unknown,
+    ttlMs: number,
+  ): Promise<boolean> {
+    this.requireReady();
+    const result = await this.client.set(key, JSON.stringify(value), {
+      NX: true,
+      PX: Math.max(1, Math.trunc(ttlMs)),
+    });
+    return result === 'OK';
+  }
+
+  /** Deletes the key only while it still holds `expected`; true when deleted. */
+  async deleteJsonIfEquals(key: string, expected: unknown): Promise<boolean> {
+    this.requireReady();
+    const deleted = await this.client.eval(
+      `if redis.call('GET', KEYS[1]) == ARGV[1] then
+         return redis.call('DEL', KEYS[1])
+       end
+       return 0`,
+      { keys: [key], arguments: [JSON.stringify(expected)] },
+    );
+    return deleted === 1;
+  }
+
+  private requireReady(): void {
+    if (!this.client.isReady) throw new Error('Redis unavailable');
+  }
+
   async ping(): Promise<void> {
     const result = await this.client.ping();
     if (result !== 'PONG') {

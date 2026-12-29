@@ -41,22 +41,24 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roleAssignments         UserRole[]            @relation("UserRoleRecipient")
-  roleAssignmentsBy       UserRole[]            @relation("UserRoleAssignedBy")
-  roleRevocationsBy       UserRole[]            @relation("UserRoleRevokedBy")
+  roleAssignments         UserRole[]                    @relation("UserRoleRecipient")
+  roleAssignmentsBy       UserRole[]                    @relation("UserRoleAssignedBy")
+  roleRevocationsBy       UserRole[]                    @relation("UserRoleRevokedBy")
   authSessions            AuthSession[]
-  scopeGrants             UserScopeGrant[]      @relation("UserScopeGrantRecipient")
-  scopeGrantsBy           UserScopeGrant[]      @relation("UserScopeGrantGrantedBy")
-  scopeRevocationsBy      UserScopeGrant[]      @relation("UserScopeGrantRevokedBy")
-  classroomSessions       ClassroomSession[]    @relation("ClassroomTeacher")
+  scopeGrants             UserScopeGrant[]              @relation("UserScopeGrantRecipient")
+  scopeGrantsBy           UserScopeGrant[]              @relation("UserScopeGrantGrantedBy")
+  scopeRevocationsBy      UserScopeGrant[]              @relation("UserScopeGrantRevokedBy")
+  classroomSessions       ClassroomSession[]            @relation("ClassroomTeacher")
   auditEvents             AuditEvent[]
   admissionDecisions      AdmissionRequest[]
   mediaGrants             MediaGrant[]
-  attendanceFinalisations ClassroomSession[]    @relation("ClassroomAttendanceFinalisedBy")
-  rosterEntriesCreated    ExpectedRosterEntry[] @relation("RosterEntryCreatedBy")
-  rosterEntriesRemoved    ExpectedRosterEntry[] @relation("RosterEntryRemovedBy")
-  attendanceCorrections   AttendanceRecord[]    @relation("AttendanceCorrectedBy")
-  settingsUpdates         SystemSetting[]       @relation("SystemSettingUpdatedBy")
+  attendanceFinalisations ClassroomSession[]            @relation("ClassroomAttendanceFinalisedBy")
+  rosterEntriesCreated    ExpectedRosterEntry[]         @relation("RosterEntryCreatedBy")
+  rosterEntriesRemoved    ExpectedRosterEntry[]         @relation("RosterEntryRemovedBy")
+  attendanceCorrections   AttendanceRecord[]            @relation("AttendanceCorrectedBy")
+  settingsUpdates         SystemSetting[]               @relation("SystemSettingUpdatedBy")
+  recoveryAttempts        PolicyRecoveryAttempt[]
+  recoveryPlans           PolicyRecoveryExecutionPlan[]
 
   @@map("users")
 }
@@ -474,11 +476,12 @@ model EnforcementScope {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  profiles    PolicyProfileScope[]
-  grants      UserScopeGrant[]
-  leases      PolicyLease[]
-  classrooms  ClassroomSession[]
-  auditEvents AuditEvent[]
+  profiles         PolicyProfileScope[]
+  grants           UserScopeGrant[]
+  leases           PolicyLease[]
+  classrooms       ClassroomSession[]
+  auditEvents      AuditEvent[]
+  recoveryAttempts PolicyRecoveryAttempt[]
 
   @@map("enforcement_scopes")
 }
@@ -517,10 +520,11 @@ model PolicyLease {
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  classroomSession ClassroomSession  @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_lease_classroom_fk")
-  scope            EnforcementScope  @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_lease_scope_fk")
-  policyVersion    PolicyVersion     @relation(fields: [policyVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_lease_version_fk")
+  classroomSession ClassroomSession        @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_lease_classroom_fk")
+  scope            EnforcementScope        @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_lease_scope_fk")
+  policyVersion    PolicyVersion           @relation(fields: [policyVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_lease_version_fk")
   operations       PolicyOperation[]
+  recoveryAttempts PolicyRecoveryAttempt[]
 
   @@map("policy_leases")
 }
@@ -529,6 +533,8 @@ model PolicyOperation {
   id                         String    @id @default(uuid()) @db.Uuid
   policyLeaseId              String    @map("policy_lease_id") @db.Uuid
   operationId                String    @map("operation_id") @db.Text
+  // NULL identifies legacy operations whose request cannot be safely replayed.
+  requestFingerprint         String?   @map("request_fingerprint") @db.Text
   action                     String    @db.VarChar(64)
   requestedState             String    @map("requested_state") @db.Text
   acceptedState              String?   @map("accepted_state") @db.Text
@@ -546,6 +552,97 @@ model PolicyOperation {
 
   @@unique([policyLeaseId, operationId], map: "policy_operation_lease_key_uq")
   @@map("policy_operations")
+}
+
+// One row represents an owned or quarantined effective enforcement target.
+// Rows are removed only by the current owner after successful completion.
+model PolicyTargetOwnership {
+  targetKey         String   @id @map("target_key") @db.Text
+  ownerToken        String   @map("owner_token") @db.Text
+  state             String   @db.Text
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  recoveryAttemptId String?  @unique(map: "policy_target_recovery_attempt_uq") @map("recovery_attempt_id") @db.Uuid
+
+  recoveryAttempt PolicyRecoveryAttempt? @relation(fields: [recoveryAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "policy_target_recovery_attempt_fk")
+
+  @@map("policy_target_ownership")
+}
+
+// The ownership row is transient; this history retains its non-secret target identity.
+model PolicyRecoveryAttempt {
+  id                       String    @id @default(uuid()) @db.Uuid
+  targetKey                String    @map("target_key") @db.Text
+  scopeId                  String    @map("scope_id") @db.Uuid
+  policyLeaseId            String?   @map("policy_lease_id") @db.Uuid
+  initiatedByUserId        String    @map("initiated_by_user_id") @db.Uuid
+  status                   String    @db.Text
+  workersStoppedAttestedAt DateTime  @map("workers_stopped_attested_at") @db.Timestamptz(6)
+  adguardRestartAttestedAt DateTime  @map("adguard_restart_attested_at") @db.Timestamptz(6)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  completedAt              DateTime? @map("completed_at") @db.Timestamptz(6)
+  failureCode              String?   @map("failure_code") @db.VarChar(64)
+  verificationSummary      Json?     @map("verification_summary") @db.JsonB
+
+  scope          EnforcementScope                   @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_attempt_scope_fk")
+  policyLease    PolicyLease?                       @relation(fields: [policyLeaseId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_attempt_lease_fk")
+  initiatedBy    User                               @relation(fields: [initiatedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_attempt_user_fk")
+  ownership      PolicyTargetOwnership?
+  findings       PolicyRecoveryFinding[]
+  auditEvents    AuditEvent[]
+  inspections    PolicyRecoveryInspectionSnapshot[]
+  executionPlans PolicyRecoveryExecutionPlan[]
+
+  @@index([scopeId, createdAt], map: "recovery_attempt_scope_created_idx")
+  @@index([policyLeaseId], map: "recovery_attempt_lease_idx")
+  @@map("policy_recovery_attempts")
+}
+
+model PolicyRecoveryFinding {
+  id                 String   @id @default(uuid()) @db.Uuid
+  recoveryAttemptId  String   @map("recovery_attempt_id") @db.Uuid
+  inspectionRevision Int      @map("inspection_revision")
+  kind               String   @db.VarChar(32)
+  value              String   @db.VarChar(2048)
+  baselineCount      Int      @map("baseline_count")
+  observedCount      Int      @map("observed_count")
+  snapshotApplied    Boolean? @map("snapshot_applied")
+  observedAt         DateTime @map("observed_at") @db.Timestamptz(6)
+  resolutionState    String   @map("resolution_state") @db.VarChar(32)
+
+  recoveryAttempt PolicyRecoveryAttempt @relation(fields: [recoveryAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_finding_attempt_fk")
+
+  @@index([recoveryAttemptId, inspectionRevision], map: "recovery_finding_attempt_revision_idx")
+  @@map("policy_recovery_findings")
+}
+
+// A complete, secret-free management snapshot bound to an inspection revision.
+model PolicyRecoveryInspectionSnapshot {
+  id                    String                @id @default(uuid()) @db.Uuid
+  recoveryAttemptId     String                @map("recovery_attempt_id") @db.Uuid
+  inspectionRevision    Int                   @map("inspection_revision")
+  observedConfiguration Json                  @map("observed_configuration") @db.JsonB
+  observedAt            DateTime              @map("observed_at") @db.Timestamptz(6)
+  recoveryAttempt       PolicyRecoveryAttempt @relation(fields: [recoveryAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_snapshot_attempt_fk")
+
+  @@unique([recoveryAttemptId, inspectionRevision], map: "recovery_snapshot_revision_uq")
+  @@map("policy_recovery_inspection_snapshots")
+}
+
+// A plan is evidence only. Its presence does not authorize execution or release.
+model PolicyRecoveryExecutionPlan {
+  id                 String                @id @default(uuid()) @db.Uuid
+  recoveryAttemptId  String                @map("recovery_attempt_id") @db.Uuid
+  inspectionRevision Int                   @map("inspection_revision")
+  createdByUserId    String                @map("created_by_user_id") @db.Uuid
+  plan               Json                  @db.JsonB
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  recoveryAttempt    PolicyRecoveryAttempt @relation(fields: [recoveryAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_plan_attempt_fk")
+  createdBy          User                  @relation(fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "recovery_plan_user_fk")
+
+  @@index([recoveryAttemptId, inspectionRevision], map: "recovery_plan_revision_idx")
+  @@map("policy_recovery_execution_plans")
 }
 
 // ─── Operations and audit ───────────────────────────────────────────────────
@@ -620,15 +717,19 @@ model AuditEvent {
   classroomSessionId String?  @map("classroom_session_id") @db.Uuid
   scopeId            String?  @map("scope_id") @db.Uuid
   operationId        String?  @map("operation_id") @db.Text
+  recoveryAttemptId  String?  @map("recovery_attempt_id") @db.Uuid
+  recoveryDetails    Json?    @map("recovery_details") @db.JsonB
 
-  actorUser        User?             @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_actor_user_fk")
-  classroomSession ClassroomSession? @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_classroom_fk")
-  scope            EnforcementScope? @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_scope_fk")
+  actorUser        User?                  @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_actor_user_fk")
+  classroomSession ClassroomSession?      @relation(fields: [classroomSessionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_classroom_fk")
+  scope            EnforcementScope?      @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_scope_fk")
+  recoveryAttempt  PolicyRecoveryAttempt? @relation(fields: [recoveryAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "audit_event_recovery_attempt_fk")
 
   @@index([occurredAt(sort: Desc)], map: "audit_event_occurred_idx")
   @@index([actorUserId, occurredAt(sort: Desc)], map: "audit_event_actor_idx")
   @@index([classroomSessionId, occurredAt(sort: Desc)], map: "audit_event_classroom_idx")
   @@index([scopeId, occurredAt(sort: Desc)], map: "audit_event_scope_idx")
+  @@index([recoveryAttemptId, occurredAt(sort: Desc)], map: "audit_event_recovery_idx")
   @@map("audit_events")
 }
 

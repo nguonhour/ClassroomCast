@@ -109,6 +109,84 @@ describe('broadcast realtime notices', () => {
   });
 });
 
+describe('affected-client probe requests (T16.82)', () => {
+  function guest(subjectId: string, kind = 'guest', connected = true) {
+    return {
+      data: { scope: { kind, classroomId: 'class-1' }, subjectId },
+      connected,
+      emit: jest.fn(),
+    };
+  }
+
+  function serverWith(peers: Record<string, ReturnType<typeof guest>>) {
+    const server = new RealtimeServer(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    Object.assign(server, {
+      io: {
+        sockets: {
+          adapter: {
+            rooms: new Map([
+              ['classroom:class-1', new Set(Object.keys(peers))],
+              ['teacher:class-1', new Set(['teacher'])],
+            ]),
+          },
+          sockets: new Map(Object.entries(peers)),
+        },
+      },
+    });
+    return server;
+  }
+
+  it('lists each connected guest once', () => {
+    const server = serverWith({
+      a1: guest('student-a'),
+      a2: guest('student-a'),
+      b: guest('student-b'),
+      gone: guest('student-c', 'guest', false),
+    });
+    expect(server.connectedAdmittedParticipants('class-1').sort()).toEqual([
+      'student-a',
+      'student-b',
+    ]);
+    expect(server.connectedAdmittedParticipants('class-2')).toEqual([]);
+  });
+
+  it('sends the notice only to the selected participants, on every socket they have', () => {
+    const peers = {
+      a1: guest('student-a'),
+      a2: guest('student-a'),
+      b: guest('student-b'),
+      staff: guest('student-b', 'staff'),
+    };
+    const server = serverWith(peers);
+    const notice = {
+      classroomSessionId: 'class-1',
+      roundId: 'round-1',
+      expiresAt: '2026-12-28T10:02:00.000Z',
+    };
+    server.requestPolicyProbe(['student-a'], {
+      ...notice,
+      domain: 'example.com',
+    } as typeof notice);
+    expect(peers.a1.emit).toHaveBeenCalledWith(
+      'policy:probe-requested',
+      notice,
+    );
+    expect(peers.a2.emit).toHaveBeenCalledWith(
+      'policy:probe-requested',
+      notice,
+    );
+    expect(peers.b.emit).not.toHaveBeenCalled();
+    expect(peers.staff.emit).not.toHaveBeenCalled();
+  });
+});
+
 describe('attendance realtime notices', () => {
   it('delivers the class ID to both owner tabs and filters other sessions', async () => {
     const socket = (

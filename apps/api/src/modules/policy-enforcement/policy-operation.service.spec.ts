@@ -17,6 +17,7 @@ import type { PrismaService } from '../../common/database/prisma.service';
 import { PolicyLeaseService } from './policy-lease.service';
 import { PolicyOperationService } from './policy-operation.service';
 import { PolicyReconciliationService } from './policy-reconciliation.service';
+import type { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 
 interface FakeLeaseRow {
   id: string;
@@ -35,6 +36,7 @@ interface FakeOpRow {
   id: string;
   policyLeaseId: string;
   operationId: string;
+  requestFingerprint: string | null;
   action: string;
   requestedState: string;
   acceptedState: string | null;
@@ -134,7 +136,16 @@ function createHarness() {
       findUnique: jest.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(where.id === classroom.id ? classroom : null),
       ),
-      findFirst: jest.fn(() => Promise.resolve(classroom)),
+      // The only classroom: lease acquisition's search for another open or
+      // ending classroom (`id: { not }`) finds none.
+      findFirst: jest.fn(({ where }: { where?: { id?: { not?: string } } }) =>
+        Promise.resolve(where?.id?.not === classroom.id ? null : classroom),
+      ),
+    },
+    policyVersion: {
+      findUnique: jest.fn(({ where }: { where: { id: string } }) =>
+        Promise.resolve(where.id === version.id ? version : null),
+      ),
     },
     policyProfile: {
       findUnique: jest.fn(({ where }: { where: { id: string } }) =>
@@ -221,6 +232,10 @@ function createHarness() {
         },
       ),
     },
+    // Status projection reads the shared target's ownership; free here.
+    policyTargetOwnership: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
     policyOperation: {
       findFirst: jest.fn(
         ({
@@ -272,6 +287,7 @@ function createHarness() {
           id: nextId(),
           policyLeaseId: data.policyLeaseId!,
           operationId: data.operationId!,
+          requestFingerprint: data.requestFingerprint ?? null,
           action: data.action!,
           requestedState: data.requestedState!,
           acceptedState: null,
@@ -348,6 +364,38 @@ function createHarness() {
       };
       return Promise.resolve();
     },
+    getDnsInfo: () =>
+      Promise.resolve({
+        blockingMode: 'default',
+        blockingIpv4: '',
+        blockingIpv6: '',
+        protectionEnabled: adguardState.protectionEnabled,
+      }),
+    getRewrites: () => Promise.resolve([]),
+    // Mirrors AdGuard's query log for the blocked answers the executor gives.
+    queryLog: ({ search = '' }: { search?: string } = {}) => {
+      const rule = `||${search}^`;
+      const filtered =
+        adguardState.userRules.includes(rule) &&
+        !adguardState.userRules.includes(`@@${rule}`);
+      return Promise.resolve({
+        entries: filtered
+          ? [
+              {
+                time: new Date().toISOString(),
+                questionName: search,
+                questionType: 'A',
+                reason: 'FilteredBlackList',
+                status: 'NOERROR',
+                ruleTexts: [rule],
+                customRuleTexts: [rule],
+                clientMatched: null,
+              },
+            ]
+          : [],
+        oldest: null,
+      });
+    },
   } as unknown as AdGuardClient;
 
   const dnsExecutor: DnsResolverExecutor = {
@@ -371,14 +419,35 @@ function createHarness() {
   });
 
   const adapter = new AdGuardPolicyAdapter(adguardClient);
-  const dnsVerifier = new DnsVerificationService(config, dnsExecutor);
-  const leaseService = new PolicyLeaseService(db);
+  const dnsVerifier = new DnsVerificationService(
+    config,
+    adguardClient,
+    dnsExecutor,
+  );
+  let owned = false;
+  const ownership = {
+    run: async <T>(action: () => Promise<T>): Promise<T> => {
+      if (owned) throw new ConflictException({ code: 'ADGUARD_TARGET_BUSY' });
+      owned = true;
+      try {
+        return await action();
+      } finally {
+        owned = false;
+      }
+    },
+    beforeMutation: () => Promise.resolve(),
+    assertCurrentOwner: () => Promise.resolve(),
+    updateOperation: (args: Parameters<typeof db.policyOperation.update>[0]) =>
+      db.policyOperation.update(args),
+  } as unknown as PolicyTargetOwnershipService;
+  const leaseService = new PolicyLeaseService(db, ownership);
   const reconciliationService = new PolicyReconciliationService(
     db,
     config,
     adapter,
     dnsVerifier,
     leaseService,
+    ownership,
   );
   const operationService = new PolicyOperationService(
     db,
@@ -387,6 +456,7 @@ function createHarness() {
     dnsVerifier,
     leaseService,
     reconciliationService,
+    ownership,
   );
 
   return {
@@ -394,6 +464,8 @@ function createHarness() {
     classroom,
     grantedUserId,
     adguardState,
+    adguardClient,
+    isOwned: () => owned,
     leases,
     ops,
     audits,
@@ -402,6 +474,273 @@ function createHarness() {
 }
 
 describe('PolicyOperationService & PolicyReconciliationService (T16.80–T16.91)', () => {
+  it('holds target ownership while reading baseline, writing and reading back', async () => {
+    const h = createHarness();
+    const read = h.adguardClient.getFilteringStatus.bind(h.adguardClient);
+    const write = h.adguardClient.setFilteringRules.bind(h.adguardClient);
+    let reads = 0;
+    jest
+      .spyOn(h.adguardClient, 'getFilteringStatus')
+      .mockImplementation(async () => {
+        expect(h.isOwned()).toBe(true);
+        reads += 1;
+        return read();
+      });
+    jest
+      .spyOn(h.adguardClient, 'setFilteringRules')
+      .mockImplementation(async (rules) => {
+        expect(h.isOwned()).toBe(true);
+        return write(rules);
+      });
+    await h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+      classroomSessionId: h.classroom.id,
+    });
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(h.isOwned()).toBe(false);
+  });
+
+  it('rejects restore while apply read-back verification is in flight', async () => {
+    const h = createHarness();
+    let releaseRead!: () => void;
+    let signalRead!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalRead = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
+    const read = h.adguardClient.getFilteringStatus.bind(h.adguardClient);
+    let reads = 0;
+    jest
+      .spyOn(h.adguardClient, 'getFilteringStatus')
+      .mockImplementation(async () => {
+        reads += 1;
+        if (reads === 3) {
+          signalRead();
+          await released;
+        }
+        return read();
+      });
+    const apply = h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+      classroomSessionId: h.classroom.id,
+    });
+    await started;
+    try {
+      await expect(
+        h.operationService.restorePolicy(h.grantedUserId, h.scope.id),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+    } finally {
+      releaseRead();
+      await apply;
+    }
+  });
+
+  it('returns an identical completed apply and rejects a changed request', async () => {
+    const h = createHarness();
+    const input = {
+      classroomSessionId: h.classroom.id,
+      operationId: 'retry-apply',
+    };
+    const first = await h.operationService.applyPolicy(
+      h.grantedUserId,
+      h.scope.id,
+      input,
+    );
+    const write = jest.spyOn(h.adguardClient, 'setFilteringRules');
+    const retry = await h.operationService.applyPolicy(
+      h.grantedUserId,
+      h.scope.id,
+      input,
+    );
+    expect(retry.operation.id).toBe(first.operation.id);
+    expect(write).not.toHaveBeenCalled();
+    await expect(
+      h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+        ...input,
+        blockedVerifyDomain: 'different.test',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'OPERATION_ID_REUSED' } });
+    h.ops[0].requestFingerprint = null;
+    await expect(
+      h.operationService.applyPolicy(h.grantedUserId, h.scope.id, input),
+    ).rejects.toMatchObject({ response: { code: 'OPERATION_ID_REUSED' } });
+  });
+
+  it('returns an identical completed restore and rejects changed parameters', async () => {
+    const h = createHarness();
+    const applied = await h.operationService.applyPolicy(
+      h.grantedUserId,
+      h.scope.id,
+      {
+        classroomSessionId: h.classroom.id,
+        operationId: 'before-retry-restore',
+      },
+    );
+    const input = { leaseId: applied.lease.id, operationId: 'retry-restore' };
+    const first = await h.operationService.restorePolicy(
+      h.grantedUserId,
+      h.scope.id,
+      input,
+    );
+    const write = jest.spyOn(h.adguardClient, 'setFilteringRules');
+    const retry = await h.operationService.restorePolicy(
+      h.grantedUserId,
+      h.scope.id,
+      input,
+    );
+    expect(retry.operation.id).toBe(first.operation.id);
+    expect(write).not.toHaveBeenCalled();
+    await expect(
+      h.operationService.restorePolicy(h.grantedUserId, h.scope.id, {
+        ...input,
+        blockedVerifyDomain: 'different.test',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'OPERATION_ID_REUSED' } });
+  });
+
+  it('rejects a second scope while the shared AdGuard target has an active lease', async () => {
+    const h = createHarness();
+    await h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+      classroomSessionId: h.classroom.id,
+      operationId: 'first-scope-apply',
+    });
+
+    h.scope.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    h.classroom.scopeId = h.scope.id;
+    await expect(
+      h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+        classroomSessionId: h.classroom.id,
+        operationId: 'second-scope-apply',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'SCOPE_LEASE_CONFLICT' } });
+    expect(h.leases).toHaveLength(1);
+  });
+
+  it('does not report restoration while an earlier apply write is still in flight', async () => {
+    const h = createHarness();
+    let releaseWrite!: () => void;
+    let signalWrite!: () => void;
+    const writeStarted = new Promise<void>((resolve) => {
+      signalWrite = resolve;
+    });
+    const writeReleased = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const write = h.adguardClient.setFilteringRules.bind(h.adguardClient);
+    jest
+      .spyOn(h.adguardClient, 'setFilteringRules')
+      .mockImplementationOnce(async (rules) => {
+        signalWrite();
+        await writeReleased;
+        await write(rules);
+      });
+
+    const apply = h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+      classroomSessionId: h.classroom.id,
+      operationId: 'delayed-apply',
+    });
+    await writeStarted;
+    try {
+      await expect(
+        h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+          classroomSessionId: h.classroom.id,
+          operationId: 'delayed-apply',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      await expect(
+        h.operationService.reconcilePolicy(h.grantedUserId, h.scope.id),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      const result = await Promise.allSettled([
+        h.operationService.restorePolicy(h.grantedUserId, h.scope.id, {
+          operationId: 'concurrent-restore',
+        }),
+      ]);
+      expect(result[0].status).toBe('rejected');
+    } finally {
+      releaseWrite();
+      await apply;
+    }
+  });
+
+  it('rejects apply, duplicate restore and reconciliation while restore is writing', async () => {
+    const h = createHarness();
+    await h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+      classroomSessionId: h.classroom.id,
+      operationId: 'before-restore',
+    });
+    let releaseWrite!: () => void;
+    let signalWrite!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalWrite = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const write = h.adguardClient.setFilteringRules.bind(h.adguardClient);
+    jest
+      .spyOn(h.adguardClient, 'setFilteringRules')
+      .mockImplementationOnce(async (rules) => {
+        signalWrite();
+        await released;
+        return write(rules);
+      });
+    const restore = h.operationService.restorePolicy(
+      h.grantedUserId,
+      h.scope.id,
+      {
+        operationId: 'delayed-restore',
+      },
+    );
+    await started;
+    try {
+      await expect(
+        h.operationService.restorePolicy(h.grantedUserId, h.scope.id, {
+          operationId: 'delayed-restore',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      await expect(
+        h.operationService.applyPolicy(h.grantedUserId, h.scope.id, {
+          classroomSessionId: h.classroom.id,
+        }),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+      await expect(
+        h.operationService.reconcilePolicy(h.grantedUserId, h.scope.id),
+      ).rejects.toMatchObject({ response: { code: 'ADGUARD_TARGET_BUSY' } });
+    } finally {
+      releaseWrite();
+      await restore;
+    }
+  });
+
+  it('does not automatically retry an ambiguous AdGuard write', async () => {
+    const h = createHarness();
+    h.adguardState.failSetRulesRemaining = 5;
+    const write = jest.spyOn(h.adguardClient, 'setFilteringRules');
+
+    const result = await h.operationService.applyPolicy(
+      h.grantedUserId,
+      h.scope.id,
+      { classroomSessionId: h.classroom.id, operationId: 'ambiguous-apply' },
+    );
+
+    expect(result.lease.leaseState).toBe('UNRESOLVED');
+    expect(write).toHaveBeenCalledTimes(1);
+    await expect(
+      h.operationService.restorePolicy(h.grantedUserId, h.scope.id, {
+        leaseId: result.lease.id,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADGUARD_TARGET_UNRESOLVED' },
+    });
+    await expect(
+      h.operationService.reconcilePolicy(h.grantedUserId, h.scope.id, {
+        leaseId: result.lease.id,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADGUARD_TARGET_UNRESOLVED' },
+    });
+  });
+
   it('enforces scope grants, exposes DESIRED -> VERIFIED -> RESTORED, preserves campus IT rules, and rejects conflicting active leases', async () => {
     const h = createHarness();
 
@@ -458,7 +797,7 @@ describe('PolicyOperationService & PolicyReconciliationService (T16.80–T16.91)
     });
   });
 
-  it('reconciles failed apply via safe retry or marks UNRESOLVED without losing originalConfiguration (T16.90)', async () => {
+  it('keeps an ambiguous apply unresolved and preserves its original configuration', async () => {
     const h = createHarness();
     h.adguardState.failSetRulesRemaining = 5;
 
@@ -474,18 +813,22 @@ describe('PolicyOperationService & PolicyReconciliationService (T16.80–T16.91)
     ]);
 
     h.adguardState.failSetRulesRemaining = 0;
-    const recovered = await h.operationService.reconcilePolicy(
-      h.grantedUserId,
-      h.scope.id,
-      { leaseId: failed.lease.id, retry: true },
-    );
-    expect(recovered.uiStatus).toBe('VERIFIED');
-    expect(recovered.desired.originalConfiguration?.userRules).toEqual([
+    await expect(
+      h.operationService.reconcilePolicy(h.grantedUserId, h.scope.id, {
+        leaseId: failed.lease.id,
+        retry: true,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADGUARD_TARGET_UNRESOLVED' },
+    });
+    expect(h.leases[0].leaseState).toBe('UNRESOLVED');
+    expect(h.leases[0].originalConfiguration?.userRules).toEqual([
       '@@||school.local^',
     ]);
+    expect(h.adguardState.userRules).toEqual(['@@||school.local^']);
   });
 
-  it('keeps lease UNRESOLVED on failed restore and recovers safely on operator reconcile (T16.91)', async () => {
+  it('keeps an ambiguous restore unresolved and rejects ordinary reconciliation', async () => {
     const h = createHarness();
     const applied = await h.operationService.applyPolicy(
       h.grantedUserId,
@@ -505,13 +848,39 @@ describe('PolicyOperationService & PolicyReconciliationService (T16.80–T16.91)
     expect(failedRestore.operation.verifiedAt).toBeNull();
 
     h.adguardState.failSetRulesRemaining = 0;
-    const reconciled = await h.operationService.reconcilePolicy(
+    await expect(
+      h.operationService.reconcilePolicy(h.grantedUserId, h.scope.id, {
+        leaseId: applied.lease.id,
+        retry: true,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADGUARD_TARGET_UNRESOLVED' },
+    });
+    expect(h.leases[0].leaseState).toBe('UNRESOLVED');
+    expect(h.adguardState.userRules).toContain('||distraction.test^');
+  });
+
+  it('reconciles a degraded, non-ambiguous apply without overwriting its baseline', async () => {
+    const h = createHarness();
+    const applied = await h.operationService.applyPolicy(
+      h.grantedUserId,
+      h.scope.id,
+      { classroomSessionId: h.classroom.id, operationId: 'degraded-apply' },
+    );
+    h.adguardState.userRules = h.adguardState.userRules.filter(
+      (rule) => rule !== '||distraction.test^',
+    );
+    h.leases[0].leaseState = 'DEGRADED';
+
+    const recovered = await h.operationService.reconcilePolicy(
       h.grantedUserId,
       h.scope.id,
       { leaseId: applied.lease.id, retry: true },
     );
-    expect(reconciled.uiStatus).toBe('RESTORED');
-    expect(reconciled.operation.verifiedAt).not.toBeNull();
-    expect(h.adguardState.userRules).toEqual(['@@||school.local^']);
+    expect(recovered.uiStatus).toBe('VERIFIED');
+    expect(recovered.desired.originalConfiguration?.userRules).toEqual([
+      '@@||school.local^',
+    ]);
+    expect(h.adguardState.userRules).toContain('||distraction.test^');
   });
 });
