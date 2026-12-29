@@ -62,6 +62,28 @@ export interface AttendanceResponse {
 }
 
 /**
+ * `200` result of `GET /api/sessions/:id/attendance/summary` (T21.04). Each
+ * student counts once, by the result that applies after any correction.
+ */
+export interface AttendanceSummary extends Omit<
+  AttendanceResponse,
+  'students' | 'unmatched'
+> {
+  /** Students on the expected roster: the sum of the four results. */
+  expected: number;
+  present: number;
+  late: number;
+  pending: number;
+  absent: number;
+  /** Present and Late out of `expected`, rounded; `0` with no roster. */
+  attendedPercent: number;
+  /** Students whose result the teacher corrected. */
+  corrected: number;
+  /** Guests who were let in but match nobody on the list. Not counted. */
+  unmatched: number;
+}
+
+/**
  * Body of `POST /api/sessions/:id/attendance/:entryId/match`. Returns the
  * student's `StudentAttendance`.
  */
