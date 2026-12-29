@@ -218,6 +218,131 @@ describe('GET /api/sessions/:id/participants (HTTP and PostgreSQL, T16.01, T16.0
     expect(Object.keys(participants[0]).sort()).toEqual(SUMMARY_KEYS);
   });
 
+  describe('search and pages (T21.02, T21.03)', () => {
+    type Page = {
+      participants: { participantId: string; displayName: string }[];
+      total: number;
+      nextCursor: string | null;
+    };
+    const read = async (
+      classroomSessionId: string,
+      query: Record<string, string | number> = {},
+    ) =>
+      (await list(classroomSessionId, teacher.cookie).query(query).expect(200))
+        .body as Page;
+    const names = async (
+      classroomSessionId: string,
+      query: Record<string, string | number>,
+    ) =>
+      (await read(classroomSessionId, query)).participants.map(
+        (p) => p.displayName,
+      );
+
+    /** One guest per entry, all asking at the same moment. */
+    async function classWith(...guests: [name: string, state: string][]) {
+      const { id } = await createClassroom();
+      const requestedAt = new Date();
+      for (const [displayName, admissionState] of guests)
+        await db.participant.create({
+          data: {
+            classroomSessionId: id,
+            identityReference: randomUUID(),
+            displayName,
+            admissionState,
+            connectionState:
+              admissionState === 'ADMITTED' ? 'CONNECTED' : 'DISCONNECTED',
+            requestedAt,
+          },
+        });
+      return id;
+    }
+
+    it('finds participants by name and state, in this class only', async () => {
+      await classWith(['Sok Elsewhere', 'ADMITTED']);
+      const id = await classWith(
+        ['Sok Dara', 'ADMITTED'],
+        ['Chan SOK', 'PENDING'],
+        ['ដារា', 'ADMITTED'],
+        ['100%', 'REJECTED'],
+      );
+      expect((await names(id, { q: 'sok' })).sort()).toEqual([
+        'Chan SOK',
+        'Sok Dara',
+      ]);
+      expect(await names(id, { q: 'sok', admissionState: 'PENDING' })).toEqual([
+        'Chan SOK',
+      ]);
+      expect(await names(id, { q: 'ដា' })).toEqual(['ដារា']);
+      expect(await names(id, { q: '%' })).toEqual(['100%']);
+      expect(await read(id, { connectionState: 'CONNECTED' })).toMatchObject({
+        total: 2,
+        nextCursor: null,
+      });
+      expect(await names(id, { q: 'nobody' })).toEqual([]);
+    });
+
+    it('returns every participant once across pages', async () => {
+      const id = await classWith(
+        ...Array.from({ length: 5 }, (_, i): [string, string] => [
+          `Guest ${i}`,
+          'PENDING',
+        ]),
+      );
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: Page = await read(id, {
+          limit: 2,
+          ...(cursor && { cursor }),
+        });
+        expect(page.total).toBe(5);
+        seen.push(...page.participants.map((p) => p.participantId));
+        cursor = page.nextCursor;
+      } while (cursor && seen.length < 10);
+      expect(seen).toHaveLength(5);
+      expect(new Set(seen).size).toBe(5);
+    });
+
+    it('skips nobody when the last guest of a page leaves the filter', async () => {
+      const id = await classWith(
+        ['A', 'PENDING'],
+        ['B', 'PENDING'],
+        ['C', 'PENDING'],
+      );
+      const query = { admissionState: 'PENDING', limit: 1 };
+      const first = await read(id, query);
+      await db.participant.update({
+        where: { id: first.nextCursor! },
+        data: { admissionState: 'ADMITTED' },
+      });
+      const second = await read(id, { ...query, cursor: first.nextCursor! });
+      const third = await read(id, { ...query, cursor: second.nextCursor! });
+      expect(
+        [first, second, third]
+          .flatMap((page) => page.participants.map((p) => p.displayName))
+          .sort(),
+      ).toEqual(['A', 'B', 'C']);
+      expect(third.nextCursor).toBeNull();
+    });
+
+    it('refuses invalid search values', async () => {
+      const { id } = await createClassroom();
+      for (const query of [
+        'limit=0',
+        'limit=101',
+        'cursor=x',
+        'admissionState=NOPE',
+        'connectionState=NOPE',
+      ]) {
+        const response = await request(app.getHttpServer())
+          .get(`/api/sessions/${id}/participants?${query}`)
+          .set('Cookie', teacher.cookie)
+          .expect(400);
+        expect(response.body).toMatchObject({ code: 'INVALID_REQUEST' });
+      }
+    });
+  });
+
   it('returns one participant to the owning teacher', async () => {
     const classroom = await createClassroom();
     const participantId = await createParticipant(classroom.id, 'ADMITTED');

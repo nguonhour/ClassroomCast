@@ -2,6 +2,7 @@ import { PolicyEnforcementModule } from '../policy-enforcement/policy-enforcemen
 import { ConfigurationModule } from '../../common/config/configuration.module';
 import { Module } from '@nestjs/common';
 import { ClassroomCodeModule } from './classroom-code.module';
+import { AttendanceModule } from '../attendance/attendance.module';
 import { AuthModule } from '../auth/auth.module';
 import { SecurityModule } from '../../common/security/security.module';
 import { DatabaseModule } from '../../common/database/database.module';
@@ -16,6 +17,7 @@ import { ClassroomManagementController } from './classroom-management.controller
   imports: [
     ConfigurationModule,
     ClassroomCodeModule,
+    AttendanceModule,
     AuthModule,
     SecurityModule,
     DatabaseModule,

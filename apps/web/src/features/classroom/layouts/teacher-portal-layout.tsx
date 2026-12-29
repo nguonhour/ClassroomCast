@@ -1,5 +1,6 @@
 import {
   Activity,
+  ClipboardCheck,
   History,
   LayoutGrid,
   MonitorUp,
@@ -63,6 +64,13 @@ export function TeacherPortalLayout() {
           : '/teacher/participants',
         label: en.nav.participants,
         icon: Users,
+      },
+      {
+        to: activeOpenClass
+          ? `/teacher/classes/${activeOpenClass.id}/attendance`
+          : '/teacher/attendance',
+        label: en.nav.attendance,
+        icon: ClipboardCheck,
       },
       {
         to: '/teacher/restrictions',

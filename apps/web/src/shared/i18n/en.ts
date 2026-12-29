@@ -61,6 +61,7 @@ export const en = {
     liveClass: 'Live class',
     screenShare: 'Screen share',
     participants: 'Participants',
+    attendance: 'Attendance',
     websiteRestrictions: 'Website restrictions',
     classHistory: 'Class history',
     sysDashboard: 'Dashboard',

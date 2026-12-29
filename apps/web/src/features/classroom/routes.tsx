@@ -1,4 +1,5 @@
 import { Route } from 'react-router';
+import { teacherAttendanceRoutes } from '@/features/attendance/routes';
 import { ProtectedRoute } from '@/features/auth/components/protected-route';
 import { teacherRestrictionRoutes } from '@/features/restrictions/routes';
 import { SystemStatusPage } from '@/features/system-status/pages/system-status-page';
@@ -31,6 +32,7 @@ export const classroomRoutes = (
         <Route element={<TeacherLivePage />} path="classes/:id/live" />
         <Route element={<ParticipantsPage />} path="classes/:id/participants" />
         <Route element={<ParticipantsPage />} path="participants" />
+        {teacherAttendanceRoutes}
         <Route element={<ScreenSharePage />} path="screen-share" />
         {teacherRestrictionRoutes}
         <Route element={<SystemStatusPage />} path="status" />

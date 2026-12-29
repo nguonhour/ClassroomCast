@@ -2,6 +2,7 @@ import { PolicyOperationService } from '../policy-enforcement/policy-operation.s
 import { ACTIVE_POLICY_LEASE_STATES } from '../policy-enforcement/policy-lease.service';
 import { RestrictionProfilesService } from '../restriction-profiles/restriction-profiles.service';
 import { NetworkScopesService } from '../network-scopes/network-scopes.service';
+import { AttendanceService } from '../attendance/attendance.service';
 import { auditClassroom } from '../audit/classroom-audit';
 import { randomUUID } from 'node:crypto';
 import { MediaClosureService } from '../broadcast/media-closure.service';
@@ -13,12 +14,25 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
+  ClassroomState,
+  ClassroomSummaryResponse,
   CreateClassroomRequest,
   UpdateClassroomRequest,
 } from '@classroomcast/shared';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/database/prisma.service';
+import {
+  containsText,
+  pageArgs,
+  toPage,
+  type SearchQuery,
+} from '../../common/pagination/page';
 import { ClassroomCodeService } from './classroom-code.service';
+
+export type ClassroomQuery = SearchQuery & {
+  state?: ClassroomState;
+  scopeId?: string;
+};
 
 const relations = {
   scope: { select: { name: true } },
@@ -102,6 +116,7 @@ export class ClassroomManagementService {
     private readonly config: ConfigService,
     private readonly closure: MediaClosureService,
     private readonly policyOperations: PolicyOperationService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   async create(teacherId: string, input: CreateClassroomRequest) {
@@ -154,13 +169,25 @@ export class ClassroomManagementService {
     }
   }
 
-  async list(teacherId: string) {
-    const rows = await this.db.classroomSession.findMany({
-      where: { teacherId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      include: relations,
-    });
-    return rows.map((row) => record(row));
+  /** One page of the teacher's own classes (T21.01, T21.03). */
+  async list(teacherId: string, query: ClassroomQuery) {
+    const where = {
+      teacherId,
+      title: containsText(query.q),
+      classroomState: query.state,
+      scopeId: query.scopeId,
+    } satisfies Prisma.ClassroomSessionWhereInput;
+    const [found, total] = await Promise.all([
+      this.db.classroomSession.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        include: relations,
+        ...pageArgs(query),
+      }),
+      this.db.classroomSession.count({ where }),
+    ]);
+    const { rows, nextCursor } = toPage(found, query);
+    return { sessions: rows.map((row) => record(row)), total, nextCursor };
   }
 
   async detail(teacherId: string, id: string) {
@@ -170,6 +197,35 @@ export class ClassroomManagementService {
     });
     if (!row) throw new NotFoundException('Classroom not found');
     return record(row);
+  }
+
+  /** Details and outcomes of one class (T21.06), in any class state. */
+  async summary(user: { id: string; fullName: string }, id: string) {
+    const { participants, ...classroom } = await this.detail(user.id, id);
+    const lease = await this.db.policyLease.findFirst({
+      where: { classroomSessionId: id },
+      orderBy: { createdAt: 'desc' },
+      select: { policyVersion: { select: { versionNumber: true } } },
+    });
+    const participantCounts: ClassroomSummaryResponse['participantCounts'] = {
+      PENDING: 0,
+      ADMITTED: 0,
+      REJECTED: 0,
+      REMOVED: 0,
+      BLOCKED: 0,
+    };
+    for (const { admissionState } of participants)
+      participantCounts[admissionState as keyof typeof participantCounts]++;
+    return {
+      ...classroom,
+      teacherName: user.fullName,
+      policyVersionNumber: lease?.policyVersion.versionNumber ?? null,
+      participantCounts,
+      attendance: await this.attendance.summary({
+        teacherId: user.id,
+        classroomSessionId: id,
+      }),
+    };
   }
 
   async edit(teacherId: string, id: string, patch: UpdateClassroomRequest) {

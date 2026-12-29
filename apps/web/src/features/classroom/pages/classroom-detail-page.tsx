@@ -327,6 +327,17 @@ export function ClassroomDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button asChild variant="secondary">
+            <Link to={`/teacher/classes/${classroom.id}/attendance`}>
+              <ClipboardCheck
+                aria-hidden="true"
+                className="size-4"
+                strokeWidth={2}
+              />
+              {en.nav.attendance}
+            </Link>
+          </Button>
+
           {!isClosingOrEnded && (
             <>
               <Button onClick={() => setEditOpen(true)} variant="secondary">

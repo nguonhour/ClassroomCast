@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import type {
   AttendanceResponse,
+  AttendanceSummary,
   JoinResponse,
   RosterEntry,
   StudentAttendance,
@@ -227,6 +228,8 @@ describe('/api/sessions/:id/attendance (HTTP and PostgreSQL, T16.25–T16.29, T1
       const entry = `${room.id}/attendance/${room.entries['Bopha Heng']}`;
       const routes = [
         ['get', `${room.id}/attendance`, undefined],
+        ['get', `${room.id}/attendance/summary`, undefined],
+        ['get', `${room.id}/attendance/export`, undefined],
         ['post', `${room.id}/attendance/finalise`, undefined],
         ['post', `${entry}/match`, { participantId: guest }],
         ['put', `${entry}/correction`, { status: 'LATE', reason: REASON }],
@@ -247,6 +250,10 @@ describe('/api/sessions/:id/attendance (HTTP and PostgreSQL, T16.25–T16.29, T1
     it('returns 404 for an unknown class and 400 for a malformed id', async () => {
       await call('get', `${randomUUID()}/attendance`).expect(404);
       await call('get', 'nope/attendance').expect(400);
+      for (const report of ['summary', 'export']) {
+        await call('get', `${randomUUID()}/attendance/${report}`).expect(404);
+        await call('get', `nope/attendance/${report}`).expect(400);
+      }
     });
   });
 
@@ -699,6 +706,103 @@ describe('/api/sessions/:id/attendance (HTTP and PostgreSQL, T16.25–T16.29, T1
       await correct(room, 'Bopha Heng', 'LATE').expect(200);
       expect(await statuses(room)).toEqual({ 'Bopha Heng': 'LATE' });
       await correct(room, 'Gone', 'LATE').expect(404);
+    });
+  });
+
+  describe('reports (T21.04, T21.05)', () => {
+    const summary = async (room: OpenClass) =>
+      (await call('get', `${room.id}/attendance/summary`).expect(200))
+        .body as AttendanceSummary;
+    const download = (room: OpenClass, query = '') =>
+      call('get', `${room.id}/attendance/export${query}`);
+
+    it('totals the class before and after finalising', async () => {
+      const room = await openClass([['A'], ['B'], ['C'], ['D']]);
+      await letIn(room, 'A', 1);
+      await letIn(room, 'B', 20);
+      await letIn(room, 'Nobody', 2);
+      expect(await summary(room)).toEqual({
+        classState: 'OPEN',
+        openedAt: room.openedAt.toISOString(),
+        onTimeUntil: new Date(
+          room.openedAt.getTime() + 15 * MINUTE,
+        ).toISOString(),
+        finalisedAt: null,
+        expected: 4,
+        present: 1,
+        late: 1,
+        pending: 2,
+        absent: 0,
+        attendedPercent: 50,
+        corrected: 0,
+        unmatched: 1,
+      });
+
+      await end(room);
+      await finalise(room).expect(200);
+      await correct(room, 'C', 'PRESENT').expect(200);
+      expect(await summary(room)).toMatchObject({
+        classState: 'ENDED',
+        finalisedAt: expect.any(String),
+        present: 2,
+        late: 1,
+        pending: 0,
+        absent: 1,
+        attendedPercent: 75,
+        corrected: 1,
+      });
+    });
+
+    it('downloads this class only, and says until when it is provisional', async () => {
+      const other = await openClass([['Someone else']]);
+      const room = await openClass([['ដារា គឹម', 'WPA-008'], ['Bopha Heng']]);
+      await letIn(room, 'Dara', 1, 'WPA-008');
+      await correct(room, 'Bopha Heng', 'LATE').expect(200);
+      await db.classroomSession.update({
+        where: { id: room.id },
+        data: {
+          title: 'គណិត A',
+          openedAt: new Date('2026-12-06T18:00:00Z'),
+        },
+      });
+      await db.attendanceRecord.updateMany({
+        where: { rosterEntryId: room.entries['ដារា គឹម'] },
+        data: { firstRequestedAt: new Date('2026-12-06T18:01:00Z') },
+      });
+
+      const response = await download(
+        room,
+        '?timeZone=Asia%2FPhnom_Penh',
+      ).expect(200);
+      expect(response.get('Content-Type')).toBe('text/csv; charset=utf-8');
+      expect(response.get('Cache-Control')).toBe('no-store');
+      expect(response.get('Content-Disposition')).toContain(
+        `filename*=UTF-8''${encodeURIComponent(
+          'attendance-គណិត-a-2026-12-07-provisional.csv',
+        )}`,
+      );
+      expect(response.text.replace(/^\uFEFF/, '').split('\r\n')).toEqual([
+        '"#","Student","Reference","First valid request (Asia/Phnom_Penh)","Status","Corrected"',
+        '"1","ដារា គឹម","WPA-008","2026-12-07 01:01:00","Present",""',
+        '"2","Bopha Heng","","","Late","Yes (was Pending)"',
+        '',
+      ]);
+      expect(response.text).not.toContain('Someone else');
+      expect((await download(other).expect(200)).text).toContain(
+        'Someone else',
+      );
+
+      await end(room);
+      await finalise(room).expect(200);
+      expect(
+        (await download(room).expect(200)).get('Content-Disposition'),
+      ).not.toContain('provisional');
+    });
+
+    it('refuses an unknown time zone', async () => {
+      const room = await openClass([]);
+      const response = await download(room, '?timeZone=Mars/Base').expect(400);
+      expect(response.body).toMatchObject({ code: 'INVALID_REQUEST' });
     });
   });
 
