@@ -202,6 +202,8 @@ export interface ScopePolicyStatusResponse {
   lease: PolicyLeaseSummary | null;
   latestOperation: PolicyOperationRecord | null;
   verification: PolicyVerificationSummary;
+  /** The active lease has passed `expiresAt`. Time never removes it (D04). */
+  leaseExpired?: boolean;
 }
 
 export interface PolicyOperationStatusResponse {

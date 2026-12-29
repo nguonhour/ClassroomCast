@@ -1,9 +1,11 @@
 import {
   type ClosingRestoreOutcome,
   PolicyOperationService,
+  classStartOperationId,
 } from '../policy-enforcement/policy-operation.service';
 import { ACTIVE_POLICY_LEASE_STATES } from '../policy-enforcement/policy-lease.service';
 import { ADGUARD_MVP_TARGET } from '../policy-enforcement/policy-target';
+import { isLeaseExpired } from '../policy-enforcement/lease-expiry';
 import { RestrictionProfilesService } from '../restriction-profiles/restriction-profiles.service';
 import { NetworkScopesService } from '../network-scopes/network-scopes.service';
 import { auditClassroom } from '../audit/classroom-audit';
@@ -12,12 +14,24 @@ import { MediaClosureService } from '../broadcast/media-closure.service';
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { RESTRICTED_START_APPROVED } from './restricted-start-approval';
 import { Prisma } from '@prisma/client';
 import type {
+  ClassroomOpenRefusal,
+  ClassroomOpenRefusalReason,
+  ClassroomRequiredAction,
+  ClassroomRestrictionStatus,
+  ClassroomStartOutcome,
+  ClassroomStartRefusal,
+  ClassroomStartRefusalCode,
   CreateClassroomRequest,
+  PolicyOperationStatusResponse,
   UpdateClassroomRequest,
 } from '@classroomcast/shared';
 import { ConfigService } from '@nestjs/config';
@@ -45,7 +59,7 @@ const relations = {
   policyLeases: {
     orderBy: { createdAt: 'desc' },
     take: 1,
-    select: { leaseState: true },
+    select: { leaseState: true, expiresAt: true },
   },
   participants: {
     orderBy: { requestedAt: 'asc' },
@@ -61,12 +75,116 @@ const relations = {
   },
 } satisfies Prisma.ClassroomSessionInclude;
 
+/**
+ * D04: what a class's latest lease means for the teacher. Derived, never
+ * stored. Restrictions are reported active only when verified. A class that
+ * has not started keeps whatever its Start wrote until the teacher cancels it;
+ * an unknown outcome needs a network administrator.
+ */
+const RESTRICTION_STATUS: Record<string, ClassroomRestrictionStatus> = {
+  APPLYING: 'APPLYING',
+  VERIFIED: 'VERIFIED',
+  DEGRADED: 'NOT_VERIFIED',
+  UNRESOLVED: 'OUTCOME_UNCERTAIN',
+  RESTORING: 'RESTORING',
+  RESTORED: 'RESTORED',
+};
+const NETWORK_STATE: Record<string, ClassroomOpenRefusal['networkState']> = {
+  APPLYING: 'APPLYING',
+  VERIFIED: 'VERIFIED',
+  DEGRADED: 'CHECK_FAILED',
+  RESTORING: 'RESTORING',
+  RESTORED: 'RESTORED',
+  // TODO(D04 S5): an uncertain APPLY on a class that has not started is also
+  // shown as RESTORE_FAILED until a label is approved; restrictionStatus
+  // tells the two apart.
+  UNRESOLVED: 'RESTORE_FAILED',
+};
+
+function restrictionView(leaseState: string | undefined, classState: string) {
+  let requiredAction: ClassroomRequiredAction | null = null;
+  if (classState === 'CREATED') {
+    if (leaseState === 'VERIFIED' || leaseState === 'DEGRADED')
+      requiredAction = 'CANCEL_TO_RESTORE';
+    else if (leaseState === 'UNRESOLVED')
+      requiredAction = 'NETWORK_ADMIN_REQUIRED';
+  }
+  return {
+    networkState: leaseState
+      ? (NETWORK_STATE[leaseState] ?? 'RESTORE_FAILED')
+      : 'NO_RESTRICTIONS',
+    restrictionStatus: leaseState
+      ? (RESTRICTION_STATUS[leaseState] ?? 'OUTCOME_UNCERTAIN')
+      : 'NONE',
+    // Something this class applied may still be on the network.
+    restorationRequired: (
+      ACTIVE_POLICY_LEASE_STATES as readonly string[]
+    ).includes(leaseState ?? ''),
+    // Reported active only when verified.
+    restrictionsActive: leaseState === 'VERIFIED',
+    requiredAction,
+  };
+}
+
+/**
+ * Policy errors that refuse a restricted Start on an authorization, class,
+ * profile or target check (D04 plan section 10). Any other error without an
+ * operation row of this Start means APPLY began but stopped before writing:
+ * the operation row is created with the lease, before any AdGuard write.
+ */
+const REFUSED_BEFORE_APPLY = new Set<string>([
+  'CLASSROOM_NOT_FOUND',
+  'CLASSROOM_NOT_STARTABLE',
+  'ACCESS_DENIED',
+  'SCOPE_ACCESS_DENIED',
+  'SCOPE_INACTIVE',
+  'POLICY_PROFILE_REQUIRED',
+  'INVALID_POLICY_PROFILE',
+  'POLICY_NOT_VERIFIABLE',
+  'ADGUARD_TARGET_BUSY',
+  'OTHER_CLASSROOM_OPEN',
+]);
+
+const START_MESSAGES: Record<ClassroomStartOutcome, string> = {
+  NOT_ATTEMPTED: "The class didn't start. Nothing was changed on the network.",
+  NO_CHANGE:
+    "The class didn't start. The restrictions could not be applied, and nothing was changed on the network.",
+  OUTCOME_UNCERTAIN:
+    "The class didn't start. We can't confirm what changed on the network. A network administrator must check it before anything else is done.",
+  NOT_VERIFIED:
+    "The class didn't start: the restrictions could not be verified and may still affect the network. Cancel the class to remove them.",
+  APPLIED_NOT_OPENED:
+    "The class didn't start, but website restrictions are still on. Cancel the class to remove them.",
+  RESTORED:
+    "The class didn't start. It was cancelled, and the restrictions were removed.",
+};
+
+function errorCode(error: unknown): string | null {
+  if (!(error instanceof HttpException)) return null;
+  const body = error.getResponse();
+  return typeof body === 'object' && body && 'code' in body
+    ? String(body.code)
+    : null;
+}
+
+function startRefusal(
+  body: Omit<ClassroomStartRefusal, 'message'>,
+  status: HttpStatus | number,
+): HttpException {
+  const refusal: ClassroomStartRefusal = {
+    ...body,
+    message: START_MESSAGES[body.outcome],
+  };
+  return new HttpException(refusal, status);
+}
+
 function record(
   row: Prisma.ClassroomSessionGetPayload<{ include: typeof relations }>,
   joinCode = '',
 ) {
   const broadcast = row.broadcasts[0]?.broadcastState;
   const lease = row.policyLeases[0]?.leaseState;
+  const view = restrictionView(lease, row.classroomState);
   return {
     id: row.id,
     title: row.title,
@@ -89,8 +207,13 @@ function record(
       broadcast === 'UNRESOLVED' ||
       (row.classroomState === 'ENDING' &&
         row.classOperations[0]?.resultState === 'UNRESOLVED'),
-    networkState:
-      lease === 'UNRESOLVED' ? 'RESTORE_FAILED' : (lease ?? 'NO_RESTRICTIONS'),
+    // D04: derived, never stored (see restrictionView).
+    networkState: view.networkState,
+    restrictionStatus: view.restrictionStatus,
+    restorationRequired: view.restorationRequired,
+    restrictionsActive: view.restrictionsActive,
+    requiredAction: view.requiredAction,
+    leaseExpired: isLeaseExpired(row.policyLeases[0]),
     joinCode,
     joinCodeExpiresAt: row.joinCodeExpiresAt,
     createdAt: row.createdAt,
@@ -98,6 +221,27 @@ function record(
     endedAt: row.endedAt,
     participants: row.participants,
   };
+}
+
+/**
+ * The teacher's role, re-checked under lock as recovery does for NET: active
+ * account, unrevoked assignment, active role. The share lock keeps a
+ * revocation from committing before the caller does.
+ */
+async function hasActiveTeacherRole(
+  tx: Prisma.TransactionClient,
+  teacherId: string,
+) {
+  const [role] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT ur.id FROM user_roles ur
+    JOIN roles r ON r.id = ur.role_id
+    JOIN users u ON u.id = ur.user_id
+    WHERE ur.user_id = ${teacherId}::uuid AND ur.revoked_at IS NULL
+      AND r.code = 'TCH' AND r.status = 'ACTIVE' AND u.account_status = 'ACTIVE'
+    LIMIT 1
+    FOR SHARE OF ur
+  `;
+  return Boolean(role);
 }
 
 @Injectable()
@@ -110,6 +254,8 @@ export class ClassroomManagementService {
     private readonly config: ConfigService,
     private readonly closure: MediaClosureService,
     private readonly policyOperations: PolicyOperationService,
+    @Inject(RESTRICTED_START_APPROVED)
+    private readonly restrictedStartApproved: boolean,
   ) {}
 
   async create(teacherId: string, input: CreateClassroomRequest) {
@@ -266,7 +412,7 @@ export class ClassroomManagementService {
   }
 
   async start(teacherId: string, id: string) {
-    return this.db.$transaction(async (tx) => {
+    const opened = await this.db.$transaction(async (tx) => {
       await this.lockOwnedScope(tx, teacherId, id);
       const row = await this.lockOwned(tx, teacherId, id);
       if (row.state !== 'CREATED' || row.opened)
@@ -274,16 +420,19 @@ export class ClassroomManagementService {
           'Only an unstarted classroom can be started',
         );
 
-      // TODO(D04, T16.96): restricted start stays disabled until the approved
-      // teacher-start policy trigger (D04) and an approved restoration
-      // procedure are in place. origin/develop's gate, which opens a class
-      // after an operator pre-applied a verified lease, was not adopted in
-      // this merge; it needs an owner decision because it changes who
-      // triggers the policy. Unrestricted start is unchanged.
-      if (row.profile)
-        throw new ConflictException(
-          'Restriction enforcement has not been verified',
-        );
+      // TODO(D04 S0, S6): the product owner approved B2 and S6 option A, but
+      // teacher-triggered APPLY stays disabled until the decision log records
+      // supervisor and NET confirmation (see restricted-start-approval.ts).
+      // Until then a restricted class never starts. Once approved, it goes to
+      // startRestricted (APPLY, verification, opening gate) after this
+      // transaction, which holds no lock during AdGuard calls.
+      if (row.profile) {
+        if (!this.restrictedStartApproved)
+          throw new ConflictException(
+            'Restriction enforcement has not been verified',
+          );
+        return null;
+      }
 
       // Every classroom shares one AdGuard target, so an unrestricted class
       // must not open while a restriction may be applied there: an active,
@@ -306,7 +455,7 @@ export class ClassroomManagementService {
         });
 
       const openedAt = new Date();
-      const opened = await tx.classroomSession.updateMany({
+      const changed = await tx.classroomSession.updateMany({
         where: {
           id,
           teacherId,
@@ -316,7 +465,7 @@ export class ClassroomManagementService {
         },
         data: { classroomState: 'OPEN', openedAt },
       });
-      if (!opened.count)
+      if (!changed.count)
         throw new ConflictException(
           'Check network scope access and join code expiry',
         );
@@ -328,6 +477,421 @@ export class ClassroomManagementService {
         }),
       );
     });
+    return opened ?? this.startRestricted(teacherId, id);
+  }
+
+  /**
+   * D04 opening gate (T16.96, rebuilt; plan section 5). Opens a restricted
+   * classroom only on the lease that the given APPLY verified for it, and only
+   * while every opening condition holds. Nothing is written unless the class
+   * opens; a refusal leaves it CREATED with its restrictions in place, and the
+   * teacher cancels it to restore them (D04 item 6).
+   *
+   * Lock order matches lease acquisition: scope, classroom, target advisory
+   * lock. While the target ownership row exists (an operation, a manual
+   * restore or recovery is running) the gate refuses, so it cannot open a
+   * class whose restrictions are being changed.
+   *
+   * Reached through start() only while RESTRICTED_START_APPROVED is true
+   * (D04 S0, S6); startRestricted() runs APPLY first.
+   */
+  async openRestrictedClassroom(
+    teacherId: string,
+    id: string,
+    applyOperationId: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, teacherId, id);
+      const row = await this.lockOwned(tx, teacherId, id);
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${ADGUARD_MVP_TARGET}))::text
+      `;
+      const now = new Date();
+
+      const own = await tx.policyLease.findFirst({
+        where: {
+          classroomSessionId: id,
+          leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { leaseState: true },
+      });
+      const refuse = (reason: ClassroomOpenRefusalReason, message: string) => {
+        const body: ClassroomOpenRefusal = {
+          code: 'CLASSROOM_OPEN_REFUSED',
+          reason,
+          message,
+          classroomState: row.state as ClassroomOpenRefusal['classroomState'],
+          ...restrictionView(own?.leaseState, row.state),
+        };
+        return new ConflictException(body);
+      };
+
+      if (row.state !== 'CREATED' || row.opened || !row.profile)
+        throw refuse(
+          'CLASSROOM_STATE_CHANGED',
+          'Only an unstarted restricted classroom can be opened',
+        );
+
+      if (!(await hasActiveTeacherRole(tx, teacherId)))
+        throw refuse('ACCESS_DENIED', 'Teacher access is not active');
+
+      if (await tx.policyTargetOwnership.count())
+        throw refuse(
+          'TARGET_OWNED',
+          'A network operation or recovery is in progress',
+        );
+
+      const leases = await tx.policyLease.findMany({
+        where: { leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] } },
+        take: 2,
+        select: {
+          classroomSessionId: true,
+          scopeId: true,
+          policyVersionId: true,
+          leaseState: true,
+          expiresAt: true,
+          operations: {
+            orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: {
+              operationId: true,
+              action: true,
+              resultState: true,
+              verifiedState: true,
+              verifiedAt: true,
+            },
+          },
+        },
+      });
+      const lease = leases.length === 1 ? leases[0] : null;
+      if (
+        !lease ||
+        lease.classroomSessionId !== id ||
+        lease.scopeId !== row.scopeId ||
+        lease.leaseState !== 'VERIFIED'
+      )
+        throw refuse(
+          'LEASE_NOT_VERIFIED',
+          "The classroom's restrictions are not verified",
+        );
+
+      const operation = lease.operations[0];
+      if (
+        operation?.operationId !== applyOperationId ||
+        operation.action !== 'APPLY' ||
+        operation.resultState !== 'COMPLETED' ||
+        operation.verifiedState !== 'VERIFIED' ||
+        operation.verifiedAt === null
+      )
+        throw refuse(
+          'VERIFICATION_NOT_CURRENT',
+          'The restrictions were not verified by this start',
+        );
+
+      const approved = await tx.policyVersion.findFirst({
+        where: {
+          profileId: row.profile,
+          profile: { status: 'ACTIVE' },
+          approvals: { some: { scopeId: row.scopeId } },
+        },
+        orderBy: { versionNumber: 'desc' },
+        select: { id: true },
+      });
+      if (approved?.id !== lease.policyVersionId)
+        throw refuse(
+          'PROFILE_CHANGED',
+          "The classroom's restriction profile or its approval changed",
+        );
+
+      // TODO(D04 S2): the minimum is a proposed default, not approved.
+      const minimumMs =
+        (this.config.get<number>('POLICY_OPEN_MIN_LEASE_MINUTES') ?? 15) *
+        60_000;
+      if (lease.expiresAt.getTime() - now.getTime() < minimumMs)
+        throw refuse(
+          'LEASE_EXPIRING',
+          'The restrictions expire too soon to open the class',
+        );
+
+      if (
+        await tx.classroomSession.findFirst({
+          where: {
+            id: { not: id },
+            classroomState: { in: ['OPEN', 'ENDING'] },
+          },
+          select: { id: true },
+        })
+      )
+        throw refuse(
+          'OTHER_CLASSROOM_OPEN',
+          'Another classroom is open or ending',
+        );
+
+      const code = await tx.classroomSession.findUniqueOrThrow({
+        where: { id },
+        select: { joinCodeExpiresAt: true },
+      });
+      if (code.joinCodeExpiresAt <= now)
+        throw refuse('JOIN_CODE_EXPIRED', 'The joining code has expired');
+
+      const opened = await tx.classroomSession.updateMany({
+        where: {
+          id,
+          teacherId,
+          classroomState: 'CREATED',
+          openedAt: null,
+          scope: this.networkScopes.teacherScope(teacherId),
+          joinCodeExpiresAt: { gt: now },
+        },
+        data: { classroomState: 'OPEN', openedAt: now },
+      });
+      if (!opened.count)
+        throw refuse(
+          'SCOPE_ACCESS_DENIED',
+          'Network scope access is not active',
+        );
+      await auditClassroom(tx, teacherId, id, 'START_CLASSROOM');
+      return record(
+        await tx.classroomSession.findUniqueOrThrow({
+          where: { id },
+          include: relations,
+        }),
+      );
+    });
+  }
+
+  /**
+   * D04 (B2) restricted Start: pre-check, teacher APPLY with verification,
+   * then the opening gate (plan sections 2, 7, 9 and 10). Each step is its own
+   * short transaction; no database lock is held during AdGuard calls, and
+   * every step re-checks the class. APPLY and RESTORE are never retried here.
+   *
+   * TODO(D04 S0, S6): start() calls this only while RESTRICTED_START_APPROVED
+   * is true. It stays false until the decision log records supervisor and NET
+   * confirmation of S0 and S6, and NET's acknowledgement that AdGuard
+   * filtering is network-wide.
+   */
+  async startRestricted(teacherId: string, id: string) {
+    // 1. Pre-check under the scope and class locks. Nothing is written, and
+    // AdGuard is not contacted if any check fails.
+    await this.db.$transaction(async (tx) => {
+      await this.lockOwnedScope(tx, teacherId, id);
+      const row = await this.lockOwned(tx, teacherId, id);
+      const lease = await tx.policyLease.findFirst({
+        where: {
+          classroomSessionId: id,
+          leaseState: { in: [...ACTIVE_POLICY_LEASE_STATES] },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { leaseState: true },
+      });
+      const refuse = (
+        code: ClassroomStartRefusalCode,
+        status: HttpStatus,
+        reason: string | null = null,
+      ) =>
+        startRefusal(
+          {
+            code,
+            outcome: 'NOT_ATTEMPTED',
+            reason,
+            classroomState:
+              row.state as ClassroomStartRefusal['classroomState'],
+            ...restrictionView(lease?.leaseState, row.state),
+          },
+          status,
+        );
+      if (row.state !== 'CREATED' || row.opened || !row.profile)
+        throw refuse('CLASSROOM_NOT_STARTABLE', HttpStatus.CONFLICT);
+      // A repeated Start never sends a second APPLY (plan section 9).
+      if (lease)
+        throw refuse('RESTRICTIONS_ALREADY_PRESENT', HttpStatus.CONFLICT);
+      if (!(await hasActiveTeacherRole(tx, teacherId)))
+        throw refuse('ACCESS_DENIED', HttpStatus.FORBIDDEN);
+      if (
+        !(await tx.enforcementScope.count({
+          where: {
+            id: row.scopeId,
+            ...this.networkScopes.teacherScope(teacherId),
+          },
+        }))
+      )
+        throw refuse('SCOPE_ACCESS_DENIED', HttpStatus.FORBIDDEN);
+      const code = await tx.classroomSession.findUniqueOrThrow({
+        where: { id },
+        select: { joinCodeExpiresAt: true },
+      });
+      if (code.joinCodeExpiresAt <= new Date())
+        throw refuse('JOIN_CODE_EXPIRED', HttpStatus.CONFLICT);
+      // TODO(D06/D07): interim shared-target rule. Lease acquisition and the
+      // gate re-check it under the target lock; this avoids contacting AdGuard.
+      if (
+        await tx.classroomSession.findFirst({
+          where: {
+            id: { not: id },
+            classroomState: { in: ['OPEN', 'ENDING'] },
+          },
+          select: { id: true },
+        })
+      )
+        throw refuse('OTHER_CLASSROOM_OPEN', HttpStatus.CONFLICT);
+    });
+
+    // 2. APPLY and verify the pinned profile through the teacher entry point,
+    // which re-checks every authorization rule at lease acquisition.
+    const operationId = classStartOperationId();
+    let applied: PolicyOperationStatusResponse;
+    try {
+      applied = await this.policyOperations.applyForClassroomStart(
+        teacherId,
+        id,
+        operationId,
+      );
+    } catch (error) {
+      await this.settlePendingCancellation(teacherId, id);
+      throw await this.startFailure(id, operationId, error);
+    }
+    if (applied.lease.leaseState !== 'VERIFIED') {
+      await this.settlePendingCancellation(teacherId, id);
+      throw await this.startFailure(id, operationId, null);
+    }
+
+    // 3. Open only on the lease this Start verified.
+    try {
+      return await this.openRestrictedClassroom(teacherId, id, operationId);
+    } catch (error) {
+      await this.settlePendingCancellation(teacherId, id);
+      throw await this.startFailure(id, operationId, error);
+    }
+  }
+
+  /**
+   * A Cancel that arrived while this Start owned the AdGuard target left the
+   * class ENDING with its cancellation PENDING (the restore found the target
+   * busy). Once the Start has released the target, finish that cancellation
+   * here, through the same path Cancel uses: an owner-checked restore of this
+   * class's lease only, verified before the class is ENDED, and never re-sent
+   * when the lease is UNRESOLVED. Without a pending cancellation, or if the
+   * restore is not verified, nothing more happens: the class stays ENDING and
+   * the teacher's next Cancel (or recovery) completes it.
+   */
+  private async settlePendingCancellation(teacherId: string, id: string) {
+    try {
+      const scopeId = await this.db.$transaction(async (tx) => {
+        await this.lockOwnedScope(tx, teacherId, id);
+        const row = await this.lockOwned(tx, teacherId, id);
+        return (await findPendingCancellation(tx, id)) ? row.scopeId : null;
+      });
+      if (scopeId) await this.resumeCancellation(teacherId, id, scopeId);
+    } catch {
+      // Best effort: the cancellation stays PENDING and the Start's refusal
+      // reports the state that is actually recorded.
+    }
+  }
+
+  /**
+   * Describes a restricted Start that did not open, from what is recorded
+   * now rather than from the error alone: a class cancelled meanwhile may
+   * already have been restored. Restrictions are reported active only when
+   * verified.
+   */
+  private async startFailure(
+    id: string,
+    operationId: string,
+    error: unknown,
+  ): Promise<HttpException> {
+    const [row, operation] = await Promise.all([
+      this.db.classroomSession.findUniqueOrThrow({
+        where: { id },
+        include: relations,
+      }),
+      this.db.policyOperation.findFirst({
+        where: { operationId, policyLease: { classroomSessionId: id } },
+        select: { policyLease: { select: { leaseState: true } } },
+      }),
+    ]);
+    const underlying = errorCode(error);
+    const body = error instanceof HttpException ? error.getResponse() : null;
+    const gateReason =
+      underlying === 'CLASSROOM_OPEN_REFUSED' && typeof body === 'object'
+        ? ((body as { reason?: string }).reason ?? null)
+        : null;
+    const view = {
+      classroomState:
+        row.classroomState as ClassroomStartRefusal['classroomState'],
+      ...restrictionView(row.policyLeases[0]?.leaseState, row.classroomState),
+    };
+    const leaseState = operation?.policyLease.leaseState;
+
+    if (!operation) {
+      // No operation row: this Start wrote nothing to AdGuard.
+      if (underlying && REFUSED_BEFORE_APPLY.has(underlying))
+        return startRefusal(
+          {
+            ...view,
+            code: underlying as ClassroomStartRefusalCode,
+            outcome: 'NOT_ATTEMPTED',
+            reason: underlying,
+          },
+          error instanceof HttpException
+            ? error.getStatus()
+            : HttpStatus.CONFLICT,
+        );
+      return startRefusal(
+        {
+          ...view,
+          code: 'RESTRICTION_APPLY_FAILED',
+          outcome: 'NO_CHANGE',
+          reason: underlying,
+        },
+        error instanceof HttpException && error.getStatus() === 503
+          ? HttpStatus.SERVICE_UNAVAILABLE
+          : HttpStatus.CONFLICT,
+      );
+    }
+    if (leaseState === 'APPLYING' || leaseState === 'UNRESOLVED')
+      return startRefusal(
+        {
+          ...view,
+          code: 'RESTRICTION_OUTCOME_UNCERTAIN',
+          outcome: 'OUTCOME_UNCERTAIN',
+          reason: underlying,
+          requiredAction:
+            row.classroomState === 'CREATED' ? 'NETWORK_ADMIN_REQUIRED' : null,
+        },
+        HttpStatus.CONFLICT,
+      );
+    if (leaseState === 'DEGRADED')
+      return startRefusal(
+        {
+          ...view,
+          code: 'RESTRICTION_VERIFICATION_FAILED',
+          outcome: 'NOT_VERIFIED',
+          reason: underlying,
+        },
+        HttpStatus.CONFLICT,
+      );
+    if (leaseState === 'VERIFIED')
+      return startRefusal(
+        {
+          ...view,
+          code: 'CLASSROOM_OPEN_REFUSED',
+          outcome: 'APPLIED_NOT_OPENED',
+          reason: gateReason ?? underlying,
+        },
+        HttpStatus.CONFLICT,
+      );
+    // RESTORING, RESTORED or released: the class was closed while starting.
+    return startRefusal(
+      {
+        ...view,
+        code: 'CLASSROOM_NOT_STARTABLE',
+        outcome: leaseState === 'RESTORED' ? 'RESTORED' : 'OUTCOME_UNCERTAIN',
+        reason: gateReason ?? underlying,
+      },
+      HttpStatus.CONFLICT,
+    );
   }
 
   async end(user: { id: string; fullName: string }, id: string) {
@@ -489,7 +1053,24 @@ export class ClassroomManagementService {
     if (!scopeId) return;
 
     const result = await this.resumeCancellation(teacherId, id, scopeId);
-    if (result !== 'CANCELLED') throw cancellationPending(result);
+    if (result === 'CANCELLED') return;
+    // A teacher's Start still owns the target: it finishes this cancellation
+    // when its APPLY ends (see settlePendingCancellation).
+    const starting =
+      result === 'TARGET_BUSY' &&
+      (await this.db.policyLease.count({
+        where: {
+          classroomSessionId: id,
+          leaseState: 'APPLYING',
+          operations: {
+            some: {
+              action: 'APPLY',
+              operationId: { startsWith: 'class-start-' },
+            },
+          },
+        },
+      })) > 0;
+    throw cancellationPending(result, starting);
   }
 
   /**
@@ -561,7 +1142,14 @@ export class ClassroomManagementService {
 }
 
 /** The class stays ENDING: its restriction is not yet verified as restored. */
-function cancellationPending(outcome: ClosingRestoreOutcome) {
+function cancellationPending(outcome: ClosingRestoreOutcome, starting = false) {
+  if (starting)
+    return new ConflictException({
+      code: 'NETWORK_RESTORE_PENDING',
+      message:
+        'The class is still starting. It will be cancelled and its restrictions removed when the start finishes',
+      completesAfterStart: true,
+    });
   return new ConflictException(
     outcome === 'TARGET_BUSY'
       ? {

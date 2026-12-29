@@ -28,6 +28,10 @@ import {
   type VerificationComparison,
   type VerificationPlan,
 } from './recovery-verification';
+import {
+  RECOVERY_CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
 
 type Actor = { id: string; roles: readonly string[] };
 
@@ -148,6 +152,8 @@ export class PolicyRecoveryFinalizationService {
     if (scope.adapterType !== 'ADGUARD_HOME')
       throw conflict('RECOVERY_SCOPE_TARGET_MISMATCH');
     const leaseId = attempt.policyLeaseId;
+    // D04: recovery never removes an open class's restrictions.
+    await refuseIfLeaseClassroomOpen(tx, leaseId, RECOVERY_CLASSROOM_OPEN);
     const lease = leaseId
       ? await tx.policyLease.findUnique({
           where: { id: leaseId },

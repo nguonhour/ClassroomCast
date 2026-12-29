@@ -29,6 +29,10 @@ import {
   validateOperationEvidence,
   type PreflightDecision,
 } from './recovery-preflight-plan';
+import {
+  RECOVERY_CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
 
 export function ownerTokenDigest(ownerToken: string): string {
   return createHash('sha256')
@@ -363,6 +367,12 @@ export class PolicyRecoveryPreflightService {
         },
       },
     });
+    // D04: recovery never removes an open class's restrictions.
+    await refuseIfLeaseClassroomOpen(
+      tx,
+      attempt?.policyLeaseId,
+      RECOVERY_CLASSROOM_OPEN,
+    );
     if (!attempt) {
       // The attempt exists but is in another state (e.g. VERIFYING during execution).
       const exists = await tx.policyRecoveryAttempt.findFirst({

@@ -27,6 +27,10 @@ import {
   type RecoveryWrites,
   type StoredExecutionPlan,
 } from './recovery-execution-plan';
+import {
+  RECOVERY_CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
 
 type Actor = { id: string; roles: readonly string[] };
 
@@ -208,6 +212,13 @@ export class PolicyRecoveryExecutionService {
       });
       if (!attempt)
         throw new ConflictException({ code: 'RECOVERY_ATTEMPT_NOT_ELIGIBLE' });
+      // D04: recovery never removes an open class's restrictions. Checked
+      // before execution starts and before any AdGuard request.
+      await refuseIfLeaseClassroomOpen(
+        tx,
+        attempt.policyLeaseId,
+        RECOVERY_CLASSROOM_OPEN,
+      );
       if (attempt.status === 'VERIFYING')
         throw new ConflictException({
           code: 'RECOVERY_EXECUTION_IN_PROGRESS_OR_DONE',

@@ -120,8 +120,17 @@ export class ClassroomManagementController {
 
   @Post('sessions/:id/start')
   @HttpCode(200)
-  start(@Req() req: StaffRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.classrooms.start(req.user.id, id);
+  async start(
+    @Req() req: StaffRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    try {
+      return await this.classrooms.start(req.user.id, id);
+    } finally {
+      // A started class, or a restricted Start that ended in a cancellation,
+      // changes which classroom rooms the teacher's sockets belong to.
+      await this.realtime.refreshTeacherRooms(req.user.id);
+    }
   }
 
   @Post('sessions/:id/end')

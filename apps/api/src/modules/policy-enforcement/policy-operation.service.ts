@@ -35,6 +35,15 @@ import {
 } from './policy-lease.service';
 import { PolicyReconciliationService } from './policy-reconciliation.service';
 import {
+  CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
+import { isLeaseExpired } from './lease-expiry';
+import {
+  POLICY_NOT_VERIFIABLE,
+  behaviouralVerificationDomain,
+} from './profile-verifiability';
+import {
   validateObservedConfiguration,
   validateOwnedChanges,
 } from './policy-snapshot.validator';
@@ -42,6 +51,11 @@ import { derivePolicyStatus } from './policy-status.mapper';
 import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 import { policyRequestFingerprint } from './policy-request-fingerprint';
 import { ADGUARD_MVP_TARGET } from './policy-target';
+
+/** Server-generated operation ID for a teacher's restricted Start (D04). */
+export function classStartOperationId(): string {
+  return `class-start-${randomUUID()}`;
+}
 
 /** Lets `ownership.run` release the target when a closing restore found no work. */
 const NOTHING_RESTORED = { lease: { leaseState: 'NONE' } } as const;
@@ -112,6 +126,48 @@ export class PolicyOperationService {
   }
 
   /**
+   * D04 teacher Start (S6 option A; plan sections 3.2 and 3.4). Applies and
+   * verifies the classroom's pinned profile for the teacher who owns it.
+   *
+   * The policy controller cannot reach this method, and the teacher supplies
+   * only the classroom: the profile, version, scope, check domain and expiry
+   * are read on the server, and the operation ID is server-generated. It
+   * reuses the manual APPLY path, so durable ownership, the target lock,
+   * idempotency, write fencing, audit and recovery are unchanged; the teacher
+   * checks are added at lease acquisition, before any AdGuard write.
+   */
+  async applyForClassroomStart(
+    teacherId: string,
+    classroomSessionId: string,
+    operationId = classStartOperationId(),
+  ): Promise<PolicyOperationStatusResponse> {
+    const classroom = await this.db.classroomSession.findFirst({
+      where: { id: classroomSessionId, teacherId },
+      select: { scopeId: true },
+    });
+    if (!classroom) {
+      throw new NotFoundException({
+        code: 'CLASSROOM_NOT_FOUND',
+        message: 'Classroom not found',
+      });
+    }
+    const { scopeId } = classroom;
+    await this.leases.authorizeScopeRead(teacherId, scopeId);
+    return this.ownership.run(async () =>
+      this.restoreIfClassClosed(
+        teacherId,
+        scopeId,
+        await this.applyOwned(
+          teacherId,
+          scopeId,
+          { classroomSessionId, operationId },
+          { teacherStart: true },
+        ),
+      ),
+    );
+  }
+
+  /**
    * An APPLY or reconciliation that finishes after its class began ending or
    * cancelling must not leave the restriction behind. The target is still
    * owned here, so restore the lease before ownership is released. A class
@@ -148,6 +204,7 @@ export class PolicyOperationService {
     actorUserId: string,
     scopeId: string,
     input: ApplyScopePolicyRequest,
+    options: { teacherStart?: boolean } = {},
   ): Promise<PolicyOperationStatusResponse> {
     const scope = await this.leases.authorizeScopeRead(actorUserId, scopeId);
     if (scope.status !== 'ACTIVE') {
@@ -171,6 +228,17 @@ export class PolicyOperationService {
         code: 'CLASSROOM_ENDED',
         message:
           'Cannot apply network restrictions to a closing or ended classroom',
+      });
+    }
+    if (
+      options.teacherStart &&
+      (classroom.teacherId !== actorUserId ||
+        classroom.classroomState !== 'CREATED' ||
+        classroom.openedAt)
+    ) {
+      throw new ConflictException({
+        code: 'CLASSROOM_NOT_STARTABLE',
+        message: 'Only an unstarted classroom you own can be started',
       });
     }
 
@@ -210,6 +278,22 @@ export class PolicyOperationService {
     }
 
     const version = profile.versions[0];
+    // D04: restricted Start opens a class only on a behavioural check, so a
+    // profile without a usable check domain is refused before AdGuard is read
+    // or written (TODO(D04 S4); manual APPLY unchanged until S8).
+    if (
+      options.teacherStart &&
+      !behaviouralVerificationDomain(
+        version.content,
+        this.adapter.extractPolicyRules(version.content),
+      )
+    ) {
+      throw new ConflictException({
+        code: POLICY_NOT_VERIFIABLE,
+        message:
+          'This restriction profile cannot be verified, so the class cannot start with it',
+      });
+    }
     const operationId = input.operationId?.trim() || `apply-${randomUUID()}`;
     const requestFingerprint = policyRequestFingerprint(
       'APPLY',
@@ -293,6 +377,7 @@ export class PolicyOperationService {
       baselineReadStartedAt,
       ownedChanges,
       expiresAt,
+      teacherStart: options.teacherStart,
     });
 
     if (acquired.replayed && acquired.operation.resultState === 'COMPLETED') {
@@ -649,6 +734,10 @@ export class PolicyOperationService {
           message: 'No active or unresolved policy lease found on this scope',
         });
       }
+      // D04 item 9: a manual restore never removes an open class's
+      // restrictions. The closing path is already limited to ENDING/ENDED.
+      if (!closingClassroomId)
+        await refuseIfLeaseClassroomOpen(tx, lease.id, CLASSROOM_OPEN);
 
       if (lease.leaseState === 'UNRESOLVED') {
         throw new ConflictException({
@@ -1041,6 +1130,10 @@ export class PolicyOperationService {
           (o) => o.action === 'RESTORE' || o.action === 'RECONCILE_RESTORE',
         );
       const action = isRestoreFlow ? 'RECONCILE_RESTORE' : 'RECONCILE_APPLY';
+      // D04: a restoring reconciliation never removes an open class's
+      // restrictions. Reconciling a failed APPLY (adding them back) is allowed.
+      if (isRestoreFlow)
+        await refuseIfLeaseClassroomOpen(tx, lease.id, CLASSROOM_OPEN);
 
       const existingOp = await tx.policyOperation.findUnique({
         where: {
@@ -1274,6 +1367,7 @@ export class PolicyOperationService {
       verification: latestOpRow
         ? (this.verificationCache.get(latestOpRow.id) ?? EMPTY_VERIFICATION)
         : EMPTY_VERIFICATION,
+      leaseExpired: isLeaseExpired(latestLease),
     };
   }
 

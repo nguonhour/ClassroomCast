@@ -11,6 +11,7 @@ import { NetworkScopesModule } from '../network-scopes/network-scopes.module';
 import { RestrictionProfilesModule } from '../restriction-profiles/restriction-profiles.module';
 import { ClassroomManagementService } from './classroom-management.service';
 import { ClassroomManagementController } from './classroom-management.controller';
+import { restrictedStartApproval } from './restricted-start-approval';
 
 @Module({
   imports: [
@@ -26,6 +27,6 @@ import { ClassroomManagementController } from './classroom-management.controller
     PolicyEnforcementModule,
   ],
   controllers: [ClassroomManagementController],
-  providers: [ClassroomManagementService],
+  providers: [ClassroomManagementService, restrictedStartApproval],
 })
 export class ClassroomModule {}

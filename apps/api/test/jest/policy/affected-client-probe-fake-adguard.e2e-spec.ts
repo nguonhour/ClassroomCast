@@ -20,6 +20,7 @@ import { DNS_RESOLVER_EXECUTOR } from '../../../src/adapters/adguard/dns-verific
 import { AppModule } from '../../../src/app.module';
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
+import { ClassroomManagementService } from '../../../src/modules/classroom/classroom-management.service';
 import {
   AFFECTED_CLIENT_PROBE_CLOCK,
   AFFECTED_CLIENT_PROBE_SETTINGS,
@@ -103,7 +104,11 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
 
   async function createClass(
     teacher: { id: string },
-    options: { blockedDomains?: string[]; lease?: OwnedChange[] } = {},
+    options: {
+      blockedDomains?: string[];
+      lease?: OwnedChange[];
+      state?: 'CREATED' | 'OPEN';
+    } = {},
   ) {
     const scopeId = await fixtures.createScope();
     await db.userScopeGrant.create({
@@ -141,7 +146,7 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
       teacherId: teacher.id,
       scopeId,
       issuedAt: new Date(),
-      state: 'OPEN',
+      state: options.state ?? 'OPEN',
     });
     await db.classroomSession.update({
       where: { id: classroom.id },
@@ -437,12 +442,84 @@ describe('Affected-client probe (T16.82 Phase 2, PostgreSQL, fake AdGuard)', () 
     // No lease, operation, ownership or audit record changed.
     expect(await policyFingerprint()).toBe(before);
 
+    // Cleanup: a manual restore is refused while the class is OPEN (D04).
+    await db.classroomSession.update({
+      where: { id: classroom.id },
+      data: { classroomState: 'ENDING' },
+    });
     await http()
       .post(`/api/scopes/${scopeId}/restore`)
       .set('Origin', origin)
       .set('Cookie', operator.cookie)
       .send({ leaseId: operation.lease.id })
       .expect(200);
+  }, 60_000);
+
+  it('33. a class opened through teacher Start runs a probe round; the round changes no policy record; End restores', async () => {
+    // The previous test leaves its class ENDING with its lease restored; the
+    // interim one-class rule (D06/D07) would refuse this Start.
+    await db.classroomSession.updateMany({
+      where: {
+        classroomState: { in: ['OPEN', 'ENDING'] },
+        policyLeases: {
+          none: {
+            leaseState: {
+              in: [
+                'APPLYING',
+                'VERIFIED',
+                'DEGRADED',
+                'RESTORING',
+                'UNRESOLVED',
+              ],
+            },
+          },
+        },
+      },
+      data: { classroomState: 'ENDED', endedAt: new Date() },
+    });
+    const teacher = await signInTeacher();
+    const { classroom } = await createClass(teacher, { state: 'CREATED' });
+
+    // D04 Start: teacher APPLY, verification, then the opening gate. The
+    // probe is not a prerequisite (D04 item 10); it runs after opening.
+    const opened = await app
+      .get(ClassroomManagementService)
+      .startRestricted(teacher.id, classroom.id);
+    expect(opened).toMatchObject({
+      classroomState: 'OPEN',
+      restrictionStatus: 'VERIFIED',
+    });
+    expect(fake.userRules).toContain(OWNED_RULE);
+
+    const guest = await admitGuest(classroom, teacher);
+    const before = await policyFingerprint();
+    const round = (await startRound(classroom.id, teacher.cookie).expect(201))
+      .body as PolicyProbeRoundResponse;
+    expect(round).toMatchObject({ status: 'RUNNING', selectedDevices: 1 });
+    expect(await waitForNotices([guest], 1)).toBe(1);
+    const probe = await challenge(classroom.id, guest, round.roundId);
+    fake.simulateDeviceQuery(probe.hostname);
+    await report(
+      classroom.id,
+      guest.cookie,
+      probe.probeId,
+      'UNREACHABLE',
+    ).expect(202);
+    const summary = await latest(classroom.id, teacher.cookie);
+    expect(summary.status).toBe('COMPLETE');
+    expect(summary.counts.CONFIRMED_BLOCKED).toBe(1);
+    expect(await policyFingerprint()).toBe(before);
+
+    const ended = await http()
+      .post(`/api/sessions/${classroom.id}/end`)
+      .set('Origin', origin)
+      .set('Cookie', teacher.cookie)
+      .expect(200);
+    expect(ended.body).toMatchObject({
+      classroomState: 'ENDED',
+      restrictionStatus: 'RESTORED',
+    });
+    expect(fake.userRules).not.toContain(OWNED_RULE);
   }, 60_000);
 
   it.each([

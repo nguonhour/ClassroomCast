@@ -608,8 +608,9 @@ describe('Classroom lifecycle and policy restoration (PostgreSQL, fake AdGuard)'
 
   describe('unrestricted start on the shared target (M3)', () => {
     it('8 and 9. refuses while another class holds restrictions, opens once they are restored', async () => {
+      // CREATED: a manual restore is refused for an OPEN class (D04 item 9).
       const restricted = await createClass({
-        state: 'OPEN',
+        state: 'CREATED',
         restricted: true,
       });
       const leaseId = await applyVerified(restricted.scopeId, restricted.id);
@@ -634,7 +635,7 @@ describe('Classroom lifecycle and policy restoration (PostgreSQL, fake AdGuard)'
         classroomState: 'OPEN',
         networkState: 'NO_RESTRICTIONS',
       });
-      await end(restricted.id, restricted.teacher).expect(200);
+      await cancel(restricted.id, restricted.teacher).expect(204);
     });
 
     it('8b. refuses while the target is owned or quarantined without a lease', async () => {

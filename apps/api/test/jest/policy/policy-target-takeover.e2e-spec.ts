@@ -130,10 +130,12 @@ describe('Orphaned ACTIVE target takeover (PostgreSQL, fake AdGuard)', () => {
         },
       },
     });
+    // CREATED: a manual restore is refused for an OPEN class (D04 item 9).
     const classroom = await fixtures.createClassroom({
       teacherId: userId,
       scopeId: onScope,
       issuedAt: new Date(),
+      state: 'CREATED',
     });
     await approveForScope(profile.id, onScope);
     await db.classroomSession.update({

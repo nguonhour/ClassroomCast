@@ -102,7 +102,9 @@ describe('Recovery verification (PostgreSQL, fake AdGuard)', () => {
         capacity: 10,
         joinCodeHash: randomUUID(),
         joinCodeExpiresAt: new Date(Date.now() + 3600000),
-        classroomState: 'OPEN',
+        // Recovery refuses an OPEN class (D04); the class has ended and its
+        // restore is unresolved.
+        classroomState: 'ENDING',
         admissionMode: 'AUTO',
       },
     });

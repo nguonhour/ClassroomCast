@@ -162,7 +162,8 @@ describe('Shared AdGuard target during recovery (PostgreSQL, fake AdGuard)', () 
    * Classroom A on scope X applied a profile that overlaps a campus rule,
    * an administrator added a rule during class, the class ended and its
    * restore failed: the lease and the target are UNRESOLVED. Recovery is
-   * initiated. Classroom B is OPEN on scope Y without a lease.
+   * initiated. Classroom B is CREATED on scope Y without a lease, so its
+   * manual restore is allowed (an OPEN class refuses it, D04).
    */
   async function classroomAInRecovery() {
     const classA = await createClass(scopeX, {
@@ -194,7 +195,7 @@ describe('Shared AdGuard target during recovery (PostgreSQL, fake AdGuard)', () 
         previousWorkersStopped: true,
         adguardStoppedAndRestarted: true,
       });
-    const classB = await createClass(scopeY);
+    const classB = await createClass(scopeY, { state: 'CREATED' });
     expect(
       await db.policyTargetOwnership.findUniqueOrThrow({
         where: { targetKey: ADGUARD_MVP_TARGET },

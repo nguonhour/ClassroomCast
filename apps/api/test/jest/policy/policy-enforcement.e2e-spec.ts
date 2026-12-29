@@ -71,6 +71,7 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
     blockedDomains?: string[];
     allowedDomains?: string[];
     blockedServices?: string[];
+    classroomState?: 'CREATED' | 'OPEN';
   }) {
     const scopeId = await fixtures.createScope();
     scopeIds.push(scopeId);
@@ -111,7 +112,7 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
       teacherId: netUserId,
       scopeId,
       issuedAt: new Date(),
-      state: 'OPEN',
+      state: options?.classroomState ?? 'OPEN',
     });
     await db.classroomSession.update({
       where: { id: classroom.id },
@@ -484,7 +485,10 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
   );
 
   it('T16.78–T16.89: applies policy under exclusive lease, reads back, verifies blocked & allowed domains, exposes status API, restores only owned changes while keeping campus IT rules, and verifies restoration', async () => {
-    const { scopeId, classroom } = await createScopeProfileAndClassroom();
+    // A manual restore is refused for an OPEN class (D04 item 9).
+    const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      classroomState: 'CREATED',
+    });
 
     // Staff without an active UserScopeGrant for this scope is denied.
     await http()
@@ -625,6 +629,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
   it('T16.83: marks lease DEGRADED (never VERIFIED) when an existing allow rule defeats blocking', async () => {
     fakeAdGuard.userRules.push('@@||distraction.test^');
     const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      // CREATED: a manual restore is refused for an OPEN class (D04).
+      classroomState: 'CREATED',
       blockedDomains: ['distraction.test'],
       allowedDomains: ['docs.local'],
       blockedServices: [],
@@ -731,6 +737,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
 
   it('T16.90: reconciles a degraded but non-ambiguous apply', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      // CREATED: a manual restore is refused for an OPEN class (D04).
+      classroomState: 'CREATED',
       blockedDomains: ['degraded-reconcile.test'],
       allowedDomains: ['docs.local'],
       blockedServices: [],
@@ -769,6 +777,8 @@ describe('Policy apply, verify, status, restore & reconcile (T16.74–T16.91)', 
 
   it('T16.91: quarantines an ambiguous restore and rejects ordinary reconciliation', async () => {
     const { scopeId, classroom } = await createScopeProfileAndClassroom({
+      // CREATED: a manual restore is refused for an OPEN class (D04).
+      classroomState: 'CREATED',
       blockedDomains: ['sticky-block.test'],
       allowedDomains: ['docs.local'],
       blockedServices: [],

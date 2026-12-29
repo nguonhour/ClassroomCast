@@ -14,6 +14,10 @@ import { ADGUARD_MVP_TARGET } from './policy-target';
 import { auditRecoveryRejection } from './recovery-audit';
 import { WRITE_FENCE_EVENT, writeFenceState } from './recovery-fence';
 import { WORKER_INSTANCE_ID } from './worker-instance';
+import {
+  RECOVERY_CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
 
 type Actor = { id: string; roles: readonly string[] };
 
@@ -105,8 +109,14 @@ export class PolicyRecoveryFenceService {
     });
     const attempt = await tx.policyRecoveryAttempt.findFirst({
       where: { id: attemptId, scopeId, targetKey: ADGUARD_MVP_TARGET },
-      select: { status: true },
+      select: { status: true, policyLeaseId: true },
     });
+    // D04: recovery never removes an open class's restrictions.
+    await refuseIfLeaseClassroomOpen(
+      tx,
+      attempt?.policyLeaseId,
+      RECOVERY_CLASSROOM_OPEN,
+    );
     // An uncertain failure that reopened the attempt leaves it INSPECTING.
     // Any other blocked state needs supervised supersession instead.
     if (attempt?.status !== 'INSPECTING')

@@ -14,6 +14,10 @@ import { PolicyTargetOwnershipService } from './policy-target-ownership.service'
 import { ADGUARD_MVP_TARGET } from './policy-target';
 import { auditRecoveryRejection } from './recovery-audit';
 import { WORKER_INSTANCE_ID } from './worker-instance';
+import {
+  RECOVERY_CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
 
 type Actor = { id: string; roles: readonly string[] };
 
@@ -114,8 +118,14 @@ export class PolicyRecoverySupersessionService {
     });
     const attempt = await tx.policyRecoveryAttempt.findFirst({
       where: { id: attemptId, scopeId, targetKey: ADGUARD_MVP_TARGET },
-      select: { status: true },
+      select: { status: true, policyLeaseId: true },
     });
+    // D04: recovery never removes an open class's restrictions.
+    await refuseIfLeaseClassroomOpen(
+      tx,
+      attempt?.policyLeaseId,
+      RECOVERY_CLASSROOM_OPEN,
+    );
     if (attempt?.status !== 'VERIFYING')
       throw new ConflictException({ code: 'RECOVERY_ATTEMPT_NOT_ELIGIBLE' });
     const latest = await tx.auditEvent.findFirst({

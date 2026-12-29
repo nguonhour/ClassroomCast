@@ -12,6 +12,10 @@ import {
 } from './policy-lease.service';
 import { PolicyTargetOwnershipService } from './policy-target-ownership.service';
 import { ADGUARD_MVP_TARGET } from './policy-target';
+import {
+  RECOVERY_CLASSROOM_OPEN,
+  refuseIfLeaseClassroomOpen,
+} from './classroom-open-guard';
 
 export interface RecoveryAttestations {
   previousWorkersStopped: boolean;
@@ -66,6 +70,13 @@ export class PolicyRecoveryService {
             code: 'RECOVERY_LEASE_REVIEW_REQUIRED',
           });
         }
+        // D04: recovery never removes an open class's restrictions; the
+        // teacher ends the class first. Checked before the target is taken.
+        await refuseIfLeaseClassroomOpen(
+          tx,
+          active[0].id,
+          RECOVERY_CLASSROOM_OPEN,
+        );
         const now = new Date();
         const attempt = await tx.policyRecoveryAttempt.create({
           data: {

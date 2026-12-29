@@ -54,6 +54,12 @@ export interface AcquireLeaseInput {
   baselineReadStartedAt: Date;
   ownedChanges: OwnedChanges;
   expiresAt: Date;
+  /**
+   * D04 teacher Start (S6 option A): the actor's TCH role is re-checked under
+   * lock, and the actor must own the classroom, which must be CREATED and
+   * never opened. Absent for the SYS/NET manual APPLY, which is unchanged.
+   */
+  teacherStart?: boolean;
 }
 
 @Injectable()
@@ -156,7 +162,7 @@ export class PolicyLeaseService implements OnApplicationBootstrap {
        * assignment, active role). The assignment row is share-locked, so a
        * revocation cannot commit between this check and the caller's commit.
        */
-      requireRole?: 'NET';
+      requireRole?: 'NET' | 'TCH';
     } = {},
   ): Promise<LockedScopeRow> {
     if (options.requireRole) {
@@ -274,7 +280,34 @@ export class PolicyLeaseService implements OnApplicationBootstrap {
 
     return this.db.$transaction(async (tx) => {
       await this.ownership.assertCurrentOwner(tx);
-      await this.lockAndAuthorizeScope(tx, input.actorUserId, input.scopeId);
+      await this.lockAndAuthorizeScope(
+        tx,
+        input.actorUserId,
+        input.scopeId,
+        input.teacherStart ? { requireRole: 'TCH' } : {},
+      );
+
+      if (input.teacherStart) {
+        // Same lock order as the opening gate: scope, classroom, target. The
+        // share lock holds the class unchanged (not cancelled, not opened)
+        // until the lease is committed.
+        const [owned] = await tx.$queryRaw<
+          { state: string; opened: Date | null }[]
+        >`
+          SELECT classroom_state AS state, opened_at AS opened
+          FROM classroom_sessions
+          WHERE id = ${input.classroomSessionId}::uuid
+            AND teacher_id = ${input.actorUserId}::uuid
+            AND scope_id = ${input.scopeId}::uuid
+          FOR SHARE
+        `;
+        if (!owned || owned.state !== 'CREATED' || owned.opened) {
+          throw new ConflictException({
+            code: 'CLASSROOM_NOT_STARTABLE',
+            message: 'Only an unstarted classroom you own can be started',
+          });
+        }
+      }
 
       // Distinct scope rows still share the same global AdGuard configuration.
       // A transaction-scoped advisory lock coordinates lease acquisition across
