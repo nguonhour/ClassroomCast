@@ -36,6 +36,8 @@ interface AdmittedReadyState {
   activationError: boolean;
 }
 
+const STUDENT_REFERENCE_PATTERN = /^[A-Za-z]{2,4}-?[0-9]{3}$/;
+
 function normalizeCodeLength(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
@@ -56,10 +58,12 @@ export function GuestJoinPage() {
 
   const [code, setCode] = useState(initialCode.toUpperCase());
   const [displayName, setDisplayName] = useState('');
+  const [studentReference, setStudentReference] = useState('');
   const [triedSubmit, setTriedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [codeServerError, setCodeServerError] = useState<string | null>(null);
   const [nameServerError, setNameServerError] = useState<string | null>(null);
+  const [refServerError, setRefServerError] = useState<string | null>(null);
   const [banner, setBanner] = useState<BannerState>(null);
   const [terminalOutcome, setTerminalOutcome] =
     useState<GuestOutcomeKind | null>(null);
@@ -69,11 +73,12 @@ export function GuestJoinPage() {
   const [openingClass, setOpeningClass] = useState(false);
 
   // Kept across network-error retries for the same input; cleared when the
-  // student edits the code or name, or once the server returns an answer.
+  // student edits the code, name, or student number, or once the server answers.
   const requestKeyRef = useRef<string | null>(null);
 
   const normalizedCode = normalizeCodeLength(code);
   const trimmedName = displayName.trim();
+  const trimmedReference = studentReference.trim();
 
   const clientCodeError =
     triedSubmit && normalizedCode.length !== 6
@@ -86,9 +91,16 @@ export function GuestJoinPage() {
       : trimmedName.length > 200
         ? en.guestJoin.nameTooLongError
         : null;
+  const clientRefError =
+    triedSubmit &&
+    trimmedReference.length > 0 &&
+    !STUDENT_REFERENCE_PATTERN.test(trimmedReference)
+      ? en.guestJoin.studentRefFormatError
+      : null;
 
   const codeError = codeServerError ?? clientCodeError;
   const nameError = nameServerError ?? clientNameError;
+  const refError = refServerError ?? clientRefError;
 
   function handleCodeChange(nextValue: string) {
     setCode(nextValue);
@@ -104,12 +116,20 @@ export function GuestJoinPage() {
     requestKeyRef.current = null;
   }
 
+  function handleReferenceChange(nextValue: string) {
+    setStudentReference(nextValue);
+    setRefServerError(null);
+    setBanner(null);
+    requestKeyRef.current = null;
+  }
+
   function handleResetToJoinForm() {
     setTerminalOutcome(null);
     setAdmittedState(null);
     setBanner(null);
     setCodeServerError(null);
     setNameServerError(null);
+    setRefServerError(null);
     setTriedSubmit(false);
     setCode('');
     requestKeyRef.current = null;
@@ -123,12 +143,15 @@ export function GuestJoinPage() {
     setTriedSubmit(true);
     setCodeServerError(null);
     setNameServerError(null);
+    setRefServerError(null);
     setBanner(null);
 
     if (
       normalizedCode.length !== 6 ||
       trimmedName.length < 2 ||
-      trimmedName.length > 200
+      trimmedName.length > 200 ||
+      (trimmedReference.length > 0 &&
+        !STUDENT_REFERENCE_PATTERN.test(trimmedReference))
     ) {
       return;
     }
@@ -140,6 +163,7 @@ export function GuestJoinPage() {
     const result = await joinClassroomApi({
       code: code.trim(),
       displayName: trimmedName,
+      ...(trimmedReference ? { studentReference: trimmedReference } : {}),
       requestKey,
     });
     setSubmitting(false);
@@ -195,9 +219,9 @@ export function GuestJoinPage() {
         case 'BLOCKED':
           setTerminalOutcome('blocked');
           return;
-        // TODO(UI12): show this beside the student number field once the form
-        // has one. The form sends no reference yet, so the API never returns it.
         case 'INVALID_REFERENCE':
+          setRefServerError(en.guestJoin.studentRefFormatError);
+          return;
         case 'INVALID_REQUEST':
           setCodeServerError(en.guestJoin.codeFormatError);
           return;
@@ -460,6 +484,46 @@ export function GuestJoinPage() {
                     id="guest-display-name-hint"
                   >
                     {en.guestJoin.nameHint}
+                  </p>
+                </div>
+
+                <div>
+                  <Label className="mb-1.5" htmlFor="guest-student-reference">
+                    {en.guestJoin.studentRefLabel}{' '}
+                    <span className="font-normal text-ink-3">
+                      {en.guestJoin.studentRefOptionalTag}
+                    </span>
+                  </Label>
+                  <Input
+                    aria-describedby={
+                      refError
+                        ? 'guest-student-reference-error guest-student-reference-hint'
+                        : 'guest-student-reference-hint'
+                    }
+                    aria-invalid={Boolean(refError)}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    className="font-mono uppercase"
+                    id="guest-student-reference"
+                    maxLength={12}
+                    onChange={(e) => handleReferenceChange(e.target.value)}
+                    placeholder={en.guestJoin.studentRefPlaceholder}
+                    spellCheck={false}
+                    value={studentReference}
+                  />
+                  {refError && (
+                    <p
+                      className="mt-1.5 text-[13px] font-semibold text-danger"
+                      id="guest-student-reference-error"
+                    >
+                      {refError}
+                    </p>
+                  )}
+                  <p
+                    className="mt-1.5 text-[13px] leading-[19px] text-ink-3"
+                    id="guest-student-reference-hint"
+                  >
+                    {en.guestJoin.studentRefHint}
                   </p>
                 </div>
 

@@ -781,4 +781,79 @@ describe('Guest admission UI flow (T13.54–T13.62, T13.66)', () => {
       '/join',
     );
   });
+
+  it('validates optional studentReference on /join, handles INVALID_REFERENCE, and submits valid references', async () => {
+    const user = userEvent.setup();
+    const submittedBodies: Record<string, unknown>[] = [];
+    let callCount = 0;
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith('/auth/me')) {
+        return jsonResponse({ code: 'SESSION_EXPIRED' }, 401);
+      }
+      if (url.endsWith('/sessions/join')) {
+        callCount += 1;
+        submittedBodies.push(
+          JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
+        );
+        if (callCount === 1) {
+          return jsonResponse({ code: 'INVALID_REFERENCE' }, 400);
+        }
+        return jsonResponse({
+          participantId: 'p-ref-1',
+          classroomSessionId: 'cls-ref',
+          admissionState: 'PENDING',
+          classState: 'OPEN',
+          requestedAt: '2026-12-28T08:05:00.000Z',
+        });
+      }
+      if (url.endsWith('/sessions/cls-ref/admission')) {
+        return jsonResponse({
+          participantId: 'p-ref-1',
+          admissionState: 'PENDING',
+          classState: 'OPEN',
+          requestedAt: '2026-12-28T08:05:00.000Z',
+          admittedAt: null,
+        });
+      }
+      return jsonResponse({ code: 'NOT_FOUND' }, 404);
+    });
+
+    renderAppAt('/join');
+
+    await user.type(screen.getByLabelText('Class code'), 'K7Q-42M');
+    await user.type(screen.getByLabelText('Your name'), 'Dara Kim');
+    const refInput = screen.getByLabelText(/Student number/i);
+    await user.type(refInput, '12345');
+    await user.click(screen.getByRole('button', { name: 'Join class' }));
+
+    // Client-side validation rejects malformed student number before calling API
+    expect(
+      screen.getByText(/enter a student number like wpa-008/i),
+    ).toBeInTheDocument();
+    expect(refInput).toHaveAttribute('aria-invalid', 'true');
+    expect(submittedBodies).toHaveLength(0);
+
+    // Valid format sent to API; server INVALID_REFERENCE surfaces beside the field
+    await user.clear(refInput);
+    await user.type(refInput, 'WPA-008');
+    await user.click(screen.getByRole('button', { name: 'Join class' }));
+    expect(
+      await screen.findByText(/enter a student number like wpa-008/i),
+    ).toBeInTheDocument();
+    expect(submittedBodies[0]).toMatchObject({
+      code: 'K7Q-42M',
+      displayName: 'Dara Kim',
+      studentReference: 'WPA-008',
+    });
+
+    // Retry succeeds and navigates to waiting screen
+    await user.click(screen.getByRole('button', { name: 'Join class' }));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Waiting for your teacher to let you in',
+      }),
+    ).toBeInTheDocument();
+  });
 });
