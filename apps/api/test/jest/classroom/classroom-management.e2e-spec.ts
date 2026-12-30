@@ -7,7 +7,11 @@ import { hash } from '@node-rs/argon2';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { ConfigService } from '@nestjs/config';
-import type { ClassroomRecord } from '@classroomcast/shared';
+import type {
+  ClassroomListResponse,
+  ClassroomRecord,
+  ClassroomSummaryResponse,
+} from '@classroomcast/shared';
 import { AppModule } from '../../../src/app.module';
 import { PrismaService } from '../../../src/common/database/prisma.service';
 import { JoinCodeService } from '../../../src/modules/classroom/join-code.service';
@@ -297,7 +301,7 @@ describe('Teacher classroom management (T13.04–T13.19)', () => {
       .get('/api/sessions')
       .set('Cookie', owner)
       .expect(200);
-    expect(list.body).toContainEqual(
+    expect((list.body as ClassroomListResponse).sessions).toContainEqual(
       expect.objectContaining({ id: created.id, joinCode: '' }),
     );
     const detail = await http().get(path).set('Cookie', owner).expect(200);
@@ -524,7 +528,10 @@ describe('Teacher classroom management (T13.04–T13.19)', () => {
     const res = await post(data).expect(201);
     const { id } = res.body as ClassroomRecord;
     const path = '/api/sessions/' + id;
-    await http().get('/api/sessions').set('Cookie', other).expect(200, []);
+    await http()
+      .get('/api/sessions')
+      .set('Cookie', other)
+      .expect(200, { sessions: [], total: 0, nextCursor: null });
     await http().get(path).set('Cookie', other).expect(404);
     await patchPath(path)
       .set('Cookie', other)
@@ -565,6 +572,207 @@ describe('Teacher classroom management (T13.04–T13.19)', () => {
       .send({ policyProfileId: randomUUID() })
       .expect(409);
     await deletePath(path).set('Cookie', owner).expect(409);
+  });
+  it('summarises the details and outcomes of an owned class (T21.06)', async () => {
+    const created = (await post(await input()).expect(201))
+      .body as ClassroomRecord;
+    const { id: classroomSessionId, scopeId } = created;
+    const path = `/api/sessions/${classroomSessionId}/summary`;
+    const read = async () =>
+      (await http().get(path).set('Cookie', owner).expect(200))
+        .body as ClassroomSummaryResponse;
+
+    await http().get(path).expect(401);
+    await http().get(path).set('Cookie', other).expect(404);
+    await http().get(path).set('Cookie', admin).expect(403);
+    await http()
+      .get(`/api/sessions/${randomUUID()}/summary`)
+      .set('Cookie', owner)
+      .expect(404);
+
+    const before = await read();
+    expect(before).toMatchObject({
+      classroomState: 'CREATED',
+      networkState: 'NO_RESTRICTIONS',
+      policyVersionNumber: null,
+      participantCounts: {
+        PENDING: 0,
+        ADMITTED: 0,
+        REJECTED: 0,
+        REMOVED: 0,
+        BLOCKED: 0,
+      },
+      attendance: { classState: 'NOT_STARTED', expected: 0 },
+    });
+    expect(before).not.toHaveProperty('participants');
+
+    const profile = await db.policyProfile.create({
+      data: {
+        name: `e2e-summary-${randomUUID()}`,
+        status: 'ACTIVE',
+        versions: {
+          create: {
+            versionNumber: 3,
+            content: {
+              defaultMode: 'ALLOW_ALL',
+              blockedDomains: ['blocked.test'],
+              allowedDomains: [],
+            },
+          },
+        },
+      },
+      include: { versions: true },
+    });
+    try {
+      await db.classroomSession.update({
+        where: { id: classroomSessionId },
+        data: {
+          classroomState: 'ENDED',
+          openedAt: new Date(Date.now() - 60_000),
+          endedAt: new Date(),
+          policyProfileId: profile.id,
+        },
+      });
+      // Class closed, network not put back: two separate results.
+      await db.policyLease.create({
+        data: {
+          classroomSessionId,
+          scopeId,
+          policyVersionId: profile.versions[0].id,
+          leaseState: 'UNRESOLVED',
+          expiresAt: new Date(),
+        },
+      });
+      for (const admissionState of ['ADMITTED', 'ADMITTED', 'REMOVED'])
+        await fixtures.createParticipant({
+          classroomSessionId,
+          identityReference: randomUUID(),
+          admissionState,
+          requestedAt: new Date(),
+        });
+      await db.expectedRosterEntry.create({
+        data: {
+          classroomSessionId,
+          name: 'Bopha Heng',
+          source: 'MANUAL',
+          createdBy: ids[0],
+        },
+      });
+
+      expect(await read()).toMatchObject({
+        title: 'Physics',
+        capacity: 20,
+        teacherName: 'Classroom test teacher',
+        classroomState: 'ENDED',
+        networkState: 'RESTORE_FAILED',
+        policyProfileName: profile.name,
+        policyVersionNumber: 3,
+        participantCounts: {
+          PENDING: 0,
+          ADMITTED: 2,
+          REJECTED: 0,
+          REMOVED: 1,
+          BLOCKED: 0,
+        },
+        attendance: {
+          classState: 'ENDED',
+          finalisedAt: null,
+          expected: 1,
+          pending: 1,
+          absent: 0,
+        },
+      });
+    } finally {
+      await db.expectedRosterEntry.deleteMany({
+        where: { classroomSessionId },
+      });
+      await db.policyLease.deleteMany({ where: { classroomSessionId } });
+      await db.classroomSession.update({
+        where: { id: classroomSessionId },
+        data: { policyProfileId: null },
+      });
+      await db.policyVersion.deleteMany({ where: { profileId: profile.id } });
+      await db.policyProfile.delete({ where: { id: profile.id } });
+    }
+  });
+  it('searches and pages through the classes of one teacher (T21.01, T21.03)', async () => {
+    const cookie = await login('TCH');
+    const teacherId = ids[ids.length - 1];
+    const read = async (query: Record<string, string | number> = {}) =>
+      (
+        await http()
+          .get('/api/sessions')
+          .query(query)
+          .set('Cookie', cookie)
+          .expect(200)
+      ).body as ClassroomListResponse;
+    const titles = async (query: Record<string, string | number>) =>
+      (await read(query)).sessions.map((c) => c.title);
+
+    // Newest first. The three middle ones share one creation time.
+    const room: Record<string, { id: string; scopeId: string }> = {};
+    const names = ['Physics A', 'physics B', 'គណិតវិទ្យា', '100% Lab', 'Lab_1'];
+    for (const [i, title] of names.entries()) {
+      const { id } = await fixtures.createClassroom({
+        teacherId,
+        issuedAt: new Date(),
+        state: i === 0 ? 'OPEN' : 'ENDED',
+      });
+      const minute = i === 0 ? 5 : i === 4 ? 1 : 3;
+      room[title] = await db.classroomSession.update({
+        where: { id },
+        data: {
+          title,
+          createdAt: new Date(Date.UTC(2026, 11, 1, 8, minute)),
+        },
+        select: { id: true, scopeId: true },
+      });
+    }
+    // Another teacher's class with a matching title.
+    await fixtures.createClassroom({
+      teacherId: await fixtures.createTeacher(),
+      issuedAt: new Date(),
+    });
+
+    const all = await read();
+    expect(all).toMatchObject({ total: 5, nextCursor: null });
+    expect(all.sessions.map((c) => c.title).sort()).toEqual([...names].sort());
+    expect(all.sessions[0].title).toBe('Physics A');
+    expect(all.sessions[4].title).toBe('Lab_1');
+
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: ClassroomListResponse = await read({
+        limit: 2,
+        ...(cursor && { cursor }),
+      });
+      expect(page.sessions.length).toBeLessThanOrEqual(2);
+      expect(page.total).toBe(5);
+      paged.push(...page.sessions.map((c) => c.id));
+      cursor = page.nextCursor;
+    } while (cursor && paged.length < 10);
+    expect(paged).toEqual(all.sessions.map((c) => c.id));
+
+    expect(await titles({ q: ' PHYSICS ' })).toEqual([
+      'Physics A',
+      'physics B',
+    ]);
+    expect(await titles({ q: 'គណិត' })).toEqual(['គណិតវិទ្យា']);
+    // Wildcards are ordinary characters.
+    expect(await titles({ q: '%' })).toEqual(['100% Lab']);
+    expect(await titles({ q: '_' })).toEqual(['Lab_1']);
+    expect(await titles({ q: 'Test class' })).toEqual([]);
+    expect(await titles({ q: 'physics', state: 'ENDED' })).toEqual([
+      'physics B',
+    ]);
+    expect(await titles({ scopeId: room['Lab_1'].scopeId })).toEqual(['Lab_1']);
+
+    for (const query of ['limit=0', 'limit=101', 'state=NOPE', 'cursor=x'])
+      await http()
+        .get(`/api/sessions?${query}`)
+        .set('Cookie', cookie)
+        .expect(400);
   });
   it('requires an active broadcast to stop before cancelling a created class', async () => {
     const res = await post(await input()).expect(201);

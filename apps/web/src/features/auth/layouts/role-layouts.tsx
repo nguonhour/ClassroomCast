@@ -23,25 +23,21 @@ const SYS_NAV_ITEMS: readonly AppNavItem[] = [
     to: '/sys/users',
     label: en.nav.staffAccounts,
     icon: Users,
-    disabled: true,
   },
   {
     to: '/sys/profiles',
     label: en.nav.restrictionProfiles,
     icon: Shield,
-    disabled: true,
   },
   {
     to: '/sys/settings',
     label: en.nav.appSettings,
     icon: Settings,
-    disabled: true,
   },
   {
     to: '/sys/audit',
     label: en.nav.auditLog,
     icon: FileText,
-    disabled: true,
   },
   {
     to: '/sys/status',
@@ -61,7 +57,11 @@ const NET_NAV_ITEMS: readonly AppNavItem[] = [
     to: '/net/apply',
     label: en.nav.applyAndVerify,
     icon: SlidersHorizontal,
-    disabled: true,
+  },
+  {
+    to: '/net/profiles',
+    label: en.nav.restrictionProfiles,
+    icon: Shield,
   },
   {
     to: '/net/diagnostics',

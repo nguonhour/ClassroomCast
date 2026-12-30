@@ -18,6 +18,7 @@ describe('ParticipantRemovalService', () => {
       update: jest.Mock;
       updateMany: jest.Mock;
     };
+    mediaGrant: { updateMany: jest.Mock };
     classOperation: {
       findUnique: jest.Mock;
       findFirst: jest.Mock;
@@ -30,7 +31,10 @@ describe('ParticipantRemovalService', () => {
     broadcastSession: { findFirst: jest.Mock };
     $transaction: jest.Mock;
   };
-  let livekit: { revokeParticipant: jest.Mock };
+  let livekit: {
+    revokeParticipant: jest.Mock;
+    verifyParticipantAbsent: jest.Mock;
+  };
   let service: ParticipantRemovalService;
 
   const apply = (
@@ -78,6 +82,7 @@ describe('ParticipantRemovalService', () => {
         update: jest.fn(),
         updateMany: jest.fn(),
       },
+      mediaGrant: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       classOperation: {
         findUnique: jest.fn().mockResolvedValue(null),
         findFirst: jest.fn().mockResolvedValue(null),
@@ -94,6 +99,9 @@ describe('ParticipantRemovalService', () => {
     };
     livekit = {
       revokeParticipant: jest.fn().mockResolvedValue({ status: 'revoked' }),
+      verifyParticipantAbsent: jest
+        .fn()
+        .mockResolvedValue({ status: 'absent' }),
     };
     service = new ParticipantRemovalService(
       prisma as unknown as PrismaService,

@@ -50,28 +50,31 @@ async function readErrorBody(response: Response): Promise<ApiErrorResponse> {
 
 /**
  * Calls `GET /api/sessions/:id/participants` (T16.01, PR #53).
- * Returns every participant in the class ordered by oldest request first.
+ * Reads every page (T21.03), so it returns every participant in the class,
+ * oldest request first.
  */
 export async function listParticipantsApi(
   classroomId: string,
 ): Promise<ListParticipantsResult> {
   try {
-    const response = await staffApiFetch(
-      `/sessions/${encodeURIComponent(classroomId)}/participants`,
-    );
-
-    if (response.ok) {
-      const data = (await response.json()) as ParticipantListResponse;
-      return {
-        status: 'ok',
-        participants: Array.isArray(data.participants) ? data.participants : [],
-      };
-    }
-
-    if (response.status === 401) return { status: 'unauthorized' };
-    if (response.status === 403) return { status: 'forbidden' };
-    if (response.status === 404) return { status: 'not_found' };
-    return { status: 'error' };
+    const path = `/sessions/${encodeURIComponent(classroomId)}/participants`;
+    // A guest who asks again while pages load can be on two of them.
+    const participants = new Map<string, ParticipantSummary>();
+    let cursor: string | null = null;
+    do {
+      const response: Response = await staffApiFetch(
+        cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path,
+      );
+      if (response.status === 401) return { status: 'unauthorized' };
+      if (response.status === 403) return { status: 'forbidden' };
+      if (response.status === 404) return { status: 'not_found' };
+      if (!response.ok) return { status: 'error' };
+      const page = (await response.json()) as ParticipantListResponse;
+      for (const participant of page.participants)
+        participants.set(participant.participantId, participant);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return { status: 'ok', participants: [...participants.values()] };
   } catch {
     return { status: 'error' };
   }

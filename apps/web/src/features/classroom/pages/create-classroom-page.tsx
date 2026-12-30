@@ -2,6 +2,7 @@ import type { AdmissionMode, ClassroomRecord } from '@classroomcast/shared';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { ProfileSelectorPreview } from '@/features/restrictions/components/profile-selector-preview';
 import { en } from '@/shared/i18n/en';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -439,13 +440,20 @@ export function CreateClassroomPage() {
                       </option>
                       {profiles.map((profile) => (
                         <option key={profile.id} value={profile.id}>
-                          {profile.name}
+                          {profile.name} (v{profile.versionNumber})
                         </option>
                       ))}
                     </select>
                     <p className="mt-1.5 text-[13px] text-ink-3">
-                      {en.classroom.form.profileHint}
+                      {en.classroom.form.profileHint}{' '}
+                      <Link
+                        className="font-medium text-indigo underline-offset-2 hover:underline"
+                        to="/teacher/restrictions"
+                      >
+                        {en.restrictions.selector.viewAllLink}
+                      </Link>
                     </p>
+                    <ProfileSelectorPreview profile={selectedProfile} />
                   </div>
                 </CardContent>
               </Card>

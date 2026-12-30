@@ -5,6 +5,7 @@ import type {
   UpdateClassroomRequest,
 } from '@classroomcast/shared';
 import { useState, type FormEvent } from 'react';
+import { ProfileSelectorPreview } from '@/features/restrictions/components/profile-selector-preview';
 import { en } from '@/shared/i18n/en';
 import {
   Button,
@@ -220,10 +221,17 @@ export function EditClassroomDialog({
                 </option>
                 {profiles.map((profile) => (
                   <option key={profile.id} value={profile.id}>
-                    {profile.name}
+                    {profile.name} (v{profile.versionNumber})
                   </option>
                 ))}
               </select>
+              <ProfileSelectorPreview
+                profile={
+                  policyProfileId === 'none'
+                    ? null
+                    : (profiles.find((p) => p.id === policyProfileId) ?? null)
+                }
+              />
             </div>
           )}
 

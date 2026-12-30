@@ -125,13 +125,22 @@ export class ParticipantRemovalService {
       orderBy: { createdAt: 'desc' },
       select: { sfuRoomReference: true },
     });
+    const roomName =
+      room?.sfuRoomReference.trim() || `classroom-${params.classroomSessionId}`;
+    const participantIdentity = `student:${params.participantId}`;
     const revocation = await this.livekitRooms.revokeParticipant({
-      roomName:
-        room?.sfuRoomReference.trim() ||
-        `classroom-${params.classroomSessionId}`,
-      participantIdentity: `student:${params.participantId}`,
+      roomName,
+      participantIdentity,
     });
-    const confirmed = revocation.status === 'revoked';
+    const verification =
+      revocation.status === 'revoked'
+        ? await this.livekitRooms.verifyParticipantAbsent({
+            roomName,
+            participantIdentity,
+          })
+        : { status: 'unreachable' as const };
+    const confirmed =
+      revocation.status === 'revoked' && verification.status === 'absent';
 
     await this.prisma.$transaction(async (tx) => {
       await tx.classOperation.update({
@@ -252,6 +261,18 @@ export class ParticipantRemovalService {
         rule.to === 'REMOVED'
           ? { admissionState: 'REMOVED', removedAt: now }
           : { admissionState: 'BLOCKED', blockedAt: now },
+    });
+
+    // Revoke all active viewing grants atomically with removal/blocking so the
+    // participant immediately loses media credentials even if SFU verification
+    // is delayed or unresolved (T16.06, T17.03, BR08).
+    await tx.mediaGrant.updateMany({
+      where: {
+        classroomSessionId: params.classroomSessionId,
+        participantId: params.participantId,
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
     });
 
     // An admitted student holds media access. So may one whose earlier

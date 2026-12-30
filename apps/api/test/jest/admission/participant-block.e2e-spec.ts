@@ -28,6 +28,7 @@ describe('Class-scoped block over HTTP and Socket.IO (T16.05)', () => {
   const clients: Socket[] = [];
   const livekit = {
     revokeParticipant: jest.fn().mockResolvedValue({ status: 'revoked' }),
+    verifyParticipantAbsent: jest.fn().mockResolvedValue({ status: 'absent' }),
   };
 
   const server = () => app.getHttpServer();
