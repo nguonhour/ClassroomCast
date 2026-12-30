@@ -24,7 +24,10 @@ describe('POST /api/sessions/:id/participants/:pid/actions (HTTP and PostgreSQL,
   let staffWithoutRole: { id: string; cookie: string };
 
   let networkAdmin: { id: string; cookie: string };
-  const livekit = { revokeParticipant: jest.fn() };
+  const livekit = {
+    revokeParticipant: jest.fn(),
+    verifyParticipantAbsent: jest.fn().mockResolvedValue({ status: 'absent' }),
+  };
 
   async function signIn(code?: 'TCH' | 'NET') {
     const username = `e2e-admission-${randomUUID()}`;
