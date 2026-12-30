@@ -977,6 +977,575 @@ export const en = {
       detectedBrowserPrefix: 'Detected:',
     },
   },
+  attendance: {
+    status: {
+      present: 'Present',
+      late: 'Late',
+      pending: 'Pending',
+      absent: 'Absent',
+    },
+    summary: {
+      ariaLabel: 'Attendance summary',
+      expected: 'Expected',
+      present: 'Present',
+      late: 'Late',
+      pending: 'Pending',
+      absent: 'Absent',
+      attendedRate: 'Attended (present + late)',
+    },
+    dashboard: {
+      eyebrow: 'Attendance',
+      title: 'Attendance',
+      backToClass: 'Back to class',
+      startedPrefix: 'Started',
+      liveChip: 'Live — updates as students join',
+      finalisedChipPrefix: 'Finalised ·',
+      refreshButton: 'Refresh',
+      expectedStudentsButton: 'Expected students',
+      finaliseButton: 'Finalise attendance…',
+      switchClassLabel: 'Class:',
+      noClassesBody:
+        'Create a class first to manage its expected student list and track attendance.',
+      createClassButton: 'Create a class',
+      loading: 'Loading attendance…',
+      finalisedHint:
+        'Attendance is final. Matches and corrections stay possible.',
+      notStartedFinaliseHint:
+        'Start and end the class before finalising attendance.',
+      openClassFinaliseHint:
+        'You can finalise attendance once the class has ended.',
+      finalisedNotice:
+        'Attendance finalised. Pending students are now marked Absent and the expected list is locked.',
+      matchedNoticeSuffix: 'matched to the guest.',
+      ruleHeading: 'The rule.',
+      ruleWithTimePrefix:
+        'Time is a student’s first valid join request, not when you let them in. Up to and including',
+      ruleWithTimeSuffix:
+        '(15 minutes after start) is Present; after that is Late. Expected students who haven’t joined stay Pending until you finalise.',
+      ruleBeforeStart:
+        'The 15-minute on-time window starts when you open the class. Students who ask before start count as Present once admitted.',
+      waitingBannerHeadingSuffix: 'still waiting to be let in.',
+      waitingBannerBody:
+        'They count once you let them in — using the time they first asked.',
+      reviewRequestsButton: 'Review requests',
+      unmatchedTitle: 'Joined, but not on your list',
+      unmatchedSubtitle:
+        'Guests type their own name, so it may not match. Match them to an expected student, or leave them out of attendance.',
+      unnamedGuest: 'Unnamed guest',
+      askedAtPrefix: 'asked at',
+      matchToLabel: 'Match to',
+      chooseStudentOption: 'Choose a student…',
+      matchButton: 'Match',
+      matchingButton: 'Matching…',
+      emptyRosterTitle: 'No expected students yet',
+      emptyRosterBody:
+        'Add students manually or import a CSV file so ClassroomCast can track who is Present, Late, or Pending for this class.',
+      addStudentsButton: 'Add expected students',
+      importCsvButton: 'Import a CSV file',
+      searchLabel: 'Search',
+      searchPlaceholder: 'Name or student reference',
+      filterAriaLabel: 'Filter students by attendance status',
+      tabs: {
+        all: 'All',
+        present: 'Present',
+        late: 'Late',
+        pending: 'Pending',
+        absent: 'Absent',
+        corrected: 'Corrected',
+      },
+      columns: {
+        student: 'Student',
+        reference: 'Reference',
+        firstRequest: 'First valid request',
+        status: 'Status',
+        note: 'Note',
+        action: 'Action',
+      },
+      correctedFromPrefix: 'Corrected from',
+      waitingNote: 'Waiting to be let in',
+      joinedAsPrefix: 'Joined as',
+      correctButton: 'Correct',
+      noMatches: 'No students match your filter.',
+      errors: {
+        forbidden: 'You don’t have access to view attendance for this class.',
+        notFound: 'This class was not found.',
+        loadFailed:
+          'Couldn’t load attendance right now. Check the local server and try again.',
+        alreadyMatched:
+          'That student or guest already has a match. Refresh the page to see the latest list.',
+        notAdmitted: 'Only guests who have been let in can be matched.',
+        classNotEnded: 'End the class first before finalising attendance.',
+        classCancelled: 'A cancelled class cannot have attendance finalised.',
+        genericAction:
+          'That change couldn’t be saved right now. Refresh and try again.',
+      },
+    },
+    finaliseDialog: {
+      title: 'Finalise attendance?',
+      bodyPendingSuffix: 'Pending student(s) become Absent.',
+      bodyRest:
+        'Present and Late stay as they are, and the expected student list locks. You can still match guests or correct any student afterwards with a reason.',
+      cancelButton: 'Not yet',
+      confirmButton: 'Finalise attendance',
+      submittingButton: 'Finalising…',
+    },
+    correction: {
+      title: 'Correct attendance',
+      recordedAutomatically: 'Recorded automatically',
+      firstRequestLabel: 'First valid request',
+      hasNotJoined: 'Hasn’t joined',
+      onTimeLimitLabel: 'On-time limit',
+      fifteenMinAfter: '15 min after',
+      correctedToLabel: 'Current correction',
+      newStatusLabel: 'New status',
+      newStatusHint:
+        'Only Present, Late, and Absent. Pending clears when the student joins or when you finalise.',
+      reasonLabel: 'Reason',
+      reasonPlaceholder:
+        'e.g. Was in the room on time, but classroom Wi-Fi did not connect until later',
+      reasonHint:
+        'At least 10 characters. Recorded with your name and time; students don’t see it.',
+      statusRequiredError: 'Choose a new status.',
+      statusUnchangedError: 'That is already this student’s status.',
+      reasonMinError: 'Write a reason of at least 10 characters.',
+      reasonMaxError: 'Keep the reason under 500 characters.',
+      saveButton: 'Save correction',
+      savingButton: 'Saving…',
+      undoButton: 'Go back to automatic status',
+      savedNoticeMiddle: 'is now marked',
+      undoneNoticeMiddle: 'is back to automatic status:',
+      saveErrorFallback: 'Couldn’t save that correction right now. Try again.',
+    },
+    roster: {
+      backToAttendance: 'Back to attendance',
+      title: 'Expected students',
+      studentsCountSuffix: 'students',
+      importCsvButton: 'Import a CSV file',
+      matchingInfoHeading: 'How joiners are matched.',
+      matchingInfoBody:
+        'If a student gives a student reference, ClassroomCast matches on that first, otherwise on exact name. Everyone else waits for you to match on the Attendance page. This list gives no access to the class.',
+      finalisedLockedNote:
+        'Attendance is finalised, so the expected student list is locked. Matches and attendance corrections are still available on the Attendance page.',
+      addSectionTitle: 'Add a student',
+      fullNameLabel: 'Full name',
+      fullNamePlaceholder: 'e.g. Bopha Heng',
+      referenceLabel: 'Student reference',
+      optionalTag: '(optional)',
+      referencePlaceholder: 'WPA-051',
+      addButton: 'Add student',
+      addingButton: 'Adding…',
+      searchLabel: 'Search',
+      searchPlaceholder: 'Name or student reference',
+      columns: {
+        name: 'Name',
+        reference: 'Student reference',
+        today: 'Today',
+        actions: 'Actions',
+      },
+      editButton: 'Edit',
+      removeButton: 'Remove',
+      saveButton: 'Save',
+      savingButton: 'Saving…',
+      loading: 'Loading expected students…',
+      emptyList:
+        'No expected students yet. Add one above or import a CSV file.',
+      noSearchMatches: 'No students match your search.',
+      addedNoticeSuffix: 'added. They’re Pending until they join.',
+      savedNotice: 'Student details saved.',
+      removedNoticeSuffix: 'removed from the expected list.',
+      errors: {
+        nameRequired: 'Enter the student’s full name.',
+        nameTooLong: 'Name must be 200 characters or fewer.',
+        invalidReference:
+          'Use 2–4 letters, a dash, and 3 digits (for example, WPA-051).',
+        duplicateReference:
+          'Another student on this list already has that reference.',
+        nameNeedsReference:
+          'That name is already on the list. Add a student reference to tell them apart.',
+        attendanceFinalised:
+          'Attendance is already finalised, so the expected list cannot be changed.',
+        loadFailed:
+          'Couldn’t load the expected student list right now. Try again.',
+        saveFailed: 'Couldn’t save that student right now. Try again.',
+        removeFailed: 'Couldn’t remove that student right now. Try again.',
+      },
+      removeDialog: {
+        titlePrefix: 'Remove ',
+        titleSuffix: '?',
+        bodyPending:
+          'They haven’t joined yet, so taking them off the expected list changes nothing else.',
+        bodyActivePrefix: 'They are currently marked',
+        bodyActiveSuffix:
+          'for this class. Removing them takes them out of the attendance list while keeping the saved record and their join request.',
+        keepButton: 'Keep',
+        confirmButton: 'Remove',
+        removingButton: 'Removing…',
+      },
+    },
+    import: {
+      backToRoster: 'Back to expected students',
+      title: 'Import expected students',
+      onListNowSuffix: 'on the list now',
+      subtitleFallback: 'Import a CSV list of expected students.',
+      stepsAriaLabel: 'Import steps',
+      step1: '1 · Choose file',
+      step2: '2 · Check rows',
+      step3: '3 · Done',
+      step1Heading: '1 · Choose a CSV file',
+      step1BodyPrefix: 'One student per row. Columns:',
+      step1BodyMiddle: '(required) and',
+      step1BodySuffix:
+        '(optional, such as WPA-051). A header row is fine. Nothing is saved until you review the check results and click Import.',
+      fileLabel: 'CSV file',
+      checkingFile: 'Checking CSV rows…',
+      sampleHint: 'Want to try how row checks work?',
+      useSampleButton: 'Use sample CSV (sample-roster.csv)',
+      step2HeadingPrefix: '2 · Check the rows ·',
+      chooseAnotherButton: 'Choose another file',
+      chipNewSuffix: 'new',
+      chipSameSuffix: 'already on the list',
+      chipInvalidSuffix: 'can’t be imported',
+      columns: {
+        row: 'Row',
+        name: 'Name',
+        reference: 'Student reference',
+        result: 'Result',
+      },
+      rowNew: 'New',
+      rowAlreadyListed: 'Already on the list',
+      emptyCell: '(empty)',
+      rowErrors: {
+        nameRequired: 'No name',
+        invalidName: 'Name too long or invalid',
+        invalidReference: 'Reference format (use ABC-123)',
+        repeatedInFile: 'Repeated in this file',
+      },
+      modeLegend: 'What should happen?',
+      modeAddLabel: 'Add the new students to the current list',
+      modeAddStaySuffix: 'stay',
+      modeReplaceLabel: 'Replace the whole list with this file',
+      replaceWarningPrefix:
+        'student(s) not in the file will be taken off the list',
+      replaceWarningBody:
+        'along with their attendance entries for this class. Students who already joined keep their join requests.',
+      importAddPrefix: 'Import',
+      importAddSuffix: 'new student(s)',
+      importReplacePrefix: 'Replace the list',
+      importingButton: 'Importing…',
+      doneTitle: 'Imported',
+      doneReplacedPrefix: 'List replaced:',
+      doneRemovedWord: 'removed',
+      doneAddedWord: 'added',
+      doneSkippedSuffix:
+        'row(s) skipped. New students stay Pending until they join.',
+      seeListButton: 'See the list',
+      goToAttendanceButton: 'Go to attendance',
+      errors: {
+        notCsvSuffix:
+          'isn’t a CSV file. Save it as CSV (Comma delimited) and try again.',
+        tooLarge: 'That file is too large for a class list (over 200 KB).',
+        invalidCsv:
+          'That file couldn’t be read as a UTF-8 CSV or has no student rows.',
+        noValidRows:
+          'No valid rows were found in this file, so the list was not replaced.',
+        previewFailed: 'Couldn’t check that CSV file right now. Try again.',
+        importFailed: 'Couldn’t import that CSV file right now. Try again.',
+      },
+    },
+  },
+  admin: {
+    eyebrow: 'System administration · SYS',
+    common: {
+      refreshButton: 'Refresh',
+      refreshingButton: 'Refreshing…',
+      loadErrorTitle: 'Couldn’t load administration data',
+      loadErrorBody:
+        'Check that the local ClassroomCast server is running and that your account still has the SYS role, then try again.',
+      forbiddenTitle: 'System administrator access required',
+      forbiddenBody:
+        'This account doesn’t have permission for system administration. Sign in with a SYS account to continue.',
+      sessionExpiredBody: 'Your sign-in ended. Sign in again to continue.',
+      statusActive: 'Active',
+      statusDisabled: 'Disabled',
+      roleSummaryPrefix: 'Roles',
+      noRolesAssigned: 'No roles assigned',
+      noEmailRecorded: 'No email recorded',
+      noUsernameRecorded: 'No username recorded',
+    },
+    dashboard: {
+      title: 'System dashboard',
+      subtitle:
+        'Manage staff accounts, roles, classroom defaults and the audit log. Network enforcement stays in the Network administrator portal.',
+      addStaffButton: 'Add staff account',
+      statActiveStaff: 'Active staff',
+      statTeachers: 'Teachers (TCH)',
+      statSysAdmins: 'System admins (SYS)',
+      statNetAdmins: 'Network admins (NET)',
+      statDisabled: 'Disabled accounts',
+      quickActionsTitle: 'System administration areas',
+      quickActionsSubtitle:
+        'Each area stays separate from classroom network enforcement.',
+      openStaffLink: 'Manage staff accounts',
+      openSettingsLink: 'Edit application settings',
+      openAuditLink: 'Open full audit log',
+      openStatusLink: 'Open service diagnostics',
+      defaultsSummaryTitle: 'Current defaults for new classes',
+      defaultsSeatsLabel: 'Default seats',
+      defaultsSeatsSuffix: 'seats',
+      defaultsAdmissionLabel: 'Default joining mode',
+      defaultsStudentRefLabel: 'Student reference on join',
+      defaultsStudentRefOn: 'Asked on join form',
+      defaultsStudentRefOff: 'Not asked',
+      defaultsUpdatedPrefix: 'Last updated',
+      defaultsNeverUpdated: 'Using initial server defaults.',
+      recentChangesTitle: 'Recent changes',
+      recentChangesSubtitle: 'Latest recorded actions from the audit log.',
+      recentChangesEmpty: 'No audit entries have been recorded yet.',
+      servicesTitle: 'Application services',
+      servicesSubtitle: 'Read-only status from the local server health check.',
+      serviceApiLabel: 'Application server',
+      serviceDatabaseLabel: 'Database',
+      serviceRedisLabel: 'Live state cache',
+      serviceLivekitLabel: 'Media server',
+      boundaryNoteTitle: 'Separation of duties',
+      boundaryNoteBody:
+        'System administrators manage accounts, application defaults and audit records. Applying, verifying or restoring classroom network rules requires the NET role and approved kit scopes.',
+    },
+    users: {
+      title: 'Staff accounts',
+      subtitle:
+        'Create accounts, update names and emails, manage TCH and NET roles, or disable accounts that should no longer sign in.',
+      addStaffButton: 'Add staff account',
+      searchLabel: 'Search staff',
+      searchPlaceholder: 'Search by name, username or email',
+      filterAll: 'All',
+      filterTch: 'TCH',
+      filterSys: 'SYS',
+      filterNet: 'NET',
+      filterDisabled: 'Disabled',
+      shownSuffix: 'shown',
+      colStaff: 'Staff member',
+      colRoles: 'Roles',
+      colStatus: 'Status',
+      colActions: 'Action',
+      editButton: 'Edit',
+      youBadge: 'You',
+      emptyAll: 'No staff accounts were returned by the server.',
+      emptyFiltered: 'No staff accounts match that search or filter.',
+      clearFiltersButton: 'Clear filters',
+      roleLegendTitle: 'Staff roles on this server',
+      roleLegendNote:
+        'TCH and NET roles can be changed from Edit. The SYS role is read-only here until role-management governance is finalised.',
+    },
+    createStaff: {
+      backToUsers: 'Back to staff accounts',
+      title: 'Add staff account',
+      subtitle:
+        'Create a local staff account and set its initial password and roles. Share the username and password with the staff member in person.',
+      identitySection: 'Account details',
+      fullNameLabel: 'Full name',
+      fullNamePlaceholder: 'e.g. Sokha Chan',
+      fullNameHint: 'Shown on classes, attendance records and the audit log.',
+      fullNameRequired: 'Enter the staff member’s full name.',
+      fullNameTooLong: 'Use a shorter full name (200 characters or fewer).',
+      usernameLabel: 'Username',
+      usernamePlaceholder: 'e.g. sokha.chan',
+      usernameHint: 'Used to sign in on this local server. Must be unique.',
+      usernameRequired: 'Enter a username for signing in.',
+      usernameTooLong: 'Use a shorter username (254 characters or fewer).',
+      emailLabel: 'Email',
+      optionalTag: '(optional)',
+      emailPlaceholder: 'e.g. sokha@school.local',
+      emailHint:
+        'Optional. ClassroomCast runs offline and does not send emails.',
+      emailInvalid: 'Enter a valid email address or leave this field blank.',
+      passwordLabel: 'Initial password',
+      passwordHint:
+        '12 to 128 characters. Share it with the staff member directly — ClassroomCast cannot email passwords.',
+      passwordRequired: 'Enter an initial password of at least 12 characters.',
+      passwordLengthError:
+        'Password must be between 12 and 128 characters long.',
+      rolesSection: 'Initial roles',
+      rolesHint:
+        'Choose at least one role. You can update TCH and NET roles later.',
+      rolesRequired: 'Select at least one role (TCH or NET).',
+      netScopeWarning:
+        'Assigning NET lets this account open the Network portal, but it still cannot apply or restore rules on a kit until network scope grants are assigned separately.',
+      sysRoleNotice:
+        'System administrator (SYS) accounts cannot be granted from this form. SYS access is provisioned separately.',
+      submitButton: 'Create account',
+      submittingButton: 'Creating account…',
+      duplicateIdentityError:
+        'That username or email is already in use. Choose a different username or email and try again.',
+      invalidRequestError:
+        'Check the account details, password length (12–128 characters) and selected roles, then try again.',
+      roleUnavailableError:
+        'One of the selected roles is not available on this server. Refresh and try again.',
+      genericError:
+        'Couldn’t create this staff account right now. Check the local server and try again.',
+      successTitle: 'Staff account created',
+      successBodyPrefix: 'Account ready for',
+      successBodySuffix:
+        'Share their username and initial password with them directly so they can sign in.',
+      addAnotherButton: 'Add another account',
+      viewAllStaffButton: 'Back to staff accounts',
+      editCreatedButton: 'Edit this account',
+    },
+    editStaff: {
+      backToUsers: 'Back to staff accounts',
+      title: 'Edit staff account',
+      subtitle:
+        'Update account details, manage TCH and NET roles, or disable access.',
+      switcherLabel: 'Switch staff account',
+      notFoundTitle: 'Staff account not found',
+      notFoundBody:
+        'This account could not be found in the staff directory. Go back to Staff accounts to choose another.',
+      detailsSectionTitle: 'Account details',
+      detailsSectionSubtitle:
+        'Full name and optional email can be changed here. Usernames stay fixed so audit history remains clear.',
+      usernameReadonlyLabel: 'Username',
+      fullNameLabel: 'Full name',
+      emailLabel: 'Email',
+      emailHint: 'Leave blank to remove the saved email address.',
+      saveDetailsButton: 'Save details',
+      savingDetailsButton: 'Saving…',
+      detailsSavedNotice: 'Account details saved.',
+      detailsUnchangedNote: 'No changes to save yet.',
+      rolesSectionTitle: 'Assigned roles',
+      rolesSectionSubtitle:
+        'Choose which TCH and NET portals this account can use. Changes take effect immediately.',
+      sysRoleLockedLabel: 'System administrator (SYS)',
+      sysRoleLockedActiveNote:
+        'This account holds SYS. SYS cannot be removed from this page.',
+      sysRoleLockedInactiveNote:
+        'SYS cannot be assigned from this page — it is provisioned separately.',
+      netScopeNote:
+        'Network administrator (NET) accounts only control kits where they hold an approved network scope grant.',
+      saveRolesButton: 'Save roles',
+      savingRolesButton: 'Saving roles…',
+      rolesSavedNotice: 'Assigned roles updated.',
+      rolesDisabledAccountNote:
+        'This account is disabled. It cannot sign in even while roles remain listed for record keeping.',
+      dangerSectionTitle: 'Disable account',
+      dangerSectionActiveBody:
+        'Disabling an account signs the person out everywhere right away and blocks future sign-ins. Any class they already opened continues until ended.',
+      dangerSectionSelfBody:
+        'You can’t disable the account you are currently signed in with. Ask another system administrator if this account needs to be disabled.',
+      dangerSectionAlreadyDisabledBody:
+        'This account is already disabled and cannot sign in. Re-enabling accounts is not available from this screen yet.',
+      disableButton: 'Disable account…',
+      disabledNotice: 'Account disabled. Active sessions have been signed out.',
+      disableDialogTitlePrefix: 'Disable ',
+      disableDialogTitleSuffix: '?',
+      disableDialogConsequences: [
+        'All active sign-ins for this account end immediately.',
+        'They cannot sign in again while the account is disabled.',
+        'Any running class stays open until it is ended separately.',
+      ],
+      disableDialogNote:
+        'Re-enabling a disabled account is not available on this screen yet.',
+      disableDialogCancel: 'Keep account active',
+      disableDialogConfirm: 'Disable account',
+      disableDialogSubmitting: 'Disabling…',
+      cannotDisableSelfError:
+        'You can’t disable your own account while signed in.',
+      duplicateEmailError:
+        'That email address is already used by another staff account. Enter a different email or clear it.',
+      roleDeniedError:
+        'You don’t have permission to change that role assignment.',
+      genericError:
+        'Couldn’t save that change right now. Check the local server and try again.',
+    },
+    settings: {
+      title: 'Application settings',
+      subtitle:
+        'Defaults used when teachers create a new class. Existing open or ended classes keep the settings they started with.',
+      defaultsSectionTitle: 'Defaults for new classes',
+      defaultsSectionSubtitle:
+        'Teachers can still change seats and joining mode on each class they create.',
+      capacityLabel: 'Default seats per class',
+      capacityHint:
+        'Whole number from 1 to 150. ClassroomCast is planned for 50–150 students once load tests run.',
+      capacityError: 'Enter a whole number from 1 to 150.',
+      admissionLabel: 'Default joining mode',
+      admissionManualTitle: 'Code + teacher approval',
+      admissionManualHint:
+        'Students enter the class code, then wait until the teacher lets them in. Recommended.',
+      admissionAutoTitle: 'Code only — automatic',
+      admissionAutoHint:
+        'A valid class code lets students straight in while the class is open and seats are free.',
+      studentRefLabel: 'Ask for a student reference on the join form',
+      studentRefHint:
+        'When turned on, students see an optional student ID or reference field when joining to help match expected rosters.',
+      saveButton: 'Save settings',
+      savingButton: 'Saving settings…',
+      discardButton: 'Discard changes',
+      savedNotice: 'Application settings saved.',
+      unsavedNotice: 'You have unsaved changes.',
+      lastUpdatedPrefix: 'Last saved',
+      lastUpdatedByPrefix: 'by',
+      neverUpdatedNote:
+        'No changes saved yet — showing initial server defaults.',
+      fixedRulesTitle: 'Fixed system rules',
+      fixedRulesSubtitle:
+        'Configured on the server and shown here for clarity.',
+      fixedRules: [
+        {
+          label: 'Attendance on-time window',
+          value: '15 minutes',
+          note: 'First valid join request up to 15:00 after class start counts as Present.',
+        },
+        {
+          label: 'Classes per portable kit',
+          value: '1 active class',
+          note: 'Only one created, open or ending class can hold a portable kit at a time.',
+        },
+        {
+          label: 'Language & time zone',
+          value: 'English · 24-hour clock',
+          note: 'English is active now; Khmer translations will be added later.',
+        },
+      ],
+      recordsNoticeTitle: 'Records & privacy',
+      recordsNoticeBody:
+        'ClassroomCast never records shared screens, student devices or browsing history. Audit log retention duration is still an open project decision (D13) and is managed on the server.',
+      saveError:
+        'Couldn’t save application settings right now. Check the local server and try again.',
+    },
+    audit: {
+      title: 'Audit log',
+      subtitle:
+        'Read-only record of staff actions, class events, profile changes and network operations on this server. Times include seconds.',
+      exportButton: 'Export CSV',
+      searchLabel: 'Filter loaded entries',
+      searchPlaceholder: 'Search by person, action, class, kit or reference',
+      areaAll: 'All',
+      areaAccounts: 'Accounts & settings',
+      areaClasses: 'Classes & attendance',
+      areaProfiles: 'Restriction profiles',
+      areaNetwork: 'Network enforcement',
+      loadedCountSuffix: 'loaded',
+      shownCountSuffix: 'shown',
+      colTime: 'Time',
+      colWho: 'Who',
+      colWhat: 'What',
+      colWhere: 'Where',
+      colResult: 'Result',
+      actorSystem: 'System',
+      actorService: 'Local service',
+      whereSystem: 'System',
+      correctionPrefix: 'Attendance correction:',
+      loadMoreButton: 'Load older entries',
+      loadingMoreButton: 'Loading older entries…',
+      endOfLogNote: 'You’ve reached the oldest recorded entry.',
+      emptyAll: 'No audit entries have been recorded yet.',
+      emptyFiltered: 'No loaded entries match your search or area filter.',
+      clearFiltersButton: 'Clear filters',
+      immutabilityTitle: 'Read-only record',
+      immutabilityBody:
+        'Audit entries cannot be edited or deleted from the web interface. Retention period is pending project approval (D13). CSV export runs locally in your browser without internet.',
+    },
+  },
   restrictions: {
     list: {
       title: 'Restriction profiles',

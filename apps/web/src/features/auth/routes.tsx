@@ -1,15 +1,12 @@
 import { Route } from 'react-router';
+import { sysAdminRoutes } from '@/features/admin/routes';
 import {
   netRestrictionRoutes,
   sysRestrictionRoutes,
 } from '@/features/restrictions/routes';
 import { SystemStatusPage } from '@/features/system-status/pages/system-status-page';
 import { ProtectedRoute } from './components/protected-route';
-import {
-  NetPortalLayout,
-  PortalWorkspacePlaceholder,
-  SysPortalLayout,
-} from './layouts/role-layouts';
+import { NetPortalLayout, SysPortalLayout } from './layouts/role-layouts';
 import { AccessDeniedPage } from './pages/access-denied-page';
 import { LoginPage } from './pages/login-page';
 import { PortalSelectPage } from './pages/portal-select-page';
@@ -30,7 +27,7 @@ export const authRoutes = (
     {/* System administrator portal (SYS) */}
     <Route element={<ProtectedRoute allowedRoles={['SYS']} />}>
       <Route element={<SysPortalLayout />} path="/sys">
-        <Route element={<PortalWorkspacePlaceholder portal="sys" />} index />
+        {sysAdminRoutes}
         {sysRestrictionRoutes}
         <Route element={<SystemStatusPage />} path="status" />
       </Route>

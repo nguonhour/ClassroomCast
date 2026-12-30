@@ -1,6 +1,7 @@
 import type { ScopePolicyStatusResponse } from '@classroomcast/shared';
 import {
   ArrowLeft,
+  ClipboardCheck,
   Pencil,
   Presentation,
   RotateCcw,
