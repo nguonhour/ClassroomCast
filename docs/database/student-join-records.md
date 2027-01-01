@@ -40,6 +40,8 @@ The browser sends its `student_pending` cookie, so the server finds the same row
 - **Rejected or removed:** goes back to `PENDING` under the new name and waits for the teacher again. `rejected_at` or `removed_at` stays on the row.
 - **Blocked:** refused with `BLOCKED`.
 
+**If an admitted student loses the connection:** the browser repeats step 4 with the same cookie and gets a new session for the same row, without the join code. The seat, `requested_at` and attendance record do not change. Once the class is ending or has ended, step 4 answers `CLASS_ENDED` (T20.04).
+
 **If the first response is lost:** the server saved the join, but the browser never got the response or the cookie, so its retry has no cookie. The browser makes a `requestKey` (a UUID) before its first submit and sends the same one on every retry. With no cookie, the server derives the credential from that key, so the retry finds the same row and gets the same cookie: the teacher sees the student once, and in an `AUTO` class they use one seat. The key itself is never stored. A retry without a key or a cookie cannot be told apart from a new student.
 
 A browser that has lost the cookie later (cleared data, private window, another device) gets a new row and counts as a new student.

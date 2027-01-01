@@ -8,17 +8,17 @@ Database, REST APIs, admission and attendance
 
 ## Current position
 
-Started 29 December 2026. All search and report tasks (T21.01–T21.06) are built and tested locally. The other tasks are planned.
+Started 29 December 2026. All search and report tasks (T21.01–T21.06) and the reconnection tasks (T20.04–T20.06) are built and tested locally. The other tasks are planned.
 
 ## Reconnection
 
 Prerequisite from the roadmap — Admission and media controls.
 
-| Task   | Deliverable                   | What you do                                                                                    | Size / priority | Status  | Evidence |
-| ------ | ----------------------------- | ---------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T20.04 | Revalidate session and seat   | Check that the returning participant still has a valid session and a seat in the active class. | M / Must        | Planned | —        |
-| T20.05 | Preserve participant identity | Reconnect the guest to the original participant record so they appear once in the roster.      | M / Must        | Planned | —        |
-| T20.06 | Prevent duplicate attendance  | Keep the original attendance record and qualifying time when the same guest reconnects.        | M / Must        | Planned | —        |
+| Task   | Deliverable                   | What you do                                                                                    | Size / priority | Status         | Evidence                                                                                   |
+| ------ | ----------------------------- | ---------------------------------------------------------------------------------------------- | --------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| T20.04 | Revalidate session and seat   | Check that the returning participant still has a valid session and a seat in the active class. | M / Must        | Tested locally | [reconnection.e2e-spec.ts](../../../apps/api/test/jest/admission/reconnection.e2e-spec.ts) |
+| T20.05 | Preserve participant identity | Reconnect the guest to the original participant record so they appear once in the roster.      | M / Must        | Tested locally | [reconnection.e2e-spec.ts](../../../apps/api/test/jest/admission/reconnection.e2e-spec.ts) |
+| T20.06 | Prevent duplicate attendance  | Keep the original attendance record and qualifying time when the same guest reconnects.        | M / Must        | Tested locally | [reconnection.e2e-spec.ts](../../../apps/api/test/jest/admission/reconnection.e2e-spec.ts) |
 
 ## Diagnostics and recovery
 
@@ -61,5 +61,11 @@ Prerequisite from the roadmap — Integrated MVP.
 ## Review and carry-over
 
 Record blockers, decisions, owner acceptance and any task moving to another sprint here.
+
+- **Reconnection (T20.04–T20.06), 1 January 2027.** A returning student uses the existing session exchange (`POST /api/sessions/:id/participant-session`). Rules: [API design](../../architecture/05-api-design.md#student-reconnection-t2004t2006).
+  - **Found and fixed: a new session for an ended class.** An admitted student could still get a session after the class ended, although video access was refused. The API now answers `409 CLASS_ENDED` and clears the session cookie.
+  - **Already worked, now tested.** The same browser returns to the same participant and seat, and its attendance record does not change.
+  - **For Nguonhour (T20.03, T20.07).** Build the reconnect API on this exchange, not a second path. It already refuses ended classes and removed or blocked students. Removed and blocked both answer `NOT_ADMITTED`; `GET /api/sessions/:id/admission` says which.
+  - **D03 still pending.** A student who cleared browser data or changed device counts as a new student.
 
 [Team tracker](../README.md) · [Roadmap](../../plan-in-decade/ClassroomCast_Implementation_Preparation_and_Development_Roadmap.pdf)
