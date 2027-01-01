@@ -37,16 +37,16 @@ The prototype labels the screens that depend on this "Needs schema change · CR-
 
 ## Decision and progress
 
-| #   | Decision       | Built                                                                                                                                                  |
-| --- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Approved (D32) | Table `expected_roster` and the roster API (T16.18, T16.20–T16.24)                                                                                     |
-| 2   | Approved (D32) | Table `attendance_records` (T16.19), written by matching, finalising and corrections (T16.25–T16.29)                                                   |
-| 3   | Approved (D32) | Columns `attendance_finalised_at` and `attendance_finalised_by`, set when the teacher finalises (T16.28)                                               |
-| 4   | Approved (D32) | `attendance_records.participant_id`, set by the match API (T16.25)                                                                                     |
-| 5   | Approved (D32) | Column `participants.student_reference`, accepted by the join API; the join form does not send it yet. `displayName` is still optional in the database |
-| 6   | Approved (D30) | Yes. D32 confirms that `openedAt` is the start time                                                                                                    |
-| 7   | Not approved   | No                                                                                                                                                     |
-| 8   | Not approved   | No                                                                                                                                                     |
+| #   | Decision       | Built                                                                                                                                                                      |
+| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Approved (D32) | Table `expected_roster` and the roster API (T16.18, T16.20–T16.24)                                                                                                         |
+| 2   | Approved (D32) | Table `attendance_records` (T16.19), written by matching, finalising and corrections (T16.25–T16.29)                                                                       |
+| 3   | Approved (D32) | Columns `attendance_finalised_at` and `attendance_finalised_by`, set when the teacher finalises (T16.28)                                                                   |
+| 4   | Approved (D32) | `attendance_records.participant_id`, set by the match API (T16.25)                                                                                                         |
+| 5   | Approved (D32) | Column `participants.student_reference`, accepted by the join API; the join form does not send it yet. The database requires `displayName` on new or changed rows (T21.29) |
+| 6   | Approved (D30) | Yes. D32 confirms that `openedAt` is the start time                                                                                                                        |
+| 7   | Not approved   | No                                                                                                                                                                         |
+| 8   | Not approved   | No                                                                                                                                                                         |
 
 D32 also settles four rules:
 

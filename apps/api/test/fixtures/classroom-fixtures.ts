@@ -77,7 +77,11 @@ export class ClassroomFixtures {
     requestedAt: Date;
   }): Promise<string> {
     const participant = await this.prisma.participant.create({
-      data: { ...options, connectionState: 'DISCONNECTED' },
+      data: {
+        ...options,
+        displayName: 'Test student',
+        connectionState: 'DISCONNECTED',
+      },
     });
     return participant.id;
   }
