@@ -58,6 +58,18 @@ Excess requests receive HTTP 429 with `RATE_LIMITED` and a `Retry-After` header 
 
 A pending cookie can retrieve status or exchange a credential only for a classroom where that browser has a matching participant. Missing membership returns HTTP 404. Media requests require the signed classroom ID to match the route and the participant to be admitted in that classroom. A valid session for another class returns HTTP 403.
 
+### Student reconnection (T20.04–T20.06)
+
+A student who lost the connection calls `POST /api/sessions/:id/participant-session` again with the `student_pending` cookie. The join code is not needed, so an expired or rotated code does not stop them. The API checks the class and the student again before it issues a session:
+
+| Situation                               | Answer             |
+| --------------------------------------- | ------------------ |
+| Still admitted, class not ended         | 200, new session   |
+| Waiting, rejected, removed or blocked   | `409 NOT_ADMITTED` |
+| Admitted, but the class is ENDING/ENDED | `409 CLASS_ENDED`  |
+
+Both 409 answers also clear the `student_session` cookie. An admitted student keeps their seat while disconnected, including in a full class, and returns to the same participant row. Reconnecting never changes their attendance record or first request time. A browser that lost its cookie is a new student (D03).
+
 ### Socket.IO connections (T13.67–T13.69)
 
 Socket.IO shares the API port at `/api/sessions/socket.io`. A reverse proxy must forward WebSocket upgrades on this path. Only the configured `WEB_ORIGIN` is accepted. The path lets browsers send existing HttpOnly staff and guest cookies.

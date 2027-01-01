@@ -21,13 +21,16 @@ export type SessionExchange =
   | { status: 'issued'; participantId: string; token: string; expiresAt: Date }
   | { status: 'not_found' }
   /** Waiting, declined, removed or blocked: no session. */
-  | { status: 'not_admitted'; admissionState: AdmissionState };
+  | { status: 'not_admitted'; admissionState: AdmissionState }
+  /** The class is ending or has ended: no session (T20.04). */
+  | { status: 'class_ended' };
 
 /**
  * What a student's browser may ask with its pending credential (T13.46):
  * its own admission status (T13.48) and, once admitted, an admitted
- * participant session (T13.47). It sees only its own row, never the
- * roster.
+ * participant session (T13.47). A student who lost the connection comes
+ * back the same way, on the same row (T20.04, T20.05). It sees only its
+ * own row, never the roster.
  */
 @Injectable()
 export class StudentAdmissionService {
@@ -88,6 +91,9 @@ export class StudentAdmissionService {
         status: 'not_admitted',
         admissionState: own.admissionState as AdmissionState,
       };
+    }
+    if (classStateOf(own.classroomSession.classroomState) === 'ENDED') {
+      return { status: 'class_ended' };
     }
     const session = this.sessions.issue(
       {

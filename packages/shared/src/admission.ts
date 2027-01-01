@@ -201,7 +201,12 @@ export interface ParticipantSessionResponse {
 /**
  * `code` of a status or session error body: `400 INVALID_REQUEST`,
  * `401 CREDENTIAL_REQUIRED` (no pending credential), `404 NOT_FOUND` (this
- * browser never asked to join the class) and `409 NOT_ADMITTED`.
+ * browser never asked to join the class), `409 NOT_ADMITTED` and, for a
+ * session only, `409 CLASS_ENDED`.
  */
 export type StudentAdmissionErrorCode =
-  'INVALID_REQUEST' | 'CREDENTIAL_REQUIRED' | 'NOT_FOUND' | 'NOT_ADMITTED';
+  | 'INVALID_REQUEST'
+  | 'CREDENTIAL_REQUIRED'
+  | 'NOT_FOUND'
+  | 'NOT_ADMITTED'
+  | 'CLASS_ENDED';

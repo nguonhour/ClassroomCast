@@ -332,7 +332,7 @@ export class StudentAdmissionController {
   })
   @ApiCookieAuth('student_pending')
   @ApiOkResponse({
-    description: `Sets the Secure, HttpOnly, SameSite=Strict \`student_session\` cookie for ${SESSION_SECONDS / 60} minutes. Ask again before it ends while still admitted.`,
+    description: `Sets the Secure, HttpOnly, SameSite=Strict \`student_session\` cookie for ${SESSION_SECONDS / 60} minutes. Ask again before it ends, or after losing the connection, while still admitted and the class has not ended.`,
     schema: {
       type: 'object',
       required: ['participantId', 'classroomSessionId', 'expiresAt'],
@@ -346,7 +346,15 @@ export class StudentAdmissionController {
   @ApiBadRequestResponse({ schema: errorBody('INVALID_REQUEST') })
   @ApiUnauthorizedResponse({ schema: errorBody('CREDENTIAL_REQUIRED') })
   @ApiNotFoundResponse({ schema: errorBody('NOT_FOUND') })
-  @ApiConflictResponse({ schema: errorBody('NOT_ADMITTED') })
+  @ApiConflictResponse({
+    schema: {
+      type: 'object',
+      required: ['code'],
+      properties: {
+        code: { type: 'string', enum: ['NOT_ADMITTED', 'CLASS_ENDED'] },
+      },
+    },
+  })
   @Post(':id/participant-session')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -362,9 +370,11 @@ export class StudentAdmissionController {
     if (result.status === 'not_found') {
       throw new NotFoundException(fail('NOT_FOUND'));
     }
-    if (result.status === 'not_admitted') {
+    if (result.status !== 'issued') {
       res.clearCookie(SESSION_COOKIE, studentCookie);
-      throw new ConflictException(fail('NOT_ADMITTED'));
+      throw new ConflictException(
+        fail(result.status === 'class_ended' ? 'CLASS_ENDED' : 'NOT_ADMITTED'),
+      );
     }
     res.cookie(SESSION_COOKIE, result.token, {
       ...studentCookie,
