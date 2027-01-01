@@ -35,6 +35,7 @@ The repository scaffolding declares PostgreSQL and Prisma, but the canonical ent
 7. **[CR-01: roster and attendance change request](cr-01-roster-and-attendance.md)** — what the V1.0 UI needs beyond the 16 entities; items 1–5 approved as D32 and item 6 as D30, items 7–8 not approved.
 8. **[CR-02: admission requests, participant sessions and media grants](cr-02-admission-requests-and-participant-sessions.md)** — three tables built for T13.36, T13.38 and T13.75 at the team member's instruction; implemented, not approved, conflicts with D25.
 9. **[What the database records when a student joins](student-join-records.md)** — the `participants` row written at each step of joining, what is not recorded, and the open decisions that affect it.
+10. **[Constraint review](constraint-review.md)** — which rules the database enforces, which only the API enforces, and what is still to decide (T21.29).
 
 The [detailed design](detailed-database-design.md) is authoritative for entity and relationship definitions; the [ERD](database-erd.md) is the diagram reference. The PostgreSQL physical design is a proposal that maps the logical baseline but does not approve or implement PostgreSQL/Prisma choices. The readiness review is an audit/recommendation, not an approved physical schema. These are maintained design documents, not implementation evidence. The historical review is context only and must not be used as a competing specification.
 
@@ -128,7 +129,6 @@ The detailed design's essential field matrix is authoritative. In particular, ac
 The detailed design is canonical for entity definitions and status. The ERD is canonical for diagram presentation. The historical review and the supplied comparison PDF are context only; neither overrides the maintained design or establishes implementation.
 
 The comparison PDF is an external proposal, not repository documentation, and `ClassroomCast_Data_Design_and_Future_Comparison.pdf` was not found in the repository during this review. Its proposed entities do not become MVP requirements by appearing in prior notes. Expected rosters and attendance were added separately by D32. Nothing in this documentation claims that authentication or authorization is implemented.
-
 
 ### Scoped restriction profiles (T16.63)
 

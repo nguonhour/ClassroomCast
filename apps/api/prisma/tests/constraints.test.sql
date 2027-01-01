@@ -15,6 +15,8 @@ BEGIN;
 
 -- expect_violation runs a statement that must fail with the named
 -- constraint, and rolls back only that statement.
+CREATE TEMP TABLE tested_constraints (name text) ON COMMIT DROP;
+
 CREATE FUNCTION pg_temp.expect_violation(label text, stmt text, constraint_name text)
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
@@ -28,6 +30,7 @@ BEGIN
       IF got IS DISTINCT FROM constraint_name THEN
         RAISE EXCEPTION 'FAIL: % (expected %, got %)', label, constraint_name, got;
       END IF;
+      INSERT INTO tested_constraints VALUES (constraint_name);
       RAISE NOTICE 'ok: %', label;
       RETURN;
   END;
@@ -79,8 +82,8 @@ INSERT INTO classroom_sessions (id, teacher_id, title, capacity, scope_id, polic
    '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000601', 'hash-a', now() + interval '2 hours', 'CREATED', 'MANUAL'),
   ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000002', 'Class B', 60,
    '00000000-0000-4000-8000-000000000502', '00000000-0000-4000-8000-000000000602', 'hash-b', now() + interval '2 hours', 'CREATED', 'AUTO');
-INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
-  ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000201', 'ref-1', 'PENDING', 'CONNECTED', now());
+INSERT INTO participants (id, classroom_session_id, identity_reference, display_name, admission_state, connection_state, requested_at) VALUES
+  ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000201', 'ref-1', 'Guest 1', 'PENDING', 'CONNECTED', now());
 INSERT INTO broadcast_sessions (id, classroom_session_id, sfu_room_reference, broadcast_state, publication_version) VALUES
   ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000201', 'room-1', 'STARTING', 1);
 INSERT INTO policy_versions (id, profile_id, version_number, content) VALUES
@@ -104,6 +107,13 @@ SELECT pg_temp.expect_ok('email-only user allowed',
   $q$INSERT INTO users (email, full_name, account_status) VALUES ('constraint-test@example.invalid', 'Email only', 'ACTIVE')$q$);
 
 -- roles and assignments
+SELECT pg_temp.expect_violation('email unique',
+  $q$UPDATE users SET email = 'constraint-test@example.invalid'
+     WHERE username IN ('constraint-test-sys', 'constraint-test-teacher')$q$,
+  'user_email_uq');
+SELECT pg_temp.expect_violation('role code unique',
+  $q$INSERT INTO roles (code, name, status) VALUES ('CONSTRAINT_TEST', 'Copy', 'ACTIVE')$q$,
+  'role_code_uq');
 SELECT pg_temp.expect_violation('role status vocabulary',
   $q$INSERT INTO roles (code, name, status) VALUES ('CONSTRAINT_TEST_2', 'R2', 'DELETED')$q$,
   'role_status_ck');
@@ -182,8 +192,8 @@ SELECT pg_temp.expect_violation('participant connection state vocabulary',
   'participant_connection_state_ck');
 
 -- admission requests (T13.36): one row per join request of a participant
-INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
-  ('00000000-0000-4000-8000-000000000302', '00000000-0000-4000-8000-000000000201', 'ref-2', 'ADMITTED', 'DISCONNECTED', now());
+INSERT INTO participants (id, classroom_session_id, identity_reference, display_name, admission_state, connection_state, requested_at) VALUES
+  ('00000000-0000-4000-8000-000000000302', '00000000-0000-4000-8000-000000000201', 'ref-2', 'Guest 2', 'ADMITTED', 'DISCONNECTED', now());
 SELECT pg_temp.expect_ok('admission request for a participant in the same classroom',
   $q$INSERT INTO admission_requests (classroom_session_id, participant_id, display_name, request_state, requested_at)
      VALUES ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000302', 'Sokha Chan', 'PENDING', now())$q$);
@@ -230,8 +240,8 @@ SELECT pg_temp.expect_violation('cannot delete participant with admission reques
   $q$DELETE FROM participant_sessions WHERE participant_id = '00000000-0000-4000-8000-000000000302';
      DELETE FROM participants WHERE id = '00000000-0000-4000-8000-000000000302'$q$,
   'admission_request_class_participant_fk');
-INSERT INTO participants (id, classroom_session_id, identity_reference, admission_state, connection_state, requested_at) VALUES
-  ('00000000-0000-4000-8000-000000000303', '00000000-0000-4000-8000-000000000201', 'ref-3', 'ADMITTED', 'CONNECTED', now());
+INSERT INTO participants (id, classroom_session_id, identity_reference, display_name, admission_state, connection_state, requested_at) VALUES
+  ('00000000-0000-4000-8000-000000000303', '00000000-0000-4000-8000-000000000201', 'ref-3', 'Guest 3', 'ADMITTED', 'CONNECTED', now());
 INSERT INTO participant_sessions (classroom_session_id, participant_id, started_at) VALUES
   ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000303', now());
 SELECT pg_temp.expect_violation('cannot delete participant with sessions',
@@ -385,6 +395,32 @@ SELECT pg_temp.expect_violation('policy operation key unique within lease',
 SELECT pg_temp.expect_violation('retry count non-negative',
   $q$UPDATE policy_operations SET retry_count = -1$q$,
   'policy_operation_retry_nonnegative_ck');
+-- A version is approved only for a network its own profile is assigned to.
+INSERT INTO policy_profile_scopes (profile_id, scope_id) VALUES
+  ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000501'),
+  ('00000000-0000-4000-8000-000000000602', '00000000-0000-4000-8000-000000000502');
+SELECT pg_temp.expect_ok('approve a version for an assigned scope',
+  $q$INSERT INTO policy_version_approvals (profile_id, scope_id, version_id) VALUES
+    ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000701')$q$);
+SELECT pg_temp.expect_violation('same approval only once',
+  $q$INSERT INTO policy_version_approvals (profile_id, scope_id, version_id) VALUES
+    ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000701')$q$,
+  'policy_version_approvals_pkey');
+SELECT pg_temp.expect_violation('profile assigned to a scope only once',
+  $q$INSERT INTO policy_profile_scopes (profile_id, scope_id) VALUES
+    ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000501')$q$,
+  'policy_profile_scopes_pkey');
+SELECT pg_temp.expect_violation('approval needs the profile assigned to the scope',
+  $q$INSERT INTO policy_version_approvals (profile_id, scope_id, version_id) VALUES
+    ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000502', '00000000-0000-4000-8000-000000000701')$q$,
+  'policy_version_approvals_profile_id_scope_id_fkey');
+SELECT pg_temp.expect_violation('approval cannot use a version of another profile',
+  $q$INSERT INTO policy_version_approvals (profile_id, scope_id, version_id) VALUES
+    ('00000000-0000-4000-8000-000000000602', '00000000-0000-4000-8000-000000000502', '00000000-0000-4000-8000-000000000701')$q$,
+  'policy_version_approvals_profile_id_version_id_fkey');
+SELECT pg_temp.expect_violation('cannot unassign a scope that has approvals',
+  $q$DELETE FROM policy_profile_scopes WHERE profile_id = '00000000-0000-4000-8000-000000000601'$q$,
+  'policy_version_approvals_profile_id_scope_id_fkey');
 
 -- audit
 SELECT pg_temp.expect_ok('user actor event',
@@ -415,6 +451,21 @@ SELECT pg_temp.expect_violation('initiator fields paired',
   $q$INSERT INTO audit_events (actor_kind, actor_reference, initiator_kind, action, outcome)
      VALUES ('SYSTEM', 'worker', 'USER', 'X', 'DENIED')$q$,
   'audit_event_initiator_pair_ck');
+SELECT pg_temp.expect_ok('attendance correction keeps its details',
+  $q$INSERT INTO audit_events (actor_kind, actor_user_id, action, outcome, correction_details)
+     VALUES ('USER', '00000000-0000-4000-8000-000000000002', 'CORRECT_ATTENDANCE', 'COMPLETED',
+       '{"rosterEntryId": "00000000-0000-4000-8000-000000001001", "oldStatus": "ABSENT", "newStatus": "LATE", "reason": "Arrived late"}')$q$);
+SELECT pg_temp.expect_violation('correction details refused: ' || label,
+  format($q$INSERT INTO audit_events (actor_kind, actor_user_id, action, outcome, correction_details)
+     VALUES ('USER', '00000000-0000-4000-8000-000000000002', %L, 'COMPLETED', %L)$q$, action, details),
+  'audit_event_correction_details_ck')
+FROM (VALUES
+  ('another action', 'END_CLASS', '{"rosterEntryId": "00000000-0000-4000-8000-000000001001", "oldStatus": "ABSENT", "newStatus": "LATE", "reason": "x"}'),
+  ('no reason', 'CORRECT_ATTENDANCE', '{"rosterEntryId": "00000000-0000-4000-8000-000000001001", "oldStatus": "ABSENT", "newStatus": "LATE"}'),
+  ('blank reason', 'CORRECT_ATTENDANCE', '{"rosterEntryId": "00000000-0000-4000-8000-000000001001", "oldStatus": "ABSENT", "newStatus": "LATE", "reason": " "}'),
+  ('unknown status', 'CORRECT_ATTENDANCE', '{"rosterEntryId": "00000000-0000-4000-8000-000000001001", "oldStatus": "ABSENT", "newStatus": "EXCUSED", "reason": "x"}'),
+  ('extra data', 'CORRECT_ATTENDANCE', '{"rosterEntryId": "00000000-0000-4000-8000-000000001001", "oldStatus": "ABSENT", "newStatus": "LATE", "reason": "x", "name": "Bopha"}')
+) AS wrong (label, action, details);
 
 -- expected roster (D32)
 SELECT pg_temp.expect_ok('roster entries with and without a reference',
@@ -496,6 +547,11 @@ SELECT pg_temp.expect_ok('a removed entry keeps its attendance and frees its ref
 SELECT pg_temp.expect_violation('finalised time and teacher are paired',
   $q$UPDATE classroom_sessions SET attendance_finalised_at = now() WHERE id = '00000000-0000-4000-8000-000000000201'$q$,
   'classroom_attendance_finalised_pair_ck');
+SELECT pg_temp.expect_violation('guest needs a name: ' || label,
+  format($q$INSERT INTO participants (classroom_session_id, identity_reference, display_name, admission_state, connection_state, requested_at)
+     VALUES ('00000000-0000-4000-8000-000000000201', 'ref-nameless', %L, 'PENDING', 'DISCONNECTED', now())$q$, name),
+  'participant_display_name_present_ck')
+FROM (VALUES ('missing', NULL), ('blank', '  ')) AS wrong (label, name);
 SELECT pg_temp.expect_violation('guest reference stored in upper case',
   $q$UPDATE participants SET student_reference = ' wpa-001' WHERE id = '00000000-0000-4000-8000-000000000301'$q$,
   'participant_student_reference_normalised_ck');
@@ -547,5 +603,39 @@ SELECT pg_temp.expect_violation('cannot delete profile chosen by classrooms',
 SELECT pg_temp.expect_violation('cannot delete lease with operations',
   $q$DELETE FROM policy_leases WHERE id = '00000000-0000-4000-8000-000000000801'$q$,
   'policy_operation_lease_fk');
+
+-- D28: history keeps its references, so no foreign key may cascade or set
+-- NULL. Read from the catalog, so tables added later are checked too.
+SELECT pg_temp.expect_ok('every foreign key restricts delete and update',
+  $q$DO $do$ DECLARE wrong text; BEGIN
+       SELECT string_agg(conname, ', ' ORDER BY conname) INTO wrong
+       FROM pg_constraint
+       WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+         AND (confdeltype <> 'r' OR confupdtype <> 'r' OR NOT convalidated);
+       IF wrong IS NOT NULL THEN RAISE EXCEPTION 'FAIL: not RESTRICT: %', wrong; END IF;
+     END $do$$q$);
+
+-- Warns about CHECK and UNIQUE rules that no test above has shown to work.
+-- Left out: audit_event_actor_kind_ck, which cannot fail on its own (see
+-- "unknown actor kind"), and unique keys that contain the primary key and
+-- exist only as foreign key targets.
+DO $$ DECLARE untested text; BEGIN
+  SELECT string_agg(name, ', ' ORDER BY name) INTO untested FROM (
+    SELECT conname::text AS name FROM pg_constraint
+    WHERE contype = 'c' AND connamespace = 'public'::regnamespace
+      AND conrelid <> 0
+    UNION ALL
+    SELECT i.indexrelid::regclass::text FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indrelid
+    WHERE c.relnamespace = 'public'::regnamespace
+      AND i.indisunique AND NOT i.indisprimary
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_index pk WHERE pk.indrelid = i.indrelid
+          AND pk.indisprimary AND pk.indkey::int2[] <@ i.indkey::int2[])
+  ) AS rules
+  WHERE name <> 'audit_event_actor_kind_ck'
+    AND name NOT IN (SELECT t.name FROM tested_constraints t);
+  IF untested IS NOT NULL THEN RAISE WARNING 'not tested: %', untested; END IF;
+END $$;
 
 ROLLBACK;

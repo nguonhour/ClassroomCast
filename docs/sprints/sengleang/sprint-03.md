@@ -53,10 +53,10 @@ Prerequisite from the roadmap — Classroom and attendance data.
 
 Prerequisite from the roadmap — Integrated MVP.
 
-| Task   | Deliverable                 | What you do                                                                                        | Size / priority | Status  | Evidence |
-| ------ | --------------------------- | -------------------------------------------------------------------------------------------------- | --------------- | ------- | -------- |
-| T21.29 | Review database constraints | Check that constraints preserve valid relationships and prevent duplicate or inconsistent records. | S / Must        | Planned | —        |
-| T21.31 | Optimize database queries   | Measure slow database operations and improve the queries or indexes responsible for them.          | M / Should      | Planned | —        |
+| Task   | Deliverable                 | What you do                                                                                        | Size / priority | Status         | Evidence                                                                                                                                 |
+| ------ | --------------------------- | -------------------------------------------------------------------------------------------------- | --------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| T21.29 | Review database constraints | Check that constraints preserve valid relationships and prevent duplicate or inconsistent records. | S / Must        | Tested locally | [constraint-review.md](../../database/constraint-review.md), [constraints.test.sql](../../../apps/api/prisma/tests/constraints.test.sql) |
+| T21.31 | Optimize database queries   | Measure slow database operations and improve the queries or indexes responsible for them.          | M / Should      | Planned        | —                                                                                                                                        |
 
 ## Review and carry-over
 

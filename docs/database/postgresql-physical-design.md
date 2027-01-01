@@ -155,23 +155,23 @@ Do not add broadcast/publication state or media closure outcome here. Ending mus
 
 #### `Participant`
 
-| Field                | PostgreSQL type | Nullability / default                     | Constraints, index, and notes                                                                                |
-| -------------------- | --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `id`                 | `uuid`          | `NOT NULL`; application-generated UUID v4 | `PK`.                                                                                                        |
-| `classroomSessionId` | `uuid`          | `NOT NULL`; no default                    | `FK ClassroomSession(id)`.                                                                                   |
-| `identityReference`  | `text`          | `NOT NULL`; no default                    | Opaque classroom-scoped reconnect reference. Uniqueness and browser-reset behavior remain unresolved.        |
-| `displayName`        | `varchar(200)`  | `NULL`; no default                        | Optional display label; not a verified identity or unique key.                                               |
-| `studentReference`   | `varchar(32)`   | `NULL`; no default                        | Unverified; roster matching only (D32). Trimmed, upper case (`participant_student_reference_normalised_ck`). |
-| `admissionState`     | `text`          | `NOT NULL`; no default                    | Candidate `CK`: `PENDING`, `ADMITTED`, `REJECTED`, `REMOVED`, `BLOCKED`.                                     |
-| `connectionState`    | `text`          | `NOT NULL`; no default                    | `CK`: `CONNECTED`, `DISCONNECTED`; independent from admission.                                               |
-| `requestedAt`        | `timestamptz`   | `NOT NULL`; application-supplied          | Join/request event; creation workflow sets it.                                                               |
-| `admittedAt`         | `timestamptz`   | `NULL`; no default                        | Set only on admission.                                                                                       |
-| `rejectedAt`         | `timestamptz`   | `NULL`; no default                        | Set only on rejection.                                                                                       |
-| `blockedAt`          | `timestamptz`   | `NULL`; no default                        | Set only on blocking.                                                                                        |
-| `removedAt`          | `timestamptz`   | `NULL`; no default                        | Set only on removal.                                                                                         |
-| `lastSeenAt`         | `timestamptz`   | `NULL`; no default                        | Last observed connection/activity instant.                                                                   |
-| `createdAt`          | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP`           | Record creation.                                                                                             |
-| `updatedAt`          | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP` on insert | Application/Prisma maintains on updates.                                                                     |
+| Field                | PostgreSQL type | Nullability / default                     | Constraints, index, and notes                                                                                                                                 |
+| -------------------- | --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`          | `NOT NULL`; application-generated UUID v4 | `PK`.                                                                                                                                                         |
+| `classroomSessionId` | `uuid`          | `NOT NULL`; no default                    | `FK ClassroomSession(id)`.                                                                                                                                    |
+| `identityReference`  | `text`          | `NOT NULL`; no default                    | Opaque classroom-scoped reconnect reference. Uniqueness and browser-reset behavior remain unresolved.                                                         |
+| `displayName`        | `varchar(200)`  | `NULL`; no default                        | Required for new or changed rows (D32, `participant_display_name_present_ck`); nullable only for old development rows. Not a verified identity or unique key. |
+| `studentReference`   | `varchar(32)`   | `NULL`; no default                        | Unverified; roster matching only (D32). Trimmed, upper case (`participant_student_reference_normalised_ck`).                                                  |
+| `admissionState`     | `text`          | `NOT NULL`; no default                    | Candidate `CK`: `PENDING`, `ADMITTED`, `REJECTED`, `REMOVED`, `BLOCKED`.                                                                                      |
+| `connectionState`    | `text`          | `NOT NULL`; no default                    | `CK`: `CONNECTED`, `DISCONNECTED`; independent from admission.                                                                                                |
+| `requestedAt`        | `timestamptz`   | `NOT NULL`; application-supplied          | Join/request event; creation workflow sets it.                                                                                                                |
+| `admittedAt`         | `timestamptz`   | `NULL`; no default                        | Set only on admission.                                                                                                                                        |
+| `rejectedAt`         | `timestamptz`   | `NULL`; no default                        | Set only on rejection.                                                                                                                                        |
+| `blockedAt`          | `timestamptz`   | `NULL`; no default                        | Set only on blocking.                                                                                                                                         |
+| `removedAt`          | `timestamptz`   | `NULL`; no default                        | Set only on removal.                                                                                                                                          |
+| `lastSeenAt`         | `timestamptz`   | `NULL`; no default                        | Last observed connection/activity instant.                                                                                                                    |
+| `createdAt`          | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP`           | Record creation.                                                                                                                                              |
+| `updatedAt`          | `timestamptz`   | `NOT NULL`; `CURRENT_TIMESTAMP` on insert | Application/Prisma maintains on updates.                                                                                                                      |
 
 Use conditional timestamp/state validation only after transition rules are finalized; over-constraining historical or in-flight revocation states could reject legitimate records. Blocked/removed participants cannot receive renewed media credentials; immediate SFU revocation and verification are operation-level behavior.
 
@@ -577,7 +577,7 @@ Recommended named constraints/indexes (names are proposed, not frozen):
 - `user_role_revocation_pair_ck`, `user_role_one_active_uq`
 - `auth_session_token_hash_uq`
 - `classroom_admission_mode_ck`, `classroom_state_ck`, `classroom_ended_at_ck`
-- `participant_admission_state_ck`, `participant_connection_state_ck`
+- `participant_admission_state_ck`, `participant_connection_state_ck`, `participant_display_name_present_ck`
 - `broadcast_state_ck`, `broadcast_one_active_per_class_uq`
 - `policy_profile_status_ck`, `policy_version_number_positive_ck`, `policy_version_profile_number_uq`
 - `enforcement_scope_status_ck`, `user_scope_grant_revocation_pair_ck`, `user_scope_grant_one_active_uq`

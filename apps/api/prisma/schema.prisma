@@ -197,6 +197,9 @@ model Participant {
   // TODO(D03): uniqueness and browser-reset behaviour of the classroom-scoped
   // reference are unresolved, so the lookup index is non-unique.
   identityReference  String    @map("identity_reference") @db.Text
+  // Required for every new or changed row (D32): CHECK
+  // participant_display_name_present_ck in migration SQL. Nullable only for
+  // old development rows.
   displayName        String?   @map("display_name") @db.VarChar(200)
   // What the student typed, used only to match the expected roster (D32,
   // CR-01 item 5). Unverified: never proof of who the student is.
@@ -635,8 +638,8 @@ model AuditEvent {
 model PolicyProfileScope {
   profileId String                  @map("profile_id") @db.Uuid
   scopeId   String                  @map("scope_id") @db.Uuid
-  profile   PolicyProfile           @relation(fields: [profileId], references: [id], onDelete: Restrict)
-  scope     EnforcementScope        @relation(fields: [scopeId], references: [id], onDelete: Restrict)
+  profile   PolicyProfile           @relation(fields: [profileId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  scope     EnforcementScope        @relation(fields: [scopeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   approvals PolicyVersionApproval[]
 
   @@id([profileId, scopeId])
@@ -647,8 +650,8 @@ model PolicyVersionApproval {
   profileId  String             @map("profile_id") @db.Uuid
   scopeId    String             @map("scope_id") @db.Uuid
   versionId  String             @map("version_id") @db.Uuid
-  assignment PolicyProfileScope @relation(fields: [profileId, scopeId], references: [profileId, scopeId], onDelete: Restrict)
-  version    PolicyVersion      @relation(fields: [profileId, versionId], references: [profileId, id], onDelete: Restrict)
+  assignment PolicyProfileScope @relation(fields: [profileId, scopeId], references: [profileId, scopeId], onDelete: Restrict, onUpdate: Restrict)
+  version    PolicyVersion      @relation(fields: [profileId, versionId], references: [profileId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([profileId, scopeId, versionId])
   @@index([profileId, versionId])
